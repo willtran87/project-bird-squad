@@ -160,7 +160,7 @@ export function combatEnemyImpactContact(this: BattleScene, x: number, y: number
 
     const contact = this.add.image(x, y, COMBAT_ENEMY_IMPACT_CONTACT_TEXTURE)
       .setDisplaySize(width, height)
-      .setAlpha(reducedMotion || currentFlashEffectsState().reduced ? 0.42 : 0.72)
+      .setAlpha(reducedMotion || currentFlashEffectsState().reduced ? 0.42 : 0.58)
       .setBlendMode(Phaser.BlendModes.ADD)
       .setName('combat-enemy-impact-contact');
     this.fxLayer.add(contact);
