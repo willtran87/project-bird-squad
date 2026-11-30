@@ -876,9 +876,9 @@ export function renderOutcomeFlightDetails(
     wordWrap: { width: hasCopy ? 590 : 760, useAdvancedWrap: true },
   }).setName('run-flight-details-input-hint'));
   if (options.onCopy) {
-    const copyX = 830;
+    const copyX = 834;
     const copyY = 640;
-    const copyWidth = 220;
+    const copyWidth = 238;
     const copyLabel = options.copyStatus === 'copied'
       ? 'Flight Link Copied'
       : options.copyStatus === 'failed'
@@ -897,9 +897,9 @@ export function renderOutcomeFlightDetails(
     }
     root.add(copyHit.getData('labelObject').setName('run-flight-details-copy-label'));
   }
-  const closeX = 1068;
+  const closeX = 1082;
   const closeY = 640;
-  const closeWidth = 220;
+  const closeWidth = 190;
   const closeHit = quietButton(scene, { x: closeX, y: closeY, width: closeWidth, label: 'Close Review',
     name: 'run-flight-details-close-hit', onActivate: options.onClose }).setData('label', 'Close Flight Details');
   root.add(closeHit);

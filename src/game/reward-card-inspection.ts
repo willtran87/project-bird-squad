@@ -1666,7 +1666,7 @@ export function renderRewardSkipFallback(scene: BattleScene) {
 export function renderRewardSkipCommand(scene: Phaser.Scene, target: Phaser.GameObjects.Container,
   { scrap, deckSize, scrapAfter, armed }: { scrap: number; deckSize: number; scrapAfter: number; armed: boolean },
   onActivate: () => void) {
-  const label = `${armed ? 'Confirm skip' : 'Skip'}  +${scrap} Scrap`;
+  const label = `${armed ? 'Confirm skip' : 'Skip'} +${scrap} Scrap`;
   const hit = quietButton(scene, { x: 924, y: 667, width: 304, label, name: 'reward-skip-hit', onActivate });
   hit.setDisplaySize(304, 84);
   if (armed) hit.setData({ statusLabel: label, status: 'armed' });
@@ -1674,7 +1674,7 @@ export function renderRewardSkipCommand(scene: Phaser.Scene, target: Phaser.Game
   if (armed) target.add(scene.add.rectangle(924, 667, 316, 92, 0x000000, 0)
     .setStrokeStyle(3, 0xd8a840, 1)
     .setName('reward-skip-focus-ring'));
-  target.add(scene.add.text(924, 683, `Deck ${deckSize} unchanged · ${scrapAfter} Scrap`, {
+  target.add(scene.add.text(924, 683, `Deck ${deckSize} unchanged / ${scrapAfter} Scrap`, {
     fontFamily: UI_FONT, fontSize: UI_TYPE.secondary, resolution: 2, color: UI_SOFT,
   }).setOrigin(0.5).setName('reward-skip-summary'));
 }
