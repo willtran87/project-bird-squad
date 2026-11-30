@@ -1,6 +1,7 @@
 import { setTextureFilter } from './texture-filter';
 import Phaser from 'phaser';
 import { prefersLeanEffects } from './graphics-quality';
+import { safeStorageSet } from './safe-storage';
 import {
   GAME_HEIGHT,
   GAME_WIDTH,
@@ -11,16 +12,17 @@ import {
   loadActiveRun,
   motionState,
   playUiSound,
-} from '../main';
+} from './shared/runtime-bridge';
 import { loadAccount } from './meta';
 import { getLeader } from './leaders';
 import { controlBindingLabel } from './input-bindings';
 import { announceScreenReader } from './screen-reader-accessibility';
+import type { MenuScene } from '../scenes/menu-scene';
 
-const TITLE_RUN_LAUNCH_DELAY_MS = 180;
+const TITLE_RUN_LAUNCH_DELAY_MS = 220;
 
 export function startRunAnimated(
-  scene: any,
+  scene: MenuScene,
   resume: boolean,
   confirmAlreadyPlayed = false,
   x = 780,
@@ -35,6 +37,7 @@ export function startRunAnimated(
   }
   if (!confirmAlreadyPlayed) playUiSound('confirm');
   birdAudio.play('route', 0.76);
+  if (!saved) safeStorageSet('birdsquad.activeSleeve', '');
   const runState = saved ?? createInitialRunState(
     scene.selectedLeaderId,
     scene.selectedDifficulty,
@@ -54,7 +57,7 @@ export function startRunAnimated(
  * unlocked should pick deliberately. A new run first opens the leader choice
  * (once per title visit) with Start Run focused, so a second Enter or click
  * flies with the selected Leader. */
-function presentLeaderChoice(scene: any) {
+function presentLeaderChoice(scene: MenuScene) {
   const account = scene.menuAccount ?? loadAccount();
   // A shared-route link ("Fly Shared Route") is already a configured flight.
   if (SHARED_ROUTE_SEED || scene.setupOpen || scene.leaderChoicePresented
@@ -70,7 +73,7 @@ function presentLeaderChoice(scene: any) {
   return true;
 }
 
-function titleRunLaunchFx(scene: any, x: number, y: number, w: number) {
+function titleRunLaunchFx(scene: MenuScene, x: number, y: number, w: number) {
   scene.titleRunLaunchFlourishBursts += 1;
   const reduced = motionState().reduced;
   const leanEffects = prefersLeanEffects();
@@ -79,35 +82,40 @@ function titleRunLaunchFx(scene: any, x: number, y: number, w: number) {
   const blocker = scene.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x020409, 0.001)
     .setInteractive({ useHandCursor: false })
     .setName('title-run-launch-flourish-blocker');
-  const plate = scene.add.rectangle(x, y, w + 116, 72, 0x020409, 0.48)
-    .setStrokeStyle(2, UI_FIELD.cyan, 0.34)
-    .setName('title-run-launch-flourish');
-  const rail = scene.add.rectangle(x, y + 2, w + 76, 3, UI_FIELD.brass, 0.68)
+  const plate = scene.add.ellipse(x, y, w + 156, 72, UI_FIELD.cyan, 0.14)
     .setBlendMode(Phaser.BlendModes.ADD)
     .setName('title-run-launch-flourish');
-  group.add([blocker, plate, rail]);
+  group.add([blocker, plate]);
 
   if (scene.textures.exists(texture)) {
     setTextureFilter(scene.textures.get(texture), Phaser.Textures.FilterMode.LINEAR);
-    const displayW = Math.max(430, w + 220);
-    const flourish = scene.add.image(x, y - 4, texture)
-      .setDisplaySize(displayW, 142)
-      .setAlpha(reduced ? 0.92 : 0.98)
-      .setName('title-run-launch-flourish');
-    const glow = scene.add.image(x, y - 4, texture)
-      .setDisplaySize(displayW + 42, 154)
+    const displayW = Math.max(436, w + 216);
+    const glow = scene.add.image(x, y - 2, texture)
+      .setDisplaySize(displayW + 48, 154)
       .setBlendMode(Phaser.BlendModes.ADD)
-      .setAlpha(reduced ? 0.12 : 0.22)
+      .setAlpha(reduced ? 0.2 : 0.42)
+      .setName('title-run-launch-flourish');
+    const flourish = scene.add.image(x - (reduced ? 0 : 22), y - 2, texture)
+      .setDisplaySize(displayW, 140)
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setAlpha(reduced ? 0.62 : 0.88)
       .setName('title-run-launch-flourish');
     group.add([glow, flourish]);
     if (!reduced) {
-      flourish.setScale(flourish.scaleX * 0.86, flourish.scaleY * 0.92);
-      glow.setScale(glow.scaleX * 0.84, glow.scaleY * 0.92);
       scene.tweens.add({
-        targets: [flourish, glow],
+        targets: flourish,
+        x: x + 28,
+        scaleX: '+=0.12',
+        scaleY: '+=0.05',
+        alpha: { value: 0, duration: 110, delay: 110 },
+        duration: TITLE_RUN_LAUNCH_DELAY_MS,
+        ease: 'Cubic.easeOut',
+      });
+      scene.tweens.add({
+        targets: glow,
         scaleX: '+=0.08',
-        scaleY: '+=0.035',
-        alpha: { value: 0, duration: 100, delay: 80 },
+        scaleY: '+=0.06',
+        alpha: { value: 0, duration: 115, delay: 105 },
         duration: TITLE_RUN_LAUNCH_DELAY_MS,
         ease: 'Cubic.easeOut',
       });
@@ -118,35 +126,21 @@ function titleRunLaunchFx(scene: any, x: number, y: number, w: number) {
       .setName('title-run-launch-flourish'));
   }
 
-  const moteCount = reduced ? 4 : leanEffects ? 8 : 16;
-  for (let i = 0; i < moteCount; i += 1) {
-    const side = i % 2 === 0 ? -1 : 1;
-    const mx = x + side * Phaser.Math.Between(44, Math.max(70, Math.round(w / 2) + 62));
-    const my = y + Phaser.Math.Between(-24, 24);
-    const color = i % 3 === 0 ? UI_FIELD.cyan : i % 3 === 1 ? UI_FIELD.brass : 0xc98bff;
-    const mote = scene.add.rectangle(mx, my, Phaser.Math.Between(12, 28), 3, color, 0.76)
-      .setAngle(side > 0 ? -5 : 5)
-      .setBlendMode(Phaser.BlendModes.ADD)
-      .setName('title-run-launch-flourish');
-    group.add(mote);
-    if (!reduced) {
-      scene.tweens.add({
-        targets: mote,
-        x: mx + side * Phaser.Math.Between(36, 102),
-        alpha: 0,
-        scaleX: 0.25,
-        duration: TITLE_RUN_LAUNCH_DELAY_MS,
-        ease: 'Cubic.easeOut',
-        onComplete: () => mote.destroy(),
-      });
-    }
+  let choreographed = false;
+  scene.events.emit('title-launch-choreo', group, x, y, w, TITLE_RUN_LAUNCH_DELAY_MS, reduced, leanEffects, () => {
+    choreographed = true;
+  });
+  if (!choreographed) {
+    const ring = scene.add.graphics().setBlendMode(Phaser.BlendModes.ADD).setName('title-run-launch-flourish');
+    ring.lineStyle(2, UI_FIELD.brass, 0.82).strokeRoundedRect(x - w / 2 - 4, y - 26, w + 8, 52, 10);
+    group.add(ring);
   }
 
   if (!reduced) {
     scene.tweens.add({
-      targets: [plate, rail],
-      alpha: { value: 0, duration: 100, delay: 80 },
-      scaleX: '+=0.04',
+      targets: plate,
+      alpha: { value: 0, duration: 115, delay: 105 },
+      scaleX: '+=0.08',
       duration: TITLE_RUN_LAUNCH_DELAY_MS,
       ease: 'Cubic.easeOut',
       onComplete: () => group.destroy(true),

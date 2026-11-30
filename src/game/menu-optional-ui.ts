@@ -1,3 +1,5 @@
+import type Phaser from 'phaser';
+import type { MenuScene } from '../scenes/menu-scene';
 import { replayFirstFlightGuide, skipFirstFlightGuide } from './first-flight-guide';
 import { showDownloadRecovery } from '../update-recovery';
 import { pendingOverlay } from './pending-overlay';
@@ -27,17 +29,17 @@ import {
   setScreenShakePreference,
   setTextPacePreference,
   setVisualContrastPreference,
-} from '../main';
+} from './shared/runtime-bridge';
 
 /** Decorative portraits load only after opening setup; labels and controls never wait. */
-export async function renderSetupLeaderPortraits(scene: any) {
+export async function renderSetupLeaderPortraits(scene: MenuScene) {
   const generation = scene.menuGeneration;
   const module = await import('./setup-portraits');
   if (scene.scene.isActive() && scene.menuGeneration === generation && scene.setupOpen) module.renderSetupPortraits(scene);
 }
 
 /** Non-blocking saved-flight context; never creates a second entry action. */
-export function renderResumeContext(scene: any, run: {
+export function renderResumeContext(scene: MenuScene, run: {
   leaderId?: string; pendingDistrictPreens?: number; completedRouteNodeIds: string[];
   pendingCombatReward?: { stage: string };
   flyway?: { rooftopPlan?: string };
@@ -53,11 +55,13 @@ export function renderResumeContext(scene: any, run: {
   scene.updateMenuTextState();
 }
 
-export function openCodex(scene: any, openCollectionAtlas = false, openCardId?: string) {
+export function openCodex(scene: MenuScene, openCollectionAtlas = false, openCardId?: string) {
   if (scene.codexOpening) return;
   scene.codexOpening = true;
   const game = scene.game;
-  pendingOverlay(scene, object => (object as any).setDepth(120), loadCodexSceneModule,
+  pendingOverlay(scene, object => {
+    if ('setDepth' in object && typeof object.setDepth === 'function') object.setDepth(120);
+  }, loadCodexSceneModule,
     module => {
       registerCodexScene(game, module);
       game.scene.getScene('MenuScene').scene.start('CodexScene', { openCollectionAtlas, openCardId });
@@ -67,22 +71,22 @@ export function openCodex(scene: any, openCollectionAtlas = false, openCardId?: 
     });
 }
 
-export function openSettingsOverlay(scene: any, queueAssets = true) {
+export function openSettingsOverlay(scene: MenuScene, queueAssets = true) {
   if (scene.settingsOverlay) return;
   scene.hideLeaderTooltip();
   if (scene.helpOverlay) scene.closeHelpOverlay();
   if (queueAssets) {
     queueUiIconAssets(scene, menuSettingsUiIconIds, 'Title Settings UI', () => {
       if (scene.scene.isActive() && scene.settingsOverlay?.active
-        && !scene.settingsOverlay.list.some((child: any) => child.name === 'pending-overlay')) refreshSettingsOverlay(scene, false);
+        && !scene.settingsOverlay.list.some((child) => child.name === 'pending-overlay')) refreshSettingsOverlay(scene, false);
     });
   }
   const overlay = scene.add.container(0, 0).setDepth(80);
   scene.settingsOverlay = overlay;
   scene.menuFocusRing?.setVisible(false);
-  const update = (set: (value: any) => void) => (value: any) => { set(value); refreshSettingsOverlay(scene); };
-  const volume = (channel: 'Music' | 'Sfx' | 'Voice' | 'Ambience') => update(value => birdAudio[`set${channel}Volume`](value));
-  const particles = (set: (value: any) => void) => update(value => { set(value); scene.syncHomeParticles(); });
+  const update = <T>(set: (value: T) => void) => (value: T) => { set(value); refreshSettingsOverlay(scene); };
+  const volume = (channel: 'Music' | 'Sfx' | 'Voice' | 'Ambience') => update((value: number) => birdAudio[`set${channel}Volume`](value));
+  const particles = <T>(set: (value: T) => void) => update((value: T) => { set(value); scene.syncHomeParticles(); });
   renderSettingsMenuOverlay(scene, (obj) => overlay.add(obj), {
     title: 'Settings',
     subtitle: 'Title controls',
@@ -99,7 +103,7 @@ export function openSettingsOverlay(scene: any, queueAssets = true) {
     onSetFlashEffectsPreference: update(setFlashEffectsPreference),
     onSetGraphicsQualityPreference: particles(setGraphicsQualityPreference),
     onSetCombatPacePreference: update(setCombatPacePreference),
-    onSetAnimationPacePreference: update(value => setAnimationPacePreference(scene, value)),
+    onSetAnimationPacePreference: update((value: Parameters<typeof setAnimationPacePreference>[1]) => setAnimationPacePreference(scene, value)),
     onSetTextPacePreference: update(setTextPacePreference),
     onSetFastModePreference: update(() => undefined),
     onSetRumblePreference: update(() => undefined),
@@ -109,7 +113,7 @@ export function openSettingsOverlay(scene: any, queueAssets = true) {
   scene.updateMenuTextState();
 }
 
-export function openHelpOverlay(scene: any, _queueAssets = true, initialFocus = 0, page?: 'loop' | 'terms') {
+export function openHelpOverlay(scene: MenuScene, _queueAssets = true, initialFocus = 0, page?: 'loop' | 'terms') {
   if (scene.helpOverlay) return;
   scene.hideLeaderTooltip();
   if (scene.settingsOverlay) scene.closeSettingsOverlay();
@@ -135,14 +139,15 @@ export function openHelpOverlay(scene: any, _queueAssets = true, initialFocus = 
       if (overlay.getData('practiceFailed')) { showDownloadRecovery(); return; }
       if (overlay.getData('practiceLoading')) return;
       overlay.setData('practiceLoading', true);
-      const control = overlay.list.find((child: any) => child.getData('label') === 'Practice lessons');
+      const control = overlay.list.find((child) => child.getData('label') === 'Practice lessons');
       control?.setData('statusLabel', 'Opening lessons…').setData('status', 'loading');
       const failed = () => {
         if (!overlay.active) return;
         overlay.setData('practiceFailed', true);
         const text = 'Lessons are unavailable. Close to keep playing, or review recovery options before reloading.';
         overlay.setData('topic', text);
-        overlay.list.find((child: any) => child.name === 'guide-download-status')?.setText(text);
+        const status = overlay.list.find((child) => child.name === 'guide-download-status') as Phaser.GameObjects.Text | undefined;
+        status?.setText(text);
         control?.setData('statusLabel', 'Recovery options').setData('status', 'error');
         scene.updateMenuTextState();
       };
@@ -164,14 +169,16 @@ export function openHelpOverlay(scene: any, _queueAssets = true, initialFocus = 
   scene.updateMenuTextState();
 }
 
-function refreshHelpOverlay(scene: any, overlay: any) {
-  if (!scene.scene.isActive() || scene.helpOverlay !== overlay || !overlay.active) return;
-  const page = overlay.getData('page'), index = overlay.list.find((child: any) => child.name === 'how-to-play-actions')?.getData('actionFocus')?.index ?? 0;
+function refreshHelpOverlay(scene: MenuScene, overlay: Phaser.GameObjects.Container | undefined) {
+  if (!overlay || !scene.scene.isActive() || scene.helpOverlay !== overlay || !overlay.active) return;
+  const page = overlay.getData('page') as 'loop' | 'terms' | undefined;
+  const focusData = overlay.list.find((child) => child.name === 'how-to-play-actions')?.getData('actionFocus') as { index?: number } | undefined;
+  const index = focusData?.index ?? 0;
   scene.closeHelpOverlay();
   openHelpOverlay(scene, false, index, page);
 }
 
-function refreshSettingsOverlay(scene: any, queueAssets = true) {
+function refreshSettingsOverlay(scene: MenuScene, queueAssets = true) {
   const overlay = scene.settingsOverlay;
   scene.time.delayedCall(16, () => {
     if (!scene.scene.isActive() || !overlay?.active || scene.settingsOverlay !== overlay) return;
@@ -180,7 +187,7 @@ function refreshSettingsOverlay(scene: any, queueAssets = true) {
   });
 }
 
-export function toggleFirstFlightGuide(scene: any) {
+export function toggleFirstFlightGuide(scene: MenuScene) {
   const overlay = scene.helpOverlay;
   const guide = firstFlightGuideState();
   if (guide.enabled && !guide.completed) skipFirstFlightGuide();
@@ -191,7 +198,7 @@ export function toggleFirstFlightGuide(scene: any) {
   });
 }
 
-export function showLeaderTooltip(scene: any, id: string, _anchorX: number) {
+export function showLeaderTooltip(scene: MenuScene, id: string, _anchorX: number) {
   if (scene.settingsOverlay || scene.helpOverlay || !scene.setupOpen) return;
   scene.hideLeaderTooltip();
   const leader = getLeader(id);

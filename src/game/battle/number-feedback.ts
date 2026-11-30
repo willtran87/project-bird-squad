@@ -60,8 +60,9 @@ export function presentNumberFeedback(scene: Phaser.Scene, layer: Phaser.GameObj
   entries.set(key, entry);
   group.setData('target', value.target).setData('kind', value.kind).setData('source', value.source).setData('placement', enemy ? 'target-lane' : 'flock-stack');
   update(entry);
+  scene.events.emit('combat-aura-number', group, plate, value.kind, value.reducedMotion);
   // Damage pops in proportion to the share of the target's maximum it removed.
-  const host = scene as Phaser.Scene & Record<string, any>;
+  const host = scene as Phaser.Scene & { enemies?: Array<{ id: string; maxHp: number }>; flock?: { maxHp: number } };
   const maxHp = enemy ? host.enemies?.find((e: { id: string }) => e.id === value.target)?.maxHp : host.flock?.maxHp;
   const pop = value.kind === 'damage' && maxHp ? 1 + Math.min(0.6, Math.max(0, value.amount / maxHp - 0.04) * 1.6) : 1;
   group.setData('pop', pop);

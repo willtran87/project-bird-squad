@@ -35,6 +35,7 @@ class BirdAudioDirector {
   }
   private syncMusic() {
     this.adaptiveMusic?.setFlightState(this.flightState, this.flightDistrict, this.formation, this.tier);
+    this.adaptiveMusic?.setOverlayOpen(this.overlays.size > 0);
   }
   /** District bed: lazy, crossfades on district change, lower under overlays, silent when muted. */
   private syncBed() {
@@ -94,7 +95,10 @@ class BirdAudioDirector {
       if (event === 'battle.enter' || event === 'district.enter') this.flightDistrict = data.district ?? this.flightDistrict;
       if (event === 'overlay.set' && data.id) this.overlays[data.open ? 'add' : 'delete'](data.id);
       if (event === 'flock.formation' || event === 'battle.enter') this.syncMusic();
-      else if (event === 'district.enter' || event === 'overlay.set') this.syncBed();
+      else if (event === 'district.enter' || event === 'overlay.set') {
+        if (event === 'overlay.set') this.syncMusic();
+        this.syncBed();
+      }
       if (event !== 'battle.enter' && /^(flock|district|overlay)/.test(event)) return;
     } else this.cueRequests[cue as AudioCue] = (this.cueRequests[cue as AudioCue] ?? 0) + 1;
     if (cue === 'confirm' && committing()) {

@@ -24,8 +24,16 @@ export function advanceGameTime(game: Phaser.Game, requestedMs: number) {
   });
 }
 
-export function countTextureInGameObjects(children: any[], textureKey: string, visibleOnly = false): number {
-  return children.reduce((sum, child) => {
+type TextureInspectableNode = Phaser.GameObjects.GameObject & {
+  visible?: boolean;
+  alpha?: number;
+  texture?: { key?: string };
+  list?: Phaser.GameObjects.GameObject[];
+};
+
+export function countTextureInGameObjects(children: readonly Phaser.GameObjects.GameObject[], textureKey: string, visibleOnly = false): number {
+  return children.reduce((sum, rawChild) => {
+    const child = rawChild as TextureInspectableNode | undefined;
     const visible = !visibleOnly || (child?.visible !== false && (typeof child?.alpha !== 'number' || child.alpha > 0.01));
     const self = child?.texture?.key === textureKey && visible ? 1 : 0;
     const nested = Array.isArray(child?.list) ? countTextureInGameObjects(child.list, textureKey, visibleOnly) : 0;
@@ -37,7 +45,7 @@ export function loadedTextureState(scene: Phaser.Scene, textureKey: string, coun
   return { loaded: scene.textures.exists(textureKey), rendered: count > 0, count };
 }
 
-export function countVisibleTextureInGameObjects(children: any[], textureKey: string): number {
+export function countVisibleTextureInGameObjects(children: readonly Phaser.GameObjects.GameObject[], textureKey: string): number {
   return countTextureInGameObjects(children, textureKey, true);
 }
 

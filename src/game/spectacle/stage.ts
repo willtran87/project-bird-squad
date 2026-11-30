@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { prefersReducedMotion } from '../../main';
+import { prefersReducedMotion } from '../shared/runtime-bridge';
 import { fullGraphicsTier, prefersLeanEffects } from '../graphics-quality';
 import { flashEffectsState } from '../visual-accessibility';
 
@@ -129,22 +129,19 @@ export function ensureSpectacleTextures(scene: Phaser.Scene) {
     }
   }
   if (!textures.exists(FEATHER)) {
-    const canvas = textures.createCanvas(FEATHER, 30, 12);
-    const context = canvas?.getContext();
-    if (canvas && context) {
-      // A vane tapering to the tip, with a darker shaft down the middle.
-      context.fillStyle = 'rgba(255,255,255,0.95)';
-      context.beginPath();
-      context.moveTo(1, 6);
-      context.quadraticCurveTo(10, -2, 29, 6);
-      context.quadraticCurveTo(10, 14, 1, 6);
-      context.fill();
-      context.strokeStyle = 'rgba(70,70,80,0.75)';
-      context.lineWidth = 1;
-      context.beginPath();
-      context.moveTo(0, 6);
-      context.lineTo(29, 6);
-      context.stroke();
+    const canvas = textures.createCanvas(FEATHER, 64, 28);
+    const ctx = canvas?.getContext();
+    if (canvas && ctx) {
+      let painted = false;
+      scene.game.events.emit('paint-spectacle-feather', ctx, () => { painted = true; });
+      if (!painted) {
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.moveTo(8, 15);
+        ctx.quadraticCurveTo(32, 4, 62, 12);
+        ctx.quadraticCurveTo(38, 22, 8, 15);
+        ctx.fill();
+      }
       canvas.refresh();
     }
   }
@@ -335,16 +332,31 @@ function dressTargeting(scene: Phaser.Scene) {
     curve.p0.set(rect.x, fromY);
     curve.p2.set(to.x, to.y + 6);
     curve.p1.set((rect.x + to.x) / 2, Math.min(fromY, to.y) - 90);
-    const phase = prefersReducedMotion() ? 0 : (time / 900) % 1;
-    const dots = 18;
+    const reduced = prefersReducedMotion();
+    const phase = reduced ? 0 : (time / 900) % 1;
+    arc.lineStyle(1.4, 0x8df4ff, 0.22);
+    curve.draw(arc, 24);
+    const tang = new Phaser.Math.Vector2();
+    const dots = 12;
     for (let index = 0; index < dots; index += 1) {
       const t = (index + phase) / dots;
       curve.getPoint(t, point);
-      arc.fillStyle(0x8df4ff, 0.25 + t * 0.6);
-      arc.fillCircle(point.x, point.y, 2 + t * 2.4);
+      curve.getTangent(t, tang);
+      const len = 3.2 + t * 3.8, wing = 2 + t * 2.1;
+      const nx = -tang.y * wing, ny = tang.x * wing;
+      arc.fillStyle(t > 0.72 ? 0xdffbff : 0x8df4ff, 0.24 + t * 0.66).fillTriangle(
+        point.x + tang.x * len, point.y + tang.y * len,
+        point.x - tang.x * len * 0.55 + nx, point.y - tang.y * len * 0.55 + ny,
+        point.x - tang.x * len * 0.55 - nx, point.y - tang.y * len * 0.55 - ny,
+      );
     }
-    arc.lineStyle(2, 0x8df4ff, 0.9);
-    arc.strokeCircle(to.x, to.y + 6, 9 + Math.sin(time / 180) * (prefersReducedMotion() ? 0 : 1.5));
+    const ry = to.y + 6, rr = 11 + Math.sin(time / 180) * (reduced ? 0 : 1.6), spin = reduced ? 0.78 : time / 950;
+    const pts = Array.from({ length: 4 }, (_, i) => {
+      const a = spin + (i * Math.PI) / 2;
+      return new Phaser.Math.Vector2(to.x + Math.cos(a) * rr, ry + Math.sin(a) * rr);
+    });
+    arc.lineStyle(1.8, 0x8df4ff, 0.92).strokePoints(pts, true);
+    arc.lineStyle(1.2, 0xffe1a3, 0.72).strokeCircle(to.x, ry, rr * 0.52);
   };
   scene.events.on(Phaser.Scenes.Events.UPDATE, draw);
   scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
@@ -420,9 +432,12 @@ const NEON = 0xff4fa3;
 // Authored against the title splash: the signal lamp, the neon signs, the
 // horizon and the two puddles the birds stand in.
 const TITLE_PLAN: StagePlan = {
-  rain: 0.5, motes: 0, fog: 0, wind: 9, left: 520,
-  lights: [[1158, 222, PANEL, 46], [1252, 236, NEON, 60], [1222, 394, NEON, 40], [797, 468, PANEL, 54],
-    [1043, 592, PANEL, 60], [700, 372, WARM, 90]],
+  rain: 0.45, motes: 0.55, fog: 0, wind: 9,
+  lights: [
+    [150, 240, WARM, 52], [348, 92, WARM, 42], [378, 228, NEON, 56], [374, 426, WARM, 58],
+    [1158, 222, PANEL, 48], [1252, 236, NEON, 60], [1222, 394, NEON, 44], [797, 468, PANEL, 54],
+    [1043, 592, PANEL, 64], [720, 368, WARM, 105],
+  ],
 };
 
 // Route weather follows the district: steady rain on the roofs, a lighter fall

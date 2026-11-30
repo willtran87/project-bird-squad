@@ -1,12 +1,13 @@
 import type Phaser from 'phaser';
 import { showDownloadRecovery } from '../update-recovery';
 import { branchCards, type PreenBranch } from './flyway-rules';
+import type { FlywaySceneHooks, FlywaySceneHost, PreenCandidateCard } from './shared/scene-hosts';
 
 /** A slow or failed journal download must not silently skip a Preen choice. */
-export function loadFlyway(scene: Phaser.Scene) {
-  const owner = scene as Phaser.Scene & { flywayPreenRequest?: (card: any, accept: (branch: PreenBranch) => void, isCurrent?: () => boolean) => boolean; flywayCancelPreen?: () => void };
+export function loadFlyway(scene: FlywaySceneHost) {
+  const owner: FlywaySceneHooks = scene;
   let alive = true, loading = false, failed = false;
-  let pending: { card: any; accept: (branch: PreenBranch) => void; isCurrent: () => boolean } | undefined;
+  let pending: { card: PreenCandidateCard; accept: (branch: PreenBranch) => void; isCurrent: () => boolean } | undefined;
   let retry: HTMLButtonElement | undefined;
   owner.flywayPreenRequest = (card, accept, isCurrent = () => true) => {
     if (card.upgraded || card.preenBranch || !branchCards.includes(card.id)) return false;
@@ -34,6 +35,15 @@ export function loadFlyway(scene: Phaser.Scene) {
       document.body.append(retry);
     }).finally(() => { loading = false; });
   }
-  scene.events.once('shutdown', () => { alive = false; retry?.remove(); pending = undefined; });
+  const cleanup = () => {
+    if (!alive) return;
+    alive = false;
+    retry?.remove();
+    pending = undefined;
+    scene.events.off('shutdown', cleanup);
+    scene.events.off('destroy', cleanup);
+  };
+  scene.events.once('shutdown', cleanup);
+  scene.events.once('destroy', cleanup);
   request();
 }

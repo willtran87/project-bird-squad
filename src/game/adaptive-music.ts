@@ -44,6 +44,7 @@ export class AdaptiveMusicSequencer {
   private district = 0;
   private formation: FormationState = 'holding';
   private tier: EncounterTier = 'street';
+  private overlayOpen = false;
   private plan: MusicLayerPlan = selectMusicLayers({ mood: 'menu' });
   private ducks = 0;
   /** Flight state, formation and tier all take effect at the next four-step phrase. */
@@ -52,6 +53,12 @@ export class AdaptiveMusicSequencer {
     this.district = Math.max(0, Math.min(3, Math.floor(district)));
     this.formation = formation;
     this.tier = tier;
+  }
+  setOverlayOpen(open: boolean) {
+    if (this.overlayOpen === open) return;
+    this.overlayOpen = open;
+    this.plan = this.selectPlan();
+    this.rampBus(0.22);
   }
   private ctx?: AudioContext;
   private bus?: GainNode;
@@ -124,7 +131,9 @@ export class AdaptiveMusicSequencer {
   }
 
   private selectPlan() {
-    return selectMusicLayers({ mood: this.mood, flightState: this.flightState, formation: this.formation, tier: this.tier });
+    return selectMusicLayers({
+      mood: this.mood, flightState: this.flightState, formation: this.formation, tier: this.tier, overlay: this.overlayOpen,
+    });
   }
 
   private busLevel() {

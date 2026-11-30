@@ -46,6 +46,7 @@ const bundle = buildSync({
       "export * as balanceModule from './src/game/balance';",
       "export { flockHandTarget } from './src/game/hand-size';",
       "export { selectPatternMoveId } from './src/game/enemy-pattern';",
+      "export { flockLeaders } from './src/game/leaders';",
     ].join('\n'),
     resolveDir: root,
     loader: 'ts',
@@ -83,9 +84,8 @@ const maps = [
     return { id: content.routeMap.id, enemies: content.enemies, encounters: content.encounters };
   }),
 ];
-const leaderSource = fs.readFileSync(path.join(root, 'src/game/leaders.ts'), 'utf8');
-const leaders = [...leaderSource.matchAll(/id: '([^']+)'[\s\S]*?startingDeckIds: \[([^\]]+)\]/g)]
-  .map((match) => ({ id: match[1], cards: [...match[2].matchAll(/'([^']+)'/g)].map((m) => m[1]) }))
+const leaders = rt.flockLeaders
+  .map((leader) => ({ id: leader.id, cards: [...leader.startingDeckIds] }))
   .filter((leader) => leaderArg === 'all' || leader.id === leaderArg);
 
 // Deck growth per district: reward picks and Preens the flock has banked by the

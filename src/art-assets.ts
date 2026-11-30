@@ -397,33 +397,31 @@ function addRewardSparkBurstFx(scene: Phaser.Scene, x: number, y: number, size: 
   if (!prefersReducedMotion() && !prefersLeanEffects()) {
     scene.tweens.add({
       targets: burst,
-      alpha: 0.2,
+      alpha: 0.22,
       scaleX: burst.scaleX * 1.08,
       scaleY: burst.scaleY * 1.08,
-      angle: 8,
-      duration: 920,
+      angle: 14,
+      duration: 1120,
       yoyo: true,
       repeat: -1,
       ease: 'Sine.easeInOut'
     });
-    const emitter = scene.add.particles(x, y, routeRewardSparkBurstAsset.key, {
-      emitting: false,
-      frequency: -1,
-      lifespan: { min: 420, max: 760 },
-      speed: { min: 8, max: 32 },
-      angle: { min: 0, max: 360 },
-      scale: { start: 0.075, end: 0.012, ease: 'Cubic.easeOut' },
-      alpha: { start: 0.42, end: 0, ease: 'Cubic.easeIn' },
-      rotate: { min: -28, max: 28 },
-      blendMode: Phaser.BlendModes.ADD,
-      maxParticles: 5,
-      reserve: 5
-    });
-    emitter.explode(5);
-    scene.time.delayedCall(900, () => {
-      if (emitter.active) emitter.destroy();
-    });
-    objects.push(emitter);
+    for (let i = 0; i < 6; i += 1) {
+      const a = (i / 6) * Math.PI * 2 + 0.4;
+      const spark = scene.add.triangle(x, y, 0, -4, 3, 2, -3, 2, i % 2 === 0 ? 0xffe6a8 : 0x8df4ff, 0.78)
+        .setBlendMode(Phaser.BlendModes.ADD);
+      objects.push(spark);
+      scene.tweens.add({
+        targets: spark,
+        x: x + Math.cos(a) * (size * 0.42),
+        y: y + Math.sin(a) * (size * 0.42),
+        alpha: 0,
+        scale: 0.2,
+        duration: 540,
+        ease: 'Cubic.easeOut',
+        onComplete: () => { if (spark.active) spark.destroy(); }
+      });
+    }
   }
   return objects;
 }

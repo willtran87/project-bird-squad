@@ -212,3 +212,15 @@ export function addTarotMark(scene: Phaser.Scene, cardId: string, x: number, y: 
   return key ? scene.add.image(x, y, key).setDisplaySize(width, height)
     .setName('tarot-mark').setData({ cardId, numeral: mark.numeral, suit: mark.suit, rank: mark.rank }) : undefined;
 }
+
+/** Faint centered suit watermark for large inspected card rule boxes. */
+export function addSuitWatermark(scene: Phaser.Scene, cardId: string, x: number, y: number, size: number, alpha = 0.06) {
+  const mark = tarotMark(cardId);
+  if (!mark) return undefined;
+  const color = TAROT_COLORS[mark.suit];
+  const key = canvasTexture(scene, `suit-watermark-${mark.suit}-${size}`, size, size, (ctx) => {
+    ctx.translate(size / 2, size / 2);
+    drawSuitSigil(ctx, mark.suit, size * 0.86, color);
+  });
+  return key ? scene.add.image(x, y, key).setDisplaySize(size, size).setAlpha(alpha).setName('tarot-suit-watermark') : undefined;
+}

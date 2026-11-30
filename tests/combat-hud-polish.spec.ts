@@ -31,10 +31,10 @@ test('combat HUD contains forecast and flow; pile counts stay legible and intera
       const hud = b.root.getByName('run-hud-surface').getBounds();
       const contains = (outer: any, inner: any) => inner.left >= outer.left && inner.right <= outer.right && inner.top >= outer.top && inner.bottom <= outer.bottom;
       const forecast = b.root.getByName('combat-incoming-forecast-label');
-      const rail = b.root.getByName('combat-flow-rail');
+      const rail = b.root.getByName('combat-flow-rail').getBounds();
       const hits = b.root.list.filter((c: any) => c.name === 'combat-pile-hit');
       const counts = b.root.list.filter((c: any) => c.name === 'combat-pile-count');
-      return { forecastFits: contains(hud,forecast.getBounds()), flowFits: contains(hud,rail.getBounds()),
+      return { forecastFits: contains(hud,forecast.getBounds()), flowFits: rail.top > hud.bottom && rail.bottom < 445,
         forecastCrisp: forecast.style.resolution === 2 && forecast.style.strokeThickness === 0,
         counts: counts.map((c: any) => c.text), expected: [`${b.drawPile.length}`,`${b.discardPile.length}`],
         pilesFit: counts.every((c: any,i: number) => contains(hits[i].getBounds(),c.getBounds())),

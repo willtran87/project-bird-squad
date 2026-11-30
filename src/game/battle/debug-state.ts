@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
-import { formatEffects } from '../../main';
+import type { BattleScene } from '../../scenes/battle-scene';
+import { formatEffects } from '../shared/runtime-bridge';
 import { rewardDeckImpact } from '../reward-card-inspection';
 import { controlBindingLabel } from '../input-bindings';
 import { alphaSupplyLibrary } from '../runtime-data';
@@ -325,17 +326,20 @@ export function buildBattlePresentationDebugState(context: BattlePresentationDeb
     visible: rewardHoverVisible
   };
 
-  const battle = context.counters as any;
+  const battle = context.counters as unknown as BattleScene;
   const selectedCombatCard = battle.mode === 'battle'
-    ? battle.hand.find((card: any) => card.instanceId === battle.selectedInstanceId)
+    ? battle.hand.find((card) => card.instanceId === battle.selectedInstanceId)
     : undefined;
   const rewardInspectionCard = battle.rewardInspectionCardId
     ? (battle.mode === 'cardReward' ? battle.rewardChoices : battle.upgradeChoices)
-        .find((card: any) => card.id === battle.rewardInspectionCardId)
+        .find((card) => card.id === battle.rewardInspectionCardId)
     : undefined;
   const armedRewardChoice = battle.rewardChoiceArmedId
     ? [...battle.waymarkChoices, ...battle.rewardChoices, ...battle.upgradeChoices]
-        .find((choice: any) => choice.id === battle.rewardChoiceArmedId)
+        .find((choice) => choice.id === battle.rewardChoiceArmedId)
+    : undefined;
+  const choiceDisplayName = armedRewardChoice
+    ? ('runtime' in armedRewardChoice ? armedRewardChoice.runtime.displayName : armedRewardChoice.name)
     : undefined;
   return {
     ...state,
@@ -347,8 +351,8 @@ export function buildBattlePresentationDebugState(context: BattlePresentationDeb
       const payoff = battle.motionPayoff;
       return payoff && context.scene.time.now < payoff.until ? { text: payoff.text, cardId: payoff.cardId, results: [...payoff.results] } : undefined;
     })(),
-      livingPerformances: (battle as any).livingPerformances,
-    combatReading: (battle as any).combatReading,
+      livingPerformances: battle.livingPerformances,
+    combatReading: battle.combatReading,
     flockStatsReading: battle.inspectOverlay === 'flock' ? battle.root?.getByName('flock-stats-reader')?.getData('summary') : undefined,
     supplyDrawer: {
       open: Boolean(battle.supplyDrawerOpen),
@@ -416,7 +420,7 @@ export function buildBattlePresentationDebugState(context: BattlePresentationDeb
       armed: Boolean(armedRewardChoice),
       mode: battle.mode,
       choiceId: armedRewardChoice?.id,
-      choiceName: armedRewardChoice?.runtime?.displayName ?? armedRewardChoice?.name,
+      choiceName: choiceDisplayName,
       commitBlockedUntilSelected: ['waymarkReward', 'cardReward', 'upgradeReward'].includes(battle.mode) && !armedRewardChoice,
       input: {
         keyboard: controlBindingLabel('confirm'),
@@ -441,7 +445,7 @@ export function buildBattlePresentationDebugState(context: BattlePresentationDeb
       returnIndex: battle.controllerChoiceIndex,
       returnArmed: Boolean(armedRewardChoice),
       returnChoiceId: armedRewardChoice?.id,
-      returnChoiceName: armedRewardChoice?.runtime?.displayName ?? armedRewardChoice?.name,
+      returnChoiceName: choiceDisplayName,
       selectActionPreserved: true,
     },
   };

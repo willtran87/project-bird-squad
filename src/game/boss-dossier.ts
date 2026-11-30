@@ -817,7 +817,8 @@ export function renderOutcomeFlightDetails(
     fontSize: '19px', color: '#b9d9e9' }).setOrigin(0, 0.5).setName('run-flight-details-page');
   root.add(pageLabel);
   const show = (delta: number) => {
-    if (!body.active || (delta && (controlPanelOwnsInput(scene) || (scene as any).pauseOverlayOpen))) return;
+    const pauseOpen = 'pauseOverlayOpen' in scene && Boolean((scene as { pauseOverlayOpen?: boolean }).pauseOverlayOpen);
+    if (!body.active || (delta && (controlPanelOwnsInput(scene) || pauseOpen))) return;
     const index = ((flightReadingPages.get(identity) ?? 0) + delta + pages.length) % pages.length;
     flightReadingPages.set(identity, index);
     const page = pages[index];

@@ -4,7 +4,7 @@ import { currentMove } from '../shared/enemy-moves';
 import { flockStatuses } from '../shared/combat-status';
 import { textPaceScale } from '../shared/preferences';
 import { enemyStatus } from '../enemy-display';
-import type { BattleScene } from '../../main';
+import type { BattleScene } from '../shared/runtime-bridge';
 
 // Typed access to the battle scene fields a first-encounter callout reads.
 type CalloutScene = {

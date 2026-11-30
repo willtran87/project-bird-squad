@@ -15,10 +15,21 @@ export interface ProfileDashboardView {
   onHistory: () => void; onBack: () => void; onSave: () => void;
 }
 
+const prevProfileTabX = new WeakMap<Phaser.Scene, number>();
+const LEADER_ACCENTS: Record<string, number> = {
+  fledgling: 0xf2c97d, spark_caller: 0xff9d4d, talon: 0xd8e0ea, tidewarden: 0x7ab8d6, roostkeeper: 0x8fd6a0,
+};
+
 /** One content view at a time. Small-screen readability is authored, not shrunk. */
 export function renderProfileDashboard(scene: Phaser.Scene, view: ProfileDashboardView) {
   scene.add.rectangle(640, 360, 1160, 656, DECISION_UI.surface, 1)
     .setName('profile-dashboard-surface');
+  const trim = scene.add.graphics().setName('profile-dashboard-trim');
+  if ('fillGradientStyle' in trim) {
+    trim.fillGradientStyle(0x1f3648, 0x1f3648, DECISION_UI.surface, DECISION_UI.surface, 0.36, 0.36, 0, 0)
+      .fillRect(61, 33, 1158, 128);
+  }
+  trim.fillStyle(0xd8bc77, 0.72).fillRect(92, 36, 1096, 2);
   quietText(scene, 92, 58, 'Flock Record', 700, 38, '#eee8d8').setFontFamily(TOKEN_DISPLAY_FONT);
   quietButton(scene, { x: 1100, y: 82, width: 168, label: 'Back to home', name: 'profile-return-hit',
     kind: 'utility', focused: view.focus === 'return', onActivate: view.onBack });
@@ -52,11 +63,23 @@ export function renderProfileDashboard(scene: Phaser.Scene, view: ProfileDashboa
     quietButton(scene, { x, y: 235, width: 149, label: tab.label, name: `profile-${tab.id}-tab-hit`,
       kind: 'utility', selected: view.tab === tab.id, focused: view.focus === tab.id,
       onActivate: () => view.onTab(tab.id) });
+    if (view.tab === tab.id) {
+      const bar = scene.add.rectangle(x, 259, 124, 3, 0xd8bc77, 0.95);
+      const prev = prevProfileTabX.get(scene);
+      prevProfileTabX.set(scene, x);
+      if (prev !== undefined && prev !== x) {
+        bar.setX(prev);
+        scene.tweens.add({ targets: bar, x, duration: 115, ease: 'Cubic.easeOut' });
+      }
+    }
   });
   if (view.tab === 'leaders') view.leaders.forEach((leader, index) => {
     const y = 286 + index * 61;
+    const accent = LEADER_ACCENTS[leader.id] ?? 0xd8bc77;
     scene.add.rectangle(790, y + 27, 770, 56, index % 2 ? 0x10212c : 0x132632, 1)
       .setName('profile-leader-row').setData('leaderId', leader.id);
+    trim.fillStyle(accent, leader.unlocked ? 0.9 : 0.28).fillRect(405, y + 1, 4, 52);
+    if (leader.unlocked) trim.lineStyle(1.4, accent, 0.45).strokeCircle(1166, y + 39, 6);
     quietText(scene, 416, y + 2, leader.name, 320, 20).setFontStyle('bold')
       .setName('profile-leader-name').setData('leaderId', leader.id);
     quietText(scene, 416, y + 29, leader.detail, 726, 20, DECISION_UI.secondary)
@@ -70,6 +93,10 @@ export function renderProfileDashboard(scene: Phaser.Scene, view: ProfileDashboa
     view.badges.forEach((badge, index) => {
       const y = 286 + index * 98;
       scene.add.rectangle(790, y + 44, 770, 90, index % 2 ? 0x10212c : 0x132632, 1);
+      if (badge.earned) {
+        trim.fillStyle(0xd8bc77, 0.92).fillRect(405, y + 1, 4, 86);
+        trim.fillStyle(0xffe1a3, 0.05).fillRect(409, y + 1, 766, 28);
+      }
       quietText(scene, 416, y + 2, badge.name, 610, 20).setFontStyle('bold')
         .setName('profile-badge-name').setData('badgeId', badge.id);
       quietText(scene, 1158, y + 3, badge.earned ? 'Earned' : 'To earn', 100, 20, '#adc9d2').setOrigin(1, 0);

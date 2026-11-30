@@ -77,8 +77,14 @@ export const MOOD_DRONES: Record<MusicMood, { freqs: readonly number[]; filter: 
 interface ActiveBed {
   id: AmbienceBedId | MusicMood;
   out: GainNode;
+  filter?: BiquadFilterNode;
   sources: Array<AudioScheduledSourceNode>;
   nodes: AudioNode[];
+}
+
+let liveAmbience: DistrictAmbience | undefined;
+export function setAmbienceCritical(critical: boolean) {
+  liveAmbience?.setCritical(critical);
 }
 
 export class DistrictAmbience {
@@ -88,6 +94,7 @@ export class DistrictAmbience {
   private droneLevel = 0;
   private level = 0;
   private overlay = false;
+  private critical = false;
   private crossfades = 0;
 
   /** Idempotent: starts, crossfades, re-levels or stops the bed to match the target. */
@@ -97,8 +104,9 @@ export class DistrictAmbience {
     const level = ambienceLevel(target);
     const id = ambienceBedFor(target.mood === 'menu' ? 0 : target.district);
     if (level <= 0.00001) { this.stop(); return; }
+    liveAmbience = this;
     const now = ctx.currentTime;
-    const droneLevel = MOOD_DRONES[target.mood].volume * Math.min(1, target.volume);
+    const droneLevel = MOOD_DRONES[target.mood].volume * Math.min(1, target.volume) * (this.critical ? 1.22 : 1);
     if (this.drone?.id !== target.mood) {
       if (this.drone) this.release(this.drone, 0.28);
       this.drone = this.buildDrone(ctx, master, target.mood);
@@ -117,13 +125,25 @@ export class DistrictAmbience {
     this.overlay = target.overlay;
   }
 
+  setCritical(c: boolean) {
+    if (this.critical === c) return;
+    this.critical = c;
+    if (!this.ctx || !this.drone || this.droneLevel <= 0) return;
+    this.droneLevel *= c ? 1.22 : 1 / 1.22;
+    this.ramp(this.drone.out.gain, this.droneLevel, 0.35);
+    const hz = MOOD_DRONES[this.drone.id as MusicMood]?.filter ?? 620;
+    this.drone.filter?.frequency.setTargetAtTime(c ? hz * 0.82 : hz, this.ctx.currentTime, 0.25);
+  }
+
   stop(fadeS = 0.3) {
+    if (liveAmbience === this) liveAmbience = undefined;
     if (this.bed) this.release(this.bed, fadeS);
     if (this.drone) this.release(this.drone, fadeS);
     this.bed = undefined;
     this.drone = undefined;
     this.level = 0;
     this.droneLevel = 0;
+    this.critical = false;
   }
 
   snapshot() {
@@ -163,7 +183,7 @@ export class DistrictAmbience {
       nodes.push(osc, local);
       return osc;
     });
-    return { id: mood, out, sources, nodes };
+    return { id: mood, out, filter, sources, nodes };
   }
 
   private release(bed: ActiveBed, fadeS: number) {
