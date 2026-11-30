@@ -1,10 +1,13 @@
+import type Phaser from 'phaser';
+import type { Card } from './shared/runtime-types';
+
 export interface WaymarkBuildRead {
   notes: string[];
   tags: string[];
 }
 
 export function renderWaymarkBuildTags(
-  context: { scene: any; target: any; fontFamily: string; boldFontStyle: string; goldColor: string },
+  context: { scene: Phaser.Scene; target: Phaser.GameObjects.Container; fontFamily: string; boldFontStyle: string; goldColor: string },
   x: number,
   y: number,
   tags: string[],
@@ -36,20 +39,20 @@ export function renderWaymarkBuildTags(
 
 export function waymarkBuildRead(
   mark: { trigger: string; familyLabel: string },
-  cards: any[],
+  cards: Card[],
   supplyCount: number,
   familyCount: number,
 ): WaymarkBuildRead {
   const notes: string[] = [];
   const tags: string[] = [];
-  let matching: any[] | undefined;
-  const countMatching = (test: (card: any) => boolean) => {
+  let matching: Card[] | undefined;
+  const countMatching = (test: (card: Card) => boolean) => {
     matching = cards.filter(test);
     return matching.length;
   };
   // Inspect the owned version's executable rules, not English display text or
   // hypothetical upgrades. Molt rules describe conditional potential only.
-  const effects = (card: any) => [
+  const effects = (card: Card) => [
     ...(card.upgraded ? card.runtime?.upgrade?.effects ?? [] : card.runtime?.effects ?? []),
     ...(card.upgraded ? card.runtime?.upgrade?.moltEffects ?? card.runtime?.moltEffects ?? [] : card.runtime?.moltEffects ?? []),
   ].join(' ');

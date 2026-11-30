@@ -35,41 +35,18 @@ let last: { pair: string; style: string; snapshot: boolean } | undefined;
 
 function wingTexture(scene: Phaser.Scene) {
   if (scene.textures.exists(WING)) return WING;
-  const canvas = scene.textures.createCanvas(WING, 520, 1000);
-  const context = canvas?.getContext();
-  if (!canvas || !context) return WING;
-  // Flight feathers trail back (left) from a leading edge on the right.
-  const spine = 400;
-  for (let index = 0; index < 13; index += 1) {
-    const y = 20 + index * 80;
-    const reach = 250 + 90 * Math.sin((index / 12) * Math.PI);
-    context.save();
-    context.translate(spine, y);
-    context.rotate(-0.16);
-    context.beginPath();
-    context.moveTo(0, -58);
-    context.quadraticCurveTo(-reach * 0.6, -66, -reach, 0);
-    context.quadraticCurveTo(-reach * 0.6, 66, 0, 58);
-    context.closePath();
-    context.fillStyle = index % 2 ? '#0a1420' : '#070f19';
-    context.fill();
-    context.strokeStyle = 'rgba(120,170,200,0.28)';
-    context.lineWidth = 2;
-    context.stroke();
-    context.strokeStyle = 'rgba(120,170,200,0.16)';
-    context.beginPath();
-    context.moveTo(0, 0);
-    context.lineTo(-reach + 14, 0);
-    context.stroke();
-    context.restore();
+  const canvas = scene.textures.createCanvas(WING, 560, 1040), ctx = canvas?.getContext();
+  if (!canvas || !ctx) return WING;
+  let painted = false;
+  scene.game.events.emit('paint-wing-veil', ctx, () => { painted = true; });
+  if (!painted) {
+    const veil = ctx.createLinearGradient(0, 0, 420, 0);
+    veil.addColorStop(0, '#050b14');
+    veil.addColorStop(0.7, '#081220');
+    veil.addColorStop(1, 'rgba(8,18,32,0)');
+    ctx.fillStyle = veil;
+    ctx.fillRect(0, 0, 420, 1040);
   }
-  const edge = context.createLinearGradient(spine - 70, 0, spine + 110, 0);
-  edge.addColorStop(0, '#070f19');
-  edge.addColorStop(0.62, '#0c1826');
-  edge.addColorStop(0.9, 'rgba(255,255,255,0.95)');
-  edge.addColorStop(1, 'rgba(255,255,255,0)');
-  context.fillStyle = edge;
-  context.fillRect(spine - 70, 0, 180, 1000);
   canvas.refresh();
   return WING;
 }
@@ -139,6 +116,7 @@ export function dressTransition(scene: Phaser.Scene) {
   let picture: Phaser.GameObjects.Image | undefined;
   let wing: Phaser.GameObjects.Image | undefined;
   let rim: Phaser.GameObjects.Image | undefined;
+  let trail: Phaser.GameObjects.Graphics | undefined;
   let done = false;
   const finish = () => {
     if (done) return;
@@ -150,13 +128,13 @@ export function dressTransition(scene: Phaser.Scene) {
     layer = scene.add.container(0, 0).setDepth(DEPTH).setName('spectacle-exit-transition').setData('pair', noted.pair);
     if (snapshot) layer.add(picture = scene.add.image(0, 0, SNAPSHOT).setOrigin(0).setDisplaySize(width, height));
     if (mode !== 'full') return;
-    // Flipping mirrors the quad around its centre, so the leading edge swaps sides.
-    wing = scene.add.image(0, height / 2, wingTexture(scene)).setOrigin(style.direction > 0 ? 400 / 520 : 120 / 520, 0.5)
-      .setDisplaySize(520 * (height * 1.35) / 1000, height * 1.35).setAngle(8 * style.direction).setFlipX(style.direction < 0)
-      .setTint(style.tint);
-    rim = scene.add.image(0, height / 2, WING).setOrigin(wing.originX, 0.5).setDisplaySize(wing.displayWidth, wing.displayHeight)
-      .setAngle(wing.angle).setFlipX(wing.flipX).setTint(style.tint).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.5);
-    layer.add([wing, rim]);
+    const wH = height * 1.24, wW = 560 * wH / 1040, flip = style.direction < 0;
+    wing = scene.add.image(0, height / 2, wingTexture(scene)).setOrigin(flip ? 200 / 560 : 360 / 560, 0.5)
+      .setDisplaySize(wW, wH).setFlipX(flip).setTint(style.tint);
+    rim = scene.add.image(0, height / 2, WING).setOrigin(wing.originX, 0.5).setDisplaySize(wW, wH)
+      .setFlipX(flip).setTint(style.tint).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.38);
+    trail = scene.add.graphics().setBlendMode(Phaser.BlendModes.ADD);
+    layer.add([wing, rim, trail]);
   };
   eachFrame(scene, () => {
     if (done) return;
@@ -164,16 +142,14 @@ export function dressTransition(scene: Phaser.Scene) {
     if (t >= 1) { finish(); return; }
     if (!layer?.active) build();
     if (mode !== 'full') { picture?.setAlpha(1 - clamp01(t)); return; }
-    const eased = Phaser.Math.Easing.Sine.InOut(clamp01(t));
-    // The leading edge travels from just off one side to just off the other.
-    const reach = width * 0.36;
-    const travelled = -reach + (width + reach * 2) * eased;
+    const u = clamp01(t), eased = Phaser.Math.Easing.Cubic.InOut(u);
+    const reach = width * 0.34, travelled = -reach + (width + reach * 2) * eased;
     const edge = style.direction > 0 ? travelled : width - travelled;
     wing?.setX(edge);
     rim?.setX(edge);
+    if (trail) scene.events.emit('wing-trail', trail, edge, style.direction, style.tint, u, height);
     if (!picture) return;
-    // The outgoing picture survives only ahead of the wing.
-    const seam = Phaser.Math.Clamp(edge - style.direction * 150, 0, width);
+    const seam = Phaser.Math.Clamp(edge - style.direction * 140, 0, width);
     if (style.direction > 0) picture.setCrop(seam, 0, width - seam, height);
     else picture.setCrop(0, 0, seam, height);
   }, finish);

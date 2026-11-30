@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
-import { GAME_WIDTH, GAME_HEIGHT, memoryStorageSessionActive, TOKEN_DISPLAY_FONT, UI_BOLD, currentMap, fitTextExcerpt, UI_FONT, UI_SOFT, uiIconAssets, activeSeed, runMapIndices, runDistrictOrdinal, activeMapIndex, UI_MUTED, prefersReducedMotion, UI_FIELD, addUiIconImage, UiIconId, UI_GOLD, leaderMastery, loadAccount, defaultLeaderId, getLeader, difficultyLabel } from '../../main';
-import type { BattleScene, RenderPayload } from '../../main';
+import { GAME_WIDTH, GAME_HEIGHT, memoryStorageSessionActive, TOKEN_DISPLAY_FONT, UI_BOLD, currentMap, fitTextExcerpt, UI_FONT, UI_SOFT, uiIconAssets, activeSeed, runMapIndices, runDistrictOrdinal, activeMapIndex, UI_MUTED, prefersReducedMotion, UI_FIELD, addUiIconImage, UiIconId, UI_GOLD, leaderMastery, loadAccount, defaultLeaderId, getLeader, difficultyLabel, birdAudio } from '../shared/runtime-bridge';
+import type { BattleScene, RenderPayload } from '../shared/runtime-bridge';
 
 // Typed access contract for the scene's deferred presentation adapter.
 type SceneAccess = Phaser.Scene & {
@@ -56,8 +56,20 @@ export function renderOutcomeScene(raw: BattleScene) {
     const statValueX = cx + 330;
     scene.root.add(scene.add.rectangle(cx, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x020409, 0.82));
     const reportFrameLoaded = false;
-    scene.root.add(scene.add.rectangle(cx, panelY, panelW, panelH, 0x0d1420, 0.98)
-      .setStrokeStyle(1, 0x7795ab, 0.28).setName('run-outcome-surface'));
+    const surface = scene.add.rectangle(cx, panelY, panelW, panelH, 0x0d1420, 0.98)
+      .setStrokeStyle(1, 0x7795ab, 0.28).setName('run-outcome-surface');
+    scene.root.add(surface);
+    const trim = scene.add.graphics().setName('run-outcome-corner-trim');
+    if ('fillGradientStyle' in trim) {
+      trim.fillGradientStyle(win ? 0x22384e : 0x281822, win ? 0x22384e : 0x281822, 0x0d1420, 0x0d1420, 0.42, 0.42, 0, 0)
+        .fillRect(panelLeft + 1, panelTop + 1, panelW - 2, 130);
+    }
+    trim.lineStyle(1.5, accent, 0.72);
+    for (const [bx, by, sx, sy] of [[panelLeft + 10, panelTop + 10, 1, 1], [panelLeft + panelW - 10, panelTop + 10, -1, 1],
+      [panelLeft + 10, panelTop + panelH - 10, 1, -1], [panelLeft + panelW - 10, panelTop + panelH - 10, -1, -1]] as const) {
+      trim.lineBetween(bx, by, bx + sx * 16, by).lineBetween(bx, by, bx, by + sy * 16);
+    }
+    scene.root.add(trim);
     scene.root.add(scene.add.rectangle(cx, panelTop + 24, panelW - 64, 2, accent, 0.65));
     const unlockHighlights = scene.outcomeUnlockHighlights();
     const hasUnlocks = unlockHighlights.length > 0;
@@ -74,12 +86,15 @@ export function renderOutcomeScene(raw: BattleScene) {
     }).setOrigin(0.5).setName('run-outcome-subtitle'), outcomeSubtitle, 2));
 
     const crestKey = uiIconAssets['run-outcome-crest'].key;
+    let crestImg: Phaser.GameObjects.Image | undefined;
     if (scene.textures.exists(crestKey)) {
-      const crest = scene.add.image(panelLeft + 126, 342, crestKey)
+      const halo = scene.add.circle(panelLeft + 126, 342, 74, win ? 0xffd27a : 0xff7a6e, win ? 0.16 : 0.1)
+        .setBlendMode(Phaser.BlendModes.ADD).setName('run-outcome-crest-halo');
+      crestImg = scene.add.image(panelLeft + 126, 342, crestKey)
         .setDisplaySize(144, 144)
         .setAlpha(win ? 0.98 : 0.78);
-      if (!win) crest.setTint(0xffb2a4);
-      scene.root.add(crest);
+      if (!win) crestImg.setTint(0xffb2a4);
+      scene.root.add([halo, crestImg]);
     }
 
     scene.bossDossierModule?.renderOutcomeFlightSummary(scene, scene.root, {
@@ -219,6 +234,23 @@ export function renderOutcomeScene(raw: BattleScene) {
 
     if (scene.outcomeFxPlayed !== scene.mode && scene.bossDossierModule) {
       scene.outcomeFxPlayed = scene.mode;
+      if (!prefersReducedMotion()) {
+        if (crestImg) {
+          const sx = crestImg.scaleX, sy = crestImg.scaleY;
+          crestImg.setScale(sx * 0.88, sy * 0.88);
+          scene.tweens.add({ targets: crestImg, scaleX: sx, scaleY: sy, duration: 280, ease: 'Back.easeOut' });
+        }
+        scene.root.list
+          .filter((o): o is Phaser.GameObjects.Text => o.name === 'run-outcome-stat-value')
+          .forEach((val, idx, arr) => {
+            val.setAlpha(0).setScale(1.14);
+            scene.time.delayedCall(65 + idx * 75, () => {
+              if (!val.active) return;
+              birdAudio.play('count.tick', { step: idx + 1, of: arr.length });
+              scene.tweens.add({ targets: val, alpha: 1, scaleX: 1, scaleY: 1, duration: 190, ease: 'Cubic.easeOut' });
+            });
+          });
+      }
       scene.bossDossierModule?.playOutcomeRevealFx({
         win,
         color: softAccent,

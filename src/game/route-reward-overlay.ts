@@ -1,4 +1,4 @@
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
 import {
   currentMap,
   cardsFromSave,
@@ -15,7 +15,7 @@ import {
   UI_FIELD,
   UI_FONT,
   UI_GOLD,
-} from '../main';
+} from './shared/runtime-bridge';
 import { DECISION_UI, MIN_SUPPORTED_TOUCH_TARGET, UI_TYPE } from './theme';
 import { decisionButton, decisionExcerpt, decisionText } from './decision-surface';
 import { quietButton } from './quiet-ui';
@@ -25,6 +25,7 @@ import { bindChoiceHint, choiceInputHint } from './choice-input-hints';
 import { decisionBrief } from './decision-brief';
 import { boundedRewardText } from './battle/reward-card-face';
 import { addTarotMark } from './world-glyphs';
+import type { RouteScene } from '../scenes/route-scene';
 import { panel } from './ui-panel';
 
 export {
@@ -41,7 +42,7 @@ export {
   updateRouteRewardGamepad,
 } from './reward-card-inspection';
 
-export function renderRouteRewardOverlay(scene: any) {
+export function renderRouteRewardOverlay(scene: RouteScene) {
   const pending = scene.pendingRouteReward;
   if (!pending) return;
   const node = currentMap().nodes.find((candidate) => candidate.id === pending.nodeId);
@@ -53,21 +54,18 @@ export function renderRouteRewardOverlay(scene: any) {
   if (pending.previewItem) scene.queueRouteRewardItemArtLoad();
   scene.renderRouteEventBackdrop(node, 0.86);
   const profile = ROUTE_SET_PIECE_PROFILES[pending.nodeType as keyof typeof ROUTE_SET_PIECE_PROFILES];
-  const confirmName = profile?.residentName?.split(' ')[0] ?? routeNodeTypeLabel(pending.nodeType);
-  // The shared overlay panel: frame, rails and corner brackets from one place.
   const { frame } = panel(scene, { name: 'route-reward-panel', x: GAME_WIDTH / 2, y: GAME_HEIGHT / 2 + 8, width: 940, height: 558, accent, fill: 0x07101a });
-  // A single readable heading replaces the tiny eyebrow and repeated input prose.
   decisionText(scene, frame.left + 36, frame.top + 28,
     hasCardChoices ? 'Choose a Reward' : hasSupplyChoices ? 'Choose a Supply' : isDecline ? `Leave ${routeNodeTypeLabel(pending.nodeType)}` : pending.nodeType === 'cache' ? 'Open This Drawer' : 'Review This Choice',
     868, UI_TYPE.title, UI_GOLD).setFontStyle(UI_BOLD).setName('route-decision-title');
   decisionText(scene, frame.left + 36, frame.top + 66,
-    `Inspect before confirming, or cancel back to ${confirmName}.`,
+    `Inspect before confirming, or cancel back to ${profile?.residentName?.split(' ')[0] ?? routeNodeTypeLabel(pending.nodeType)}.`,
     868, UI_TYPE.secondary, DECISION_UI.secondary).setName('route-decision-subtitle');
   const left = frame.left + 54;
   // Cache drawers are listed by position (01, 02…): name the number the
   // player picked, not the drawer's lore id from the data label.
-  const choiceText = pending.choiceText.replace(/^(Claim Drawer )\d+/, (_: string, claim: string) =>
-    claim + `0${scene.nodeChoiceList(node).findIndex((c: any) => c.key === pending.choiceKey) + 1}`.slice(-2));
+  const choiceText = pending.choiceText.replace(/^(Claim Drawer )\d+/, (full: string, claim: string) =>
+    !node ? full : claim + `0${scene.nodeChoiceList(node).findIndex((c) => c.key === pending.choiceKey) + 1}`.slice(-2));
   decisionExcerpt(decisionText(scene, left, frame.top + 112, choiceText, 326, UI_TYPE.primary, UI_GOLD), 52).setName('route-decision-choice');
   decisionExcerpt(decisionText(scene, left, frame.top + 175, pending.effectText || 'No reward will be taken.', 326, UI_TYPE.primary), 68).setName('route-decision-summary');
   decisionText(scene, left, frame.top + 254, 'PROJECTED CHANGES', 326, UI_TYPE.secondary, DECISION_UI.secondary).setName('route-decision-section');
@@ -102,7 +100,7 @@ export function renderRouteRewardOverlay(scene: any) {
       claimHit.getData('labelObject').setName('route-reward-claim-label');
     }
   }
-  scene.routeCardRewardChoices.forEach((card: any, index: number) => {
+  scene.routeCardRewardChoices.forEach((card, index) => {
     const cardW = 104;
     const cardH = 156;
     const x = frame.left + 540 + index * 230;
@@ -139,52 +137,29 @@ export function renderRouteRewardOverlay(scene: any) {
       scene.showHoverCardDetail(card, 'Cache reward', card.cost, x, y);
     });
     hit.on('pointerout', () => scene.hideHoverCardDetail());
-    const inspectY = frame.bottom - 48;
-    const inspect = quietButton(scene, { x, y: inspectY, width: 126, label: 'Inspect',
+    const inspect = quietButton(scene, { x, y: frame.bottom - 48, width: 126, label: 'Inspect',
       name: 'route-reward-card-inspect-hit', kind: 'secondary',
       onActivate: () => scene.openRouteRewardInspection(card.id) });
-    inspect.on('pointerdown', (
-      _pointer: Phaser.Input.Pointer,
-      _localX: number,
-      _localY: number,
-      event?: Phaser.Types.Input.EventData,
-    ) => {
-      event?.stopPropagation();
-    });
+    inspect.on('pointerdown', (_p: Phaser.Input.Pointer, _lx: number, _ly: number, ev?: Phaser.Types.Input.EventData) => ev?.stopPropagation());
     inspect.getData('labelObject').setName('route-reward-card-inspect-label');
   });
   const cancelLabel = scene.routeRewardArmedCardId || scene.routeSupplyRewardArmedId ? 'Clear pick' : 'Cancel';
   const [cancelHit] = decisionButton(scene, frame.left + 126, frame.bottom - 48, 166, cancelLabel, 'route-event-cancel-hit', () => {
     if (supplyInspectionState(scene) || scene.routeRewardInspectionCardId || scene.pauseOverlayOpen || scene.settingsOverlayOpen) return;
-    playUiSound('close');
-    scene.cancelRouteCardReward();
+    playUiSound('close'); scene.cancelRouteCardReward();
   });
   cancelHit.setData('label', cancelLabel);
+  const hx = frame.left + 672, hy = frame.top + 116;
+  const hint = (name: string, armed: boolean, w: number) => bindChoiceHint(scene, scene.add.text(hx, hy, '', {
+    fontFamily: UI_FONT, fontSize: `${UI_TYPE.secondary}px`, fontStyle: UI_BOLD, align: 'center',
+    color: armed ? '#ffe08a' : '#bfe8f4', fixedWidth: w,
+  }).setOrigin(0.5).setResolution(2).setName(name), m => choiceInputHint(m, armed, true));
   if (hasCardChoices) {
-    const hintX = frame.left + 672;
-    const hintY = frame.top + 116;
     const armed = !!scene.routeRewardArmedCardId;
-    scene.add.rectangle(hintX, hintY, 500, 56, 0x020711, 0.86)
-      .setStrokeStyle(1, armed ? UI_FIELD.gold : UI_FIELD.cyan, armed ? 0.92 : 0.55);
-    bindChoiceHint(scene, scene.add.text(hintX, hintY, '', {
-      fontFamily: UI_FONT,
-      fontSize: `${UI_TYPE.secondary}px`,
-      fontStyle: UI_BOLD,
-      color: armed ? '#ffe08a' : '#bfe8f4',
-      fixedWidth: 476,
-      align: 'center',
-    }).setOrigin(0.5).setResolution(2).setName('route-reward-input-hint'), mode => choiceInputHint(mode, armed, true));
+    scene.add.rectangle(hx, hy, 500, 56, 0x020711, 0.86).setStrokeStyle(1, armed ? UI_FIELD.gold : UI_FIELD.cyan, armed ? 0.92 : 0.55);
+    hint('route-reward-input-hint', armed, 476);
   }
-  if (hasSupplyChoices) {
-    bindChoiceHint(scene, scene.add.text(frame.left + 672, frame.top + 116, '', {
-      fontFamily: UI_FONT,
-      fontSize: `${UI_TYPE.secondary}px`,
-      fontStyle: UI_BOLD,
-      color: scene.routeSupplyRewardArmedId ? '#ffe08a' : '#bfe8f4',
-      align: 'center',
-      fixedWidth: 490,
-    }).setOrigin(0.5).setResolution(2).setName('route-supply-reward-input-hint'), mode => choiceInputHint(mode, Boolean(scene.routeSupplyRewardArmedId), true));
-  }
+  if (hasSupplyChoices) hint('route-supply-reward-input-hint', !!scene.routeSupplyRewardArmedId, 490);
   renderRouteRewardInspection(scene);
   renderSupplyInspection(scene);
 }

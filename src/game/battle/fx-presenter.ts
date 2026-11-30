@@ -54,7 +54,7 @@ export function playBattleFxAnimation(
   if (!scene.textures.exists(textureKey) || !scene.anims.exists(animKey)) return undefined;
   const sprite = scene.add.sprite(x, y, textureKey)
     .setOrigin(0.5)
-    .setScale(options.scale ?? 1.35)
+    .setScale((options.scale ?? 1.35) * 0.7)
     .setAlpha(options.alpha ?? 0.96)
     .setAngle(options.angle ?? 0);
   if (options.flipX) sprite.setFlipX(true);
@@ -149,14 +149,11 @@ export function presentBattleFxGlowPulse(
 ) {
   if (host.reducedMotion || host.leanEffects) return;
   const { scene, layer } = host;
-  const glow = scene.add.container(x, y);
-  const falloff = scene.add.ellipse(0, 0, radius * 1.12, radius * 0.56, color, alpha * 0.5)
-    .setOrigin(0.5);
-  const core = scene.add.ellipse(0, 0, radius * 0.5, radius * 0.24, color, Math.min(0.38, alpha * 1.28))
-    .setOrigin(0.5)
-    .setBlendMode(Phaser.BlendModes.ADD);
-  glow.add([falloff, core]);
-  glow.setScale(0.68).setAlpha(1);
+  const glow = scene.add.container(x, y).setScale(0.68);
+  const img = (s: number, c: number, a: number) => scene.textures.exists('spectacle-glow')
+    ? scene.add.image(0, 0, 'spectacle-glow').setDisplaySize(radius * s, radius * s * 0.5).setTint(c).setAlpha(a)
+    : scene.add.ellipse(0, 0, radius * s * 0.55, radius * s * 0.27, c, a);
+  glow.add([img(2.1, color, alpha * 0.68), img(0.95, 0xffffff, Math.min(0.45, alpha * 1.3)).setBlendMode(Phaser.BlendModes.ADD)]);
   layer.add(glow);
   scene.tweens.add({
     targets: glow,
@@ -231,13 +228,11 @@ export function presentBattleFxDirectionalStreak(
       .setName('combat-action-trail');
     streak.add(trail);
   }
-  const shadow = scene.add.line(0, 0, x1, y1, x2, y2, 0x020409, 0.36).setOrigin(0);
-  shadow.setLineWidth(6, 1);
-  const ribbon = scene.add.line(0, 0, x1, y1, x2, y2, color, 0.94).setOrigin(0).setBlendMode(Phaser.BlendModes.ADD);
-  ribbon.setLineWidth(4, 0.9);
-  const glint = scene.add.line(0, 0, x1 + 3, y1 - 3, x2 - 6, y2 + 5, 0xffffff, 0.48).setOrigin(0).setBlendMode(Phaser.BlendModes.ADD);
-  glint.setLineWidth(1.6, 0.25);
-  streak.add([shadow, ribbon, glint]);
+  const slash = scene.add.graphics().setBlendMode(Phaser.BlendModes.ADD);
+  let painted = false;
+  scene.events.emit('fx-streak', slash, x1, y1, x2, y2, color, () => { painted = true; });
+  if (!painted) slash.lineStyle(3.5, color, 0.9).lineBetween(x1, y1, x2, y2);
+  streak.add(slash);
   streak.setAlpha(0.96);
   layer.add(streak);
   scene.tweens.add({

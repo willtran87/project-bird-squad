@@ -1,8 +1,9 @@
 import { setTextureFilter } from './texture-filter';
 import Phaser from 'phaser';
+import { countTextureInGameObjects } from './scene-runtime';
 import { bindFolioEditor, disposeFolioEditor } from './folio-editor';
 import { consumeSaveRecoveryGamepad } from './save-recovery-dialog';
-import { writeJournaledJson } from './safe-storage';
+import { writeJournaledJson, safeStorageSet } from './safe-storage';
 import { startOwnedCopy } from './owned-copy';
 function runCompletedAtMs(summary: ReturnType<typeof runtime.loadRunHistory>[number]) {
   const timestamp = /^run-(\d+)-/.exec(summary.id)?.[1];
@@ -82,7 +83,7 @@ import { renderProfileDashboard } from './profile-dashboard';
 import { quietButton } from './quiet-ui';
 import { fitTextExcerpt } from './text-excerpt';
 import { beginPracticeSession, endPracticeSession } from './practice-session';
-import * as runtime from '../main';
+import * as runtime from './shared/runtime-bridge';
 import { MIN_SUPPORTED_TOUCH_TARGET, UI_FONT, UI_BOLD, UI_GOLD, UI_MUTED, UI_SOFT, UI_FIELD, UI_TYPE } from './theme';
 import { alphaCardLibrary, alphaCardSet } from './runtime-data';
 import { difficultyLabel } from './difficulty';
@@ -1317,6 +1318,8 @@ function cycleSavedDeckLabSample(
   state.savedDeckLabToolsOpen = false;
   state.savedDeckLabStudyOpen = false;
   dependencies.playUiSound('confirm');
+  runtime.birdAudio.play('card.draw', { count: 2 });
+  scene.data?.set('lab-deal-at', scene.time.now);
   renderProfileScene(scene, state, dependencies);
 }
 
@@ -1438,6 +1441,7 @@ function launchSelectedSavedDeck(
   }
   dependencies.playUiSound('confirm');
   if (practice && !beginPracticeSession(deck.cards)) return;
+  safeStorageSet('birdsquad.activeSleeve', deck.sleeve ?? 'field');
   try {
     scene.scene.start('RouteScene', {
       runState: dependencies.run(deck.leaderId, 0, deck.runMode, undefined, deck.cards),
@@ -4529,15 +4533,32 @@ function renderSavedDeckLab(
       540, UI_TYPE.primary, UI_FIELD.warm).setName('profile-flight-lab-sample-title');
     folioReaderText(scene, 700, 244, `${analysis.rules.wingbeats} Wingbeats · ${analysis.rules.handSize} cards drawn`,
       488, UI_TYPE.primary, UI_SOFT);
+    const dealAt = Number(scene.data?.get('lab-deal-at') ?? -1e6);
     analysis.sample.cards.slice(offset, offset + 5).forEach((card, index) => {
       const x = 200 + index * 220;
-      scene.add.rectangle(x, 401, 204, 242, 0x0b1420, 1).setStrokeStyle(1, card.playable ? UI_FIELD.cyan : UI_FIELD.violet, 0.6)
+      const frame = scene.add.rectangle(x, 401, 204, 242, 0x0b1420, 1).setStrokeStyle(1, card.playable ? UI_FIELD.cyan : UI_FIELD.violet, 0.6)
         .setName('profile-flight-lab-card-frame').setData('cardId', card.id);
+      scene.add.rectangle(x, 283, 184, 2.5, card.playable ? UI_FIELD.cyan : UI_FIELD.violet, 0.85);
       folioToolPortrait(scene, dependencies, card.id, x, 354, 100, 144, 'profile-flight-lab-card-art');
       const name = folioReaderText(scene, x - 90, 438, card.name, 180, UI_TYPE.primary);
       fitTextExcerpt(name, card.name, 2);
       folioReaderText(scene, x - 90, 496, `${card.cost} WB · ${card.upgraded ? 'Preened' : 'Base'}`,
         180, UI_TYPE.secondary, card.playable ? '#b9ffdb' : '#ffd7a0').setName('profile-flight-lab-card-role');
+      if (!runtime.prefersReducedMotion() && scene.time.now - dealAt < 400) {
+        const g = frame as unknown as Record<string, unknown>;
+        for (const m of ['renderWebGLStep', 'renderCanvas'] as const) {
+          const base = g[m] as ((...args: unknown[]) => unknown) | undefined;
+          if (typeof base !== 'function') continue;
+          g[m] = function (this: unknown, ...args: unknown[]) {
+            const dt = scene.time.now - dealAt - index * 32;
+            if (dt >= 180) return base.apply(this, args);
+            const u = Math.max(0, dt / 180), k = 1 - (1 - u) ** 3;
+            const ox = frame.x, oy = frame.y;
+            frame.x = ox - (1 - k) * 34; frame.y = oy + (1 - k) * 16;
+            try { return base.apply(this, args); } finally { frame.x = ox; frame.y = oy; }
+          };
+        }
+      }
     });
     if (!analysis.sample.cards.length) folioReaderText(scene, 92, 306,
       'No currently playable card definitions are available. Use the Tuning Bench to replace unavailable cards.',
@@ -4558,6 +4579,15 @@ function renderSavedDeckLab(
     metrics.forEach((label, index) => folioReaderText(scene, 92 + (index % 2) * 260, 282 + Math.floor(index / 2) * 36, label, 250));
     folioReaderText(scene, 92, 366, 'Cost curve · Wingbeats : cards', 500, UI_TYPE.primary, UI_FIELD.warm);
     folioReaderText(scene, 92, 402, analysis.costCurve.map(entry => `${entry.label}: ${entry.count}`).join('     '), 500);
+    if (analysis.costCurve.length) {
+      const curveBars = scene.add.graphics().setName('profile-flight-lab-curve-bars');
+      const peak = Math.max(1, ...analysis.costCurve.map(e => e.count));
+      analysis.costCurve.forEach((entry, i) => {
+        const bx = 92 + i * 86, bw = 68, fillW = Math.max(entry.count ? 6 : 0, Math.round((entry.count / peak) * bw));
+        curveBars.fillStyle(0x132635, 0.85).fillRoundedRect(bx, 434, bw, 7, 3);
+        if (fillW > 0) curveBars.fillStyle(0x8df4ff, 0.88).fillRoundedRect(bx, 434, fillW, 7, 3);
+      });
+    }
     folioReaderText(scene, 92, 454, `Opening study · ${analysis.consistency.sampleCount} samples, not win odds`, 500, UI_TYPE.primary, UI_FIELD.warm);
     folioReaderText(scene, 92, 491,
       `${analysis.consistency.averagePlayable} average affordable · ${analysis.consistency.atLeastTwoPlayablePercent}% have at least two\n${analysis.consistency.pressureAvailable ? `${analysis.consistency.pressurePercent}% include pressure` : 'No pressure card in deck'} · ${analysis.consistency.uniqueHands} distinct hands`,
@@ -5843,44 +5873,25 @@ function renderProfileRecordFlourish(
     ease: 'Sine.easeInOut',
   });
   if (!firstReveal) return;
-  const burst = scene.add.particles(frame.cx, frame.top + 96, key, {
-    lifespan: 640,
-    speed: { min: 24, max: 82 },
-    scale: { start: 0.018, end: 0 },
-    alpha: { start: 0.2, end: 0 },
-    rotate: { min: -35, max: 35 },
-    blendMode: Phaser.BlendModes.ADD,
-    emitting: false,
-  }).setName('profile-record-flourish');
-  burst.explode(8);
-  scene.time.delayedCall(760, () => burst.destroy());
   for (let index = 0; index < 10; index += 1) {
     const angle = -Math.PI + (index / 9) * Math.PI;
     const startX = frame.cx + Math.cos(angle) * Phaser.Math.Between(60, 210);
     const startY = frame.top + 78 + Math.sin(angle) * Phaser.Math.Between(6, 34);
-    const mote = scene.add.rectangle(startX, startY, Phaser.Math.Between(4, 8), 2, index % 2 === 0 ? UI_FIELD.brass : UI_FIELD.cyan, 0.78)
-      .setAngle(Phaser.Math.Between(-30, 30))
+    const mote = scene.add.triangle(startX, startY, 0, -4, 3, 2, -3, 2, index % 2 === 0 ? UI_FIELD.brass : UI_FIELD.cyan, 0.84)
+      .setAngle(Phaser.Math.Between(-24, 24))
       .setBlendMode(Phaser.BlendModes.ADD)
       .setName('profile-record-flourish');
     scene.tweens.add({
       targets: mote,
       x: startX + Math.cos(angle) * Phaser.Math.Between(28, 74),
-      y: startY - Phaser.Math.Between(10, 34),
+      y: startY - Phaser.Math.Between(14, 38),
       alpha: 0,
-      scaleX: 0.2,
+      scale: 0.25,
       duration: Phaser.Math.Between(520, 860),
       ease: 'Cubic.easeOut',
       onComplete: () => mote.destroy(),
     });
   }
-}
-
-function countTextureInGameObjects(children: any[], textureKey: string): number {
-  return children.reduce((sum, child) => {
-    const self = child?.texture?.key === textureKey ? 1 : 0;
-    const nested = Array.isArray(child?.list) ? countTextureInGameObjects(child.list, textureKey) : 0;
-    return sum + self + nested;
-  }, 0);
 }
 
 function textureState(scene: Phaser.Scene, iconId: string) {
@@ -5894,8 +5905,8 @@ function profileRecordFlourishState(
   state: ProfileViewState,
 ) {
   const key = profileIconKey('profile-record-flourish');
-  const count = scene.children.list.filter((child: any) => (
-    child.texture?.key === key || child.name === 'profile-record-flourish'
+  const count = scene.children.list.filter((child) => (
+    ('texture' in child && (child as Phaser.GameObjects.Image).texture?.key === key) || child.name === 'profile-record-flourish'
   )).length;
   return {
     loaded: scene.textures.exists(key),

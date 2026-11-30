@@ -28,6 +28,9 @@ export type SynthAudioCue =
   | 'marketPurchase'
   | 'encounter'
   | 'supplyUse'
+  | 'satchelOpen'
+  | 'curioOpen'
+  | 'folioFan'
   | 'spend'
   | 'attack'
   | 'heavyAttack'
@@ -86,10 +89,22 @@ export function playAudioCue(
     case 'flockSparrow': case 'flockChorus': case 'flockShrike': case 'flockHeron': case 'flockWeaver': case 'flockJackdaw':
       birdCall(audio, leaderCall(FLOCK_CALLS[cue]));
       break;
-    case 'rooftopAir': noise(audio,.65,280,.004); break;
-    case 'canalAir': noise(audio,.8,180,.004); break;
-    case 'spireAir': noise(audio,.7,620,.003); break;
-    case 'roostAir': noise(audio,1.1,360,.003); break;
+    case 'rooftopAir':
+      noise(audio, .65, 280, .004);
+      tone(audio, 64, 39, .78, 'triangle', .009, -.54);
+      break;
+    case 'canalAir':
+      noise(audio, .8, 180, .004);
+      tone(audio, 520, 780, .14, 'sine', .007, .52);
+      break;
+    case 'spireAir':
+      noise(audio, .7, 620, .003);
+      tone(audio, 1480, 1420, .3, 'sine', .006, -.52);
+      break;
+    case 'roostAir':
+      noise(audio, 1.1, 360, .003);
+      tone(audio, 310, 210, .52, 'triangle', .007, .54);
+      break;
     case 'spireAnswer':
       tone(audio, 740, 760, .14, 'sine', .010, -.3);
       tone(audio, 1110, 1080, .24, 'sine', .008, .3);
@@ -145,6 +160,17 @@ export function playAudioCue(
     case 'marketPurchase':
       metalTap(audio);
       tone(audio, 720, 980, 0.1, 'sine', 0.01, 0.1, 0.05);
+      break;
+    case 'satchelOpen':
+      noise(audio, 0.065, 580, 0.012);
+      woodKnock(audio);
+      break;
+    case 'curioOpen':
+      tone(audio, 540, 820, 0.11, 'sine', 0.011, -0.08);
+      tone(audio, 1080, 1240, 0.13, 'triangle', 0.008, 0.08, 0.02);
+      break;
+    case 'folioFan':
+      paperDraw(audio, 2);
       break;
     case 'encounter':
       noise(audio, 0.055, 1320, 0.013);

@@ -1,13 +1,14 @@
 import type Phaser from 'phaser';
+import type { RouteScene } from '../scenes/route-scene';
 import { controlBindingLabel } from './input-bindings';
 import { bindChoiceHint } from './choice-input-hints';
 import { decisionButton, decisionText } from './decision-surface';
 
 type Reading = { title: string; text: string; page: number; total: number };
-type State = { nodeId: string; index: number; open: boolean; page: number; reading?: Reading };
+type State = { nodeId: string | undefined; index: number; open: boolean; page: number; reading?: Reading };
 const states = new WeakMap<Phaser.Scene, State>();
 
-export function eventChoiceState(scene: any, reset = false): State {
+export function eventChoiceState(scene: RouteScene, reset = false): State {
   let state = states.get(scene);
   if (reset || !state || state.nodeId !== scene.nodeChoiceNodeId) {
     state = { nodeId: scene.nodeChoiceNodeId, index: 0, open: false, page: 0 };
@@ -16,13 +17,14 @@ export function eventChoiceState(scene: any, reset = false): State {
   return state;
 }
 
-export function handleEventChoice(scene: any, action: 'previous' | 'next' | 'confirm' | 'inspect' | 'back', index?: number) {
+export function handleEventChoice(scene: RouteScene, action: 'previous' | 'next' | 'confirm' | 'inspect' | 'back', index?: number) {
   if (!scene.nodeChoiceOpen) return false;
   if (scene.pauseOverlayOpen || scene.settingsOverlayOpen) return true;
   const state = eventChoiceState(scene);
   if (state.open) {
     if (action === 'previous' || action === 'next') {
-      scene.children.getByName('route-event-reader')?.getData('turnPage')?.(action === 'previous' ? -1 : 1);
+      const turnPage = scene.children.getByName('route-event-reader')?.getData('turnPage') as ((step: number) => void) | undefined;
+      turnPage?.(action === 'previous' ? -1 : 1);
     } else {
       state.open = false;
       state.reading = undefined;
@@ -59,7 +61,7 @@ export function eventChoiceHint(scene: Phaser.Scene, x: number, y: number, width
       : `${controlBindingLabel('previous')}/${controlBindingLabel('next')}: browse · ${controlBindingLabel('confirm')}: choose · ${controlBindingLabel('roost')}: read`);
 }
 
-export function renderEventChoiceReader(scene: any) {
+export function renderEventChoiceReader(scene: RouteScene) {
   if (!scene.nodeChoiceOpen) return;
   const state = eventChoiceState(scene);
   const choice = scene.eventChoices()[state.index];
@@ -68,6 +70,7 @@ export function renderEventChoiceReader(scene: any) {
   const add = <T extends Phaser.GameObjects.GameObject>(child: T): T => { panel.add(child); return child; };
   add(scene.add.rectangle(640, 360, 1280, 720, 0x020409, 0.88).setInteractive());
   const frame = add(scene.add.rectangle(640, 360, 760, 600, 0x070d15, 1).setStrokeStyle(1, 0x66818c, 0.8).setInteractive());
+  add(scene.add.rectangle(640, 74, 724, 2, 0xd8bc77, 0.72));
   const text = (x: number, y: number, value: string, size: number) => add(decisionText(scene, x, y, value, 688, size));
   text(296, 88, 'EVENT DETAILS', 19).setColor('#abc4d4');
   text(296, 119, 'Read before you decide', 28).setColor('#f3e6c9');

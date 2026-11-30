@@ -1,6 +1,7 @@
-import { createInitialRunState } from '../main';
+import { createInitialRunState } from './shared/runtime-bridge';
 import { beginPracticeSession, endPracticeSession, practiceStartingDeck } from './practice-session';
 import { memoryStorageSessionActive } from './safe-storage';
+import type Phaser from 'phaser';
 import { skipFirstFlightGuide } from './first-flight-guide';
 
 const shelterCards = ['pentacles_04','swords_ace','pentacles_fledgling','major_00','cups_ace','swords_fledgling'];
@@ -36,7 +37,7 @@ export const strategyShowcases = [
     alternative: 'Replay and clear both defenders. Molt can help the burst, but its exposed enemy phase still needs protection. No progression is saved.' },
 ] as const;
 
-export function renderStrategyShowcases(root: HTMLElement, scene: any, close: () => void) {
+export function renderStrategyShowcases(root: HTMLElement, scene: Phaser.Scene, close: () => void) {
   if (scene.scene.key !== 'RouteScene' && scene.scene.key !== 'MenuScene') return;
   if (memoryStorageSessionActive()) return;
   const heading = document.createElement('h3'); heading.textContent = 'Try a strategy'; root.append(heading);

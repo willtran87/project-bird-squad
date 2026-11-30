@@ -1,12 +1,54 @@
-import Phaser from 'phaser';
-import { formatEffects } from '../main';
+import type Phaser from 'phaser';
+import type { RouteScene } from '../scenes/route-scene';
+import type * as RuntimeBridge from './shared/runtime-bridge';
+import type { cardStatTotalRows, getInspectedEntry, inspectedCardPayload } from './shared/card-stats';
+import type { compactEffectGrammar } from './shared/effect-text';
+import type { runSupplyCapacity } from './shared/run-session';
+import type { firstFlightGuideStep } from './first-flight-guide';
+import { formatEffects } from './shared/runtime-bridge';
 import { cardPickerDeckImpact } from './reward-card-inspection';
 import { memoryStorageSessionActive } from './safe-storage';
 import { eventChoiceState } from './route-event-reading';
 
-export type RouteDebugStateDependencies = Record<string, any>;
+type TexturedVisibleObject = Phaser.GameObjects.GameObject & { texture?: { key?: string }; visible?: boolean };
 
-export function updateRouteDebugState(scene: any, dependencies: RouteDebugStateDependencies) {
+export interface RouteDebugStateDependencies {
+  activeMapIndex: number;
+  advanceGameTime: typeof RuntimeBridge.advanceGameTime;
+  alphaSupplyLibrary: typeof RuntimeBridge.alphaSupplyLibrary;
+  animationPacingState: typeof RuntimeBridge.animationPacingState;
+  audioToggleWaveBurstState: typeof RuntimeBridge.audioToggleWaveBurstState;
+  birdAudio: typeof RuntimeBridge.birdAudio;
+  cardStatRows: typeof RuntimeBridge.cardStatRows;
+  cardStatTotalRows: typeof cardStatTotalRows;
+  colorCueState: typeof RuntimeBridge.colorCueState;
+  collectionGoalSummary: typeof RuntimeBridge.collectionGoalSummary;
+  combatPacingState: typeof RuntimeBridge.combatPacingState;
+  compactEffectGrammar: typeof compactEffectGrammar;
+  controlBindingLabel: typeof RuntimeBridge.controlBindingLabel;
+  controlsTextState: typeof RuntimeBridge.controlsTextState;
+  countTextureInGameObjects: typeof RuntimeBridge.countTextureInGameObjects;
+  currentFlashEffectsState: typeof RuntimeBridge.currentFlashEffectsState;
+  currentMap: typeof RuntimeBridge.currentMap;
+  currentScreenShakeState: typeof RuntimeBridge.currentScreenShakeState;
+  displayName: typeof RuntimeBridge.displayName;
+  firstFlightGuideState: typeof RuntimeBridge.firstFlightGuideState;
+  firstFlightGuideStep: typeof firstFlightGuideStep;
+  getInspectedEntry: typeof getInspectedEntry;
+  graphicsQualityState: typeof RuntimeBridge.graphicsQualityState;
+  inspectedCardPayload: typeof inspectedCardPayload;
+  motionState: typeof RuntimeBridge.motionState;
+  runDistrictOrdinal: typeof RuntimeBridge.runDistrictOrdinal;
+  runMapIndices: typeof RuntimeBridge.runMapIndices;
+  runSupplyCapacity: typeof runSupplyCapacity;
+  screenReaderState: typeof RuntimeBridge.screenReaderState;
+  settingsFocusState: typeof RuntimeBridge.settingsFocusState;
+  textPacingState: typeof RuntimeBridge.textPacingState;
+  uiIconAssets: typeof RuntimeBridge.uiIconAssets;
+  visualContrastState: typeof RuntimeBridge.visualContrastState;
+}
+
+export function updateRouteDebugState(scene: RouteScene, dependencies: RouteDebugStateDependencies) {
   const {
     activeMapIndex,
     advanceGameTime,
@@ -44,9 +86,10 @@ export function updateRouteDebugState(scene: any, dependencies: RouteDebugStateD
   } = dependencies;
   const children = scene.children.list;
 
+  const iconAssets: Record<string, { key: string } | undefined> = uiIconAssets;
   const iconState = (id: string) => {
     // Retired decorative assets remain in the snapshot contract, not the load queue.
-    const key = uiIconAssets[id]?.key;
+    const key = iconAssets[id]?.key;
     if (!key) return { loaded: false, rendered: false, count: 0 };
     const count = countTextureInGameObjects(children, key);
     return { loaded: scene.textures.exists(key), rendered: count > 0, count };
@@ -60,8 +103,8 @@ export function updateRouteDebugState(scene: any, dependencies: RouteDebugStateD
       const inspected = scene.deckOverlayOpen
         ? inspectedCardPayload(selectedDeckEntry, undefined)
         : undefined;
-      const marketNode = currentMap().nodes.find((node: any) => node.id === scene.marketNodeId);
-      const choiceNode = currentMap().nodes.find((node: any) => node.id === scene.nodeChoiceNodeId);
+      const marketNode = currentMap().nodes.find((node) => node.id === scene.marketNodeId);
+      const choiceNode = currentMap().nodes.find((node) => node.id === scene.nodeChoiceNodeId);
       const marketBackdrop = scene.routeEventBackdropAsset(marketNode);
       const choiceBackdrop = scene.routeEventBackdropAsset(choiceNode);
       const routeMapBackdrop = scene.routeMapBackdrop;
@@ -103,7 +146,7 @@ export function updateRouteDebugState(scene: any, dependencies: RouteDebugStateD
         routeMapBackdrop: {
           assetKey: routeMapBackdrop?.key ?? '',
           loaded: !!routeMapBackdrop && scene.textures.exists(routeMapBackdrop.key),
-          rendered: !!routeMapBackdrop && scene.children.list.some((child: any) => child.name === 'route-map-backdrop' && child.texture?.key === routeMapBackdrop.key)
+          rendered: !!routeMapBackdrop && scene.children.list.some((child) => child.name === 'route-map-backdrop' && (child as TexturedVisibleObject).texture?.key === routeMapBackdrop.key)
         },
         run: {
           currentNodeId: scene.runState.currentRouteNodeId ?? '',
@@ -131,7 +174,7 @@ export function updateRouteDebugState(scene: any, dependencies: RouteDebugStateD
         },
         collectionGoal: {
           ...collectionGoalSummary(),
-          rendered: scene.children.list.some((child: any) => child.name === 'route-collection-goal-hit'),
+          rendered: scene.children.list.some((child) => child.name === 'route-collection-goal-hit'),
           opening: scene.routeCodexOpening,
           newCardId: scene.children.getByName('route-collection-goal-hit')?.getData('newCardId') || undefined,
           destination: scene.children.getByName('route-collection-goal-hit')?.getData('destination') || 'Collection Atlas',
@@ -147,7 +190,7 @@ export function updateRouteDebugState(scene: any, dependencies: RouteDebugStateD
         districtAdvanceTitlePlaque: scene.districtAdvanceTitlePlaqueState(),
         bossPrepDossier: {
           loaded: scene.textures.exists(uiIconAssets['boss-prep-dossier-flourish'].key),
-          rendered: scene.children.list.some((child: any) => child.texture?.key === uiIconAssets['boss-prep-dossier-flourish'].key)
+          rendered: scene.children.list.some((child) => (child as TexturedVisibleObject).texture?.key === uiIconAssets['boss-prep-dossier-flourish'].key)
         },
         bossPrepReadinessChipFrame: {
           loaded: scene.textures.exists(uiIconAssets['boss-prep-readiness-chip-frame'].key),
@@ -181,7 +224,7 @@ export function updateRouteDebugState(scene: any, dependencies: RouteDebugStateD
           count: countTextureInGameObjects(scene.children.list, uiIconAssets['route-map-frame'].key)
         },
         routeNodeTooltipFrame: (() => {
-          const count = scene.children.list.filter((child: any) => child.name === 'route-node-tooltip').length;
+          const count = scene.children.list.filter((child) => child.name === 'route-node-tooltip').length;
           return { loaded: true, rendered: count > 0, count };
         })(),
         routeRiskMeterFrame: {
@@ -231,8 +274,8 @@ export function updateRouteDebugState(scene: any, dependencies: RouteDebugStateD
                   : scene.runState.deck[scene.cardPickerArmedIndex]?.id,
                 commitBlockedUntilSelected: scene.cardPickerArmedIndex === undefined,
                 scrollRow: scene.cardPickerScroll,
-                focusVisible: scene.children.list.some((child: any) => child.name === 'card-picker-input-focus-ring'),
-                inspectTargets: scene.children.list.filter((child: any) => child.name === 'card-picker-card-inspect-hit').length,
+                focusVisible: scene.children.list.some((child) => child.name === 'card-picker-input-focus-ring'),
+                inspectTargets: scene.children.list.filter((child) => child.name === 'card-picker-card-inspect-hit').length,
                 inspectionOpen: Boolean(scene.cardPickerInspectionOpen),
                 reading: scene.cardPickerInspectionOpen ? scene.cardHoverDetailRequest?.inspectionRules : undefined,
                 deckImpact: scene.cardPickerInspectionOpen && focused ? cardPickerDeckImpact(scene, focused.index) : undefined,
@@ -255,8 +298,8 @@ export function updateRouteDebugState(scene: any, dependencies: RouteDebugStateD
         cardPickerNameplateFrame: iconState('card-picker-nameplate-frame'),
         cardPickerContextPlaque: iconState('card-picker-context-plaque'),
         cardPickerDecisionDeltas: scene.children.list
-          .filter((child: any) => child.name === 'card-picker-card-hit')
-          .map((child: any) => child.getData('decisionDelta')),
+          .filter((child) => child.name === 'card-picker-card-hit')
+          .map((child) => child.getData('decisionDelta')),
         marketEnamelCommandFrame: {
           loaded: scene.textures.exists(uiIconAssets['market-enamel-command-frame'].key),
           rendered: countTextureInGameObjects(scene.children.list, uiIconAssets['market-enamel-command-frame'].key) > 0,
@@ -414,7 +457,7 @@ export function updateRouteDebugState(scene: any, dependencies: RouteDebugStateD
             find: '/',
             close: controlBindingLabel('back'),
           },
-          cards: visibleDeckCards.map(({ card }: any) => ({
+          cards: visibleDeckCards.map(({ card }) => ({
             id: card.id,
             name: displayName(card),
             cost: card.cost,
@@ -429,8 +472,8 @@ export function updateRouteDebugState(scene: any, dependencies: RouteDebugStateD
         confirmExitOpen: scene.confirmExitOpen,
         flockStatsFlourish: {
           loaded: scene.textures.exists(uiIconAssets['flock-stats-flourish'].key),
-          rendered: scene.children.list.some((child: any) => child.texture?.key === uiIconAssets['flock-stats-flourish'].key),
-          count: scene.children.list.filter((child: any) => child.texture?.key === uiIconAssets['flock-stats-flourish'].key).length
+          rendered: scene.children.list.some((child) => (child as TexturedVisibleObject).texture?.key === uiIconAssets['flock-stats-flourish'].key),
+          count: scene.children.list.filter((child) => (child as TexturedVisibleObject).texture?.key === uiIconAssets['flock-stats-flourish'].key).length
         },
         flockStatsTitlePlaque: iconState('flock-stats-title-plaque'),
         flockStatsCaptionFrame: iconState('flock-stats-caption-frame'),
@@ -486,7 +529,7 @@ export function updateRouteDebugState(scene: any, dependencies: RouteDebugStateD
           open: scene.waymarkDrawerOpen,
           count: ownedWaymarks.length,
           selectedIndex: selectedWaymark
-            ? Math.max(0, ownedWaymarks.findIndex((mark: any) => mark.id === selectedWaymark.id))
+            ? Math.max(0, ownedWaymarks.findIndex((mark) => mark.id === selectedWaymark.id))
             : -1,
           scrollRow: scene.routeWaymarkScroll,
           comparing: Boolean(selectedWaymark && pinnedWaymark && selectedWaymark.id !== pinnedWaymark.id),
@@ -553,11 +596,11 @@ export function updateRouteDebugState(scene: any, dependencies: RouteDebugStateD
               category: scene.marketCategory,
               scrap: scene.runState.scrap,
               cardOffer: scene.marketCardOffer()?.id ?? '',
-              cardOffers: scene.marketCardShelf.map((offer: any) => ({ id: offer.id, price: offer.price, sold: !!offer.sold })),
+              cardOffers: scene.marketCardShelf.map((offer) => ({ id: offer.id, price: offer.price, sold: !!offer.sold })),
               routeMarkOffer: scene.marketRouteMarkOffer()?.id ?? '',
-              routeMarkOffers: scene.marketWaymarkShelf.map((offer: any) => ({ id: offer.id, price: offer.price, sold: !!offer.sold })),
+              routeMarkOffers: scene.marketWaymarkShelf.map((offer) => ({ id: offer.id, price: offer.price, sold: !!offer.sold })),
               preenOffer: scene.marketPreenCandidate()?.id ?? '',
-              utilityOffers: scene.marketUtilityShelf.map((offer: any) => ({
+              utilityOffers: scene.marketUtilityShelf.map((offer) => ({
                 id: offer.id,
                 price: offer.price,
                 supplyId: offer.supplyId ?? '',
@@ -571,10 +614,10 @@ export function updateRouteDebugState(scene: any, dependencies: RouteDebugStateD
               rules: scene.cardHoverDetailRequest?.marketRules ?? scene.marketItemHover?.getData('reading'),
               message: scene.marketMessage,
               input: (() => {
-                const targets = scene.children.list.filter((child: any) => (
+                const targets = scene.children.list.filter((child) => (
                   child.input?.enabled && typeof child.getData?.('marketFocusId') === 'string'
                 ));
-                const focused = targets.find((child: any) => (
+                const focused = targets.find((child) => (
                   child.getData('marketFocusId') === scene.marketFocusId
                 ));
                 return {
@@ -585,8 +628,8 @@ export function updateRouteDebugState(scene: any, dependencies: RouteDebugStateD
                   available: !!focused && focused.getData('marketAvailable') !== false,
                   armed: !!focused && scene.marketFocusArmedId === focused.getData('marketFocusId'),
                   observations: scene.marketBuildObservations,
-                  focusVisible: scene.children.list.some((child: any) => (
-                    child.name === 'market-input-focus-ring' && child.visible
+                  focusVisible: scene.children.list.some((child) => (
+                    child.name === 'market-input-focus-ring' && 'visible' in child && Boolean(child.visible)
                   )),
                   routeCommitBlocked: true,
                   controls: {
@@ -612,7 +655,7 @@ export function updateRouteDebugState(scene: any, dependencies: RouteDebugStateD
           ? {
               nodeId: choiceNode.id,
               focus: { ...eventChoiceState(scene) },
-              choices: scene.eventChoices().map((choice: any) => ({ ...choice,
+              choices: scene.eventChoices().map((choice) => ({ ...choice,
                 summary: scene.eventChoiceSections(choice)[0]?.text })),
               type: choiceNode.type,
               backdropAssetKey: choiceBackdrop?.key ?? '',
@@ -640,10 +683,10 @@ export function updateRouteDebugState(scene: any, dependencies: RouteDebugStateD
                 reading: scene.routeRewardInspectionCardId ? scene.cardHoverDetailRequest?.inspectionRules : undefined,
                 cardId: scene.routeRewardInspectionCardId,
                 cardName: scene.routeRewardInspectionCardId
-                  ? scene.routeCardRewardChoices.find((card: any) => card.id === scene.routeRewardInspectionCardId)?.name
+                  ? scene.routeCardRewardChoices.find((card) => card.id === scene.routeRewardInspectionCardId)?.name
                   : undefined,
                 cost: scene.routeRewardInspectionCardId
-                  ? scene.routeCardRewardChoices.find((card: any) => card.id === scene.routeRewardInspectionCardId)?.cost
+                  ? scene.routeCardRewardChoices.find((card) => card.id === scene.routeRewardInspectionCardId)?.cost
                   : undefined,
                 returnIndex: scene.routeRewardChoiceIndex,
                 returnArmed: Boolean(scene.routeRewardArmedCardId),
@@ -651,7 +694,7 @@ export function updateRouteDebugState(scene: any, dependencies: RouteDebugStateD
                 selectActionPreserved: true,
               },
               previewItem: scene.pendingRouteReward.previewItem ? { ...scene.pendingRouteReward.previewItem } : undefined,
-              previewCards: (scene.pendingRouteReward.previewCards ?? []).map((card: any) => card.id),
+              previewCards: (scene.pendingRouteReward.previewCards ?? []).map((card) => card.id),
             }
           : undefined,
         bossPrep: scene.bossPrepReadiness(),
@@ -662,25 +705,25 @@ export function updateRouteDebugState(scene: any, dependencies: RouteDebugStateD
               name: scene.districtContractCelebration.name,
               rewardScrap: scene.districtContractCelebration.rewardScrap,
               remainingMs: Math.max(0, scene.districtContractCelebration.expiresAt - Date.now()),
-              rendered: scene.children.list.some((child: any) => child.name === 'district-contract-celebration'),
+              rendered: scene.children.list.some((child) => child.name === 'district-contract-celebration'),
             }
           : undefined,
         districtContractChoice: scene.shouldChooseDistrictContract()
-          ? { open: true, focusIndex: scene.districtContractFocusIndex, options: scene.districtContractChoices().map((choice: any) => ({ ...choice })) }
+          ? { open: true, focusIndex: scene.districtContractFocusIndex, options: scene.districtContractChoices().map((choice) => ({ ...choice })) }
           : { open: false, options: [] },
         flywayRestoration: {
           ...scene.flywayRestorationProgress(),
-          rendered: scene.children.list.some((child: any) => child.name === 'flyway-restoration')
+          rendered: scene.children.list.some((child) => child.name === 'flyway-restoration')
         },
         firstRouteGuidance: {
           active: scene.isFirstRouteDecision() || firstFlightGuideStep() === 'route',
-          rendered: scene.children.list.some((child: any) => child.name === 'first-route-guidance')
+          rendered: scene.children.list.some((child) => child.name === 'first-route-guidance')
         },
         firstFlightGuide: firstFlightGuideState(),
         selectedNodeId: scene.selectedNodeId ?? '',
         inspectedCard: inspected,
         selectableNodeIds: [...scene.selectableNodeIds],
-        nodes: currentMap().nodes.map((node: any) => ({
+        nodes: currentMap().nodes.map((node) => ({
           position: scene.nodePosition(node),
           visualBounds: scene.nodeVisualBounds(node),
           id: node.id,
@@ -693,7 +736,7 @@ export function updateRouteDebugState(scene: any, dependencies: RouteDebugStateD
           current: scene.runState.currentRouteNodeId === node.id,
           selectable: scene.selectableNodeIds.has(node.id),
           decision: scene.nodeDecisionSummary(node),
-          rewardBadges: scene.routeRewardBadges(node).map((badge: any) => badge.id)
+          rewardBadges: scene.routeRewardBadges(node).map((badge) => badge.id)
         })),
         log: scene.runState.routeLog.slice(-5)
       });

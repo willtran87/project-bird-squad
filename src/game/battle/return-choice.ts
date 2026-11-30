@@ -159,7 +159,7 @@ export function renderReturnChoiceOverlay(options: {
 }
 
 export function beginReturnChoice(
-  host: any,
+  host: import('../../scenes/battle-scene').BattleScene,
   source: string,
   filter: string,
   drawAfter: number,
@@ -169,8 +169,8 @@ export function beginReturnChoice(
   const allowMolt = normalizedFilter === 'any' || normalizedFilter === 'all';
   const candidateIds = [...host.discardPile]
     .reverse()
-    .filter((card: any) => allowMolt || card.type !== 'molt')
-    .map((card: any) => card.instanceId);
+    .filter((card) => allowMolt || card.type !== 'molt')
+    .map((card) => card.instanceId);
   if (candidateIds.length === 0) {
     host.logEvent('No route memory is ready to return.');
     onResolve(0);
@@ -193,7 +193,7 @@ export function beginReturnChoice(
   host.requestBattleRender();
 }
 
-export function focusReturnChoice(host: any, instanceId: string, feedback = false) {
+export function focusReturnChoice(host: import('../../scenes/battle-scene').BattleScene, instanceId: string, feedback = false) {
   const choice: ReturnChoiceState | undefined = host.returnChoice;
   if (!choice) return;
   const index = choice.candidateIds.indexOf(instanceId);
@@ -206,14 +206,14 @@ export function focusReturnChoice(host: any, instanceId: string, feedback = fals
   host.requestBattleRender();
 }
 
-export function moveReturnChoice(host: any, direction: -1 | 1) {
+export function moveReturnChoice(host: import('../../scenes/battle-scene').BattleScene, direction: -1 | 1) {
   const choice: ReturnChoiceState | undefined = host.returnChoice;
   if (!choice || choice.candidateIds.length === 0) return;
   const index = (choice.focusIndex + direction + choice.candidateIds.length) % choice.candidateIds.length;
   focusReturnChoice(host, choice.candidateIds[index], true);
 }
 
-export function chooseReturnCard(host: any, instanceId?: string) {
+export function chooseReturnCard(host: import('../../scenes/battle-scene').BattleScene, instanceId?: string) {
   const choice: ReturnChoiceState | undefined = host.returnChoice;
   if (!choice) return;
   const wantedId = instanceId ?? choice.candidateIds[choice.focusIndex];
@@ -221,7 +221,7 @@ export function chooseReturnCard(host: any, instanceId?: string) {
     host.playDiscardChoiceSound('locked');
     return;
   }
-  const pileIndex = host.discardPile.findIndex((card: any) => card.instanceId === wantedId);
+  const pileIndex = host.discardPile.findIndex((card) => card.instanceId === wantedId);
   if (pileIndex < 0) {
     host.playDiscardChoiceSound('locked');
     host.announceDiscardChoice('That card is no longer in discard. Choose another card.');

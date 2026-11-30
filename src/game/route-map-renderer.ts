@@ -140,7 +140,10 @@ function renderNode(context: RouteMapRendererContext, node: RouteMapNodeView) {
   hitTarget.input!.cursor = 'pointer';
   hitTarget.on('pointerdown', () => node.selectable ? context.selectNode(node.id) : context.inspectNode(node.id));
   let tip: Phaser.GameObjects.Container | undefined;
-  hitTarget.on('pointerover', () => { tip = context.showNodeTooltip(node.id, node.x, node.y - node.radius - 8); });
+  hitTarget.on('pointerover', () => {
+    tip = context.showNodeTooltip(node.id, node.x, node.y - node.radius - 8);
+    if (tip) scene.events.emit('route-tooltip', tip, node.x);
+  });
   hitTarget.on('pointerout', () => { tip?.destroy(true); tip = undefined; });
 
   const visualState = node.current ? 'current' : node.completed ? 'completed' : node.selected ? 'selected' : node.selectable ? 'selectable' : 'future';
@@ -230,8 +233,8 @@ export function renderRouteMap(context: RouteMapRendererContext) {
     const from = nodes.get(edge.from);
     const to = nodes.get(edge.to);
     if (!from || !to) return;
-    const color = edge.lit ? 0x87b884 : edge.primaryPreview ? 0xd8a840 : edge.available ? 0x77d9df : edge.secondaryPreview ? 0xb3c8d2 : 0x9cb3bf;
-    const alpha = edge.lit ? 0.88 : edge.primaryPreview ? 1 : edge.available ? 0.94 : edge.secondaryPreview ? 0.86 : 0.78;
+    const color = edge.lit ? 0x87b884 : edge.primaryPreview ? 0xf0be52 : edge.available ? 0x7be4ec : edge.secondaryPreview ? 0xb5d0dc : 0x67808f;
+    const alpha = edge.lit ? 0.9 : edge.primaryPreview ? 1 : edge.available ? 0.95 : edge.secondaryPreview ? 0.78 : 0.42;
     const dotRadius = edge.lit ? 1.5 : edge.primaryPreview ? 2.2 : edge.available ? 1.8 : edge.secondaryPreview ? 1.5 : 1.3;
     const curve = drawEdgePath(lines, from, to, edge.key, color, alpha, dotRadius, context.activeMapIndex, edge.lit);
     curves.set(edgeCurveKey(edge.from, edge.to), curve);

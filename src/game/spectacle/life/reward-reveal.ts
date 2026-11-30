@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
+import { safeStorageGet } from '../../safe-storage';
 import { cardLibrary } from '../../shared/run-session';
+import { birdAudio } from '../../shared/bird-audio-director';
 import { birdTexture, eachFrame, motion, paced, redrawWatch, renderPose, sceneNow, type Pose } from './kit';
 import { reducedRevealAlpha, revealDuration, revealDurationReduced, revealFrame } from './reveal-timeline';
 
@@ -28,6 +30,12 @@ const SPECS: Record<string, Spec> = {
 };
 
 const RARITY_GLINT: Record<string, number> = { common: 0xcfdbe6, uncommon: 0x7fe8cf, rare: 0xffcf5a, legendary: 0xff9fd8 };
+const SLEEVES: Record<string, readonly [number, number, number]> = {
+  field: [0x102332, 0x7ab8d6, 0xf0c36f],
+  signal: [0x201b36, 0xc9a6ff, 0x8df4ff],
+  canal: [0x0e3032, 0x8fd6a0, 0xffe1a3],
+  rooftop: [0x2b1b1b, 0xe58d6b, 0xffd7a0],
+};
 const BELOW = 60;
 
 interface Session { start: number; mode: 'full' | 'reduced'; count: number; skipped: boolean; key: string }
@@ -79,12 +87,12 @@ function rarityColor(members: Framed[]) {
 }
 
 /** The face-down card: field-kit navy with a gold double rule and the flock's mark. */
-function drawBack(g: Phaser.GameObjects.Graphics, w: number, h: number) {
+function drawBack(g: Phaser.GameObjects.Graphics, w: number, h: number, primary: number, accent: number) {
   const r = Math.min(10, w / 12), left = -w / 2, top = -h / 2;
   g.fillStyle(0x020409, 0.5).fillRoundedRect(left + 6, top + 8, w, h, r);
-  g.fillStyle(0x0b1824, 1).fillRoundedRect(left, top, w, h, r);
-  g.lineStyle(2, 0xd8a840, 0.9).strokeRoundedRect(left + 5, top + 5, w - 10, h - 10, r - 2);
-  g.lineStyle(1, 0xd8a840, 0.45).strokeRoundedRect(left + 11, top + 11, w - 22, h - 22, Math.max(2, r - 5));
+  g.fillStyle(primary, 1).fillRoundedRect(left, top, w, h, r);
+  g.lineStyle(2, accent, 0.9).strokeRoundedRect(left + 5, top + 5, w - 10, h - 10, r - 2);
+  g.lineStyle(1, accent, 0.45).strokeRoundedRect(left + 11, top + 11, w - 22, h - 22, Math.max(2, r - 5));
   // A lattice of fine diagonals, like the wired glass of a stairwell door.
   g.lineStyle(1, 0x2b4658, 0.55);
   const l = left + 14, rr = -left - 14, t = top + 14, b = -top - 14;
@@ -93,20 +101,21 @@ function drawBack(g: Phaser.GameObjects.Graphics, w: number, h: number) {
     if (x1 > x0) { g.lineBetween(x0, x0 - d, x1, x1 - d); g.lineBetween(-x0, x0 - d, -x1, x1 - d); }
   }
   const s = Math.min(w, h) * 0.2;
-  g.fillStyle(0x0b1824, 1).fillCircle(0, 0, s * 1.25);
-  g.lineStyle(2, 0xd8a840, 0.95).strokeCircle(0, 0, s * 1.25);
+  g.fillStyle(primary, 1).fillCircle(0, 0, s * 1.25);
+  g.lineStyle(2, accent, 0.95).strokeCircle(0, 0, s * 1.25);
   return s;
 }
 
 /** The back with the flock's mark: three birds in a loose V. */
 function buildBack(scene: Phaser.Scene, x: number, y: number, w: number, h: number) {
+  const [primary, accent, ink] = SLEEVES[safeStorageGet('birdsquad.activeSleeve') ?? ''] ?? [0x0b1824, 0xd8a840, 0xffe1a3];
   const back = scene.add.container(x, y).setName('reward-reveal-back');
   const g = scene.add.graphics();
-  const s = drawBack(g, w, h);
+  const s = drawBack(g, w, h, primary, accent);
   back.add(g);
   const bird = birdTexture(scene);
   for (const [bx, by, k] of [[0, -0.3, 1], [-0.62, 0.34, 0.72], [0.62, 0.34, 0.72]] as const) {
-    back.add(scene.add.image(bx * s, by * s, bird).setScale((s * 1.1 * k) / 40).setTint(0xffe1a3));
+    back.add(scene.add.image(bx * s, by * s, bird).setScale((s * 1.1 * k) / 40).setTint(ink));
   }
   return back;
 }
@@ -145,7 +154,15 @@ function drawGlint(g: Phaser.GameObjects.Graphics, rect: Phaser.Geom.Rectangle, 
     const shape = clipToRect([{ x: a, y: rect.top }, { x: b, y: rect.top }, { x: b - slant, y: rect.bottom }, { x: a - slant, y: rect.bottom }], rect);
     if (shape.length > 2) g.fillStyle(color, alpha * fade).fillPoints(shape as Phaser.Math.Vector2[], true);
   }
+  if (t < 0.2) g.fillStyle(0xfff5d6, (1 - t / 0.2) * 0.55).fillRect(rect.centerX - 3, rect.top, 6, rect.height);
   g.lineStyle(2, color, 0.7 * fade).strokeRoundedRect(rect.left, rect.top, rect.width, rect.height, 8);
+  if (color !== RARITY_GLINT.common) {
+    for (let i = 0; i < 5; i += 1) {
+      const mx = rect.left + rect.width * (0.18 + i * 0.16) + Math.sin(t * 5 + i) * 6;
+      const my = rect.bottom - rect.height * (0.18 + t * 0.72) - (i % 2) * 14;
+      g.fillStyle(color, 0.75 * fade).fillCircle(mx, my, 2.4);
+    }
+  }
 }
 
 function stateFor(scene: Phaser.Scene) {
@@ -210,11 +227,16 @@ function dress(scene: Phaser.Scene, spec: Spec, state: State, frames: Framed[]) 
     }
     [frame, ...face].forEach(member => posed(() => {
       const ms = elapsed(scene, current);
-      if (!Number.isFinite(ms)) return undefined;
-      const { face: f } = at(ms);
-      if (!f.shown) return { alpha: 0 };
-      if (f.sx >= 1) return undefined;
-      return { sx: f.sx, dx: (member.x - local.x) * (f.sx - 1) };
+      if (Number.isFinite(ms)) {
+        const { face: f } = at(ms);
+        if (!f.shown) return { alpha: 0 };
+        if (f.sx < 1) return { sx: f.sx, dx: (member.x - local.x) * (f.sx - 1), dy: -8 * (1 - f.sx) };
+      }
+      if (motion() !== 'full') return undefined;
+      const p = scene.input?.activePointer;
+      if (!p || !bounds.contains(p.worldX, p.worldY)) return undefined;
+      const nx = (p.worldX - bounds.centerX) / Math.max(1, bounds.width * 0.5);
+      return { dy: -4, rot: nx * 0.025 };
     })(member));
     below.forEach(posed(() => {
       const ms = elapsed(scene, current);
@@ -230,8 +252,8 @@ function dress(scene: Phaser.Scene, spec: Spec, state: State, frames: Framed[]) 
       if (!Number.isFinite(ms)) return { alpha: 0 };
       const frameAt = at(ms);
       if (!frameAt.back) return { alpha: 0 };
-      const travel = 1 - frameAt.back.deal;
-      return { dx: from.x * travel, dy: from.y * travel, sx: Math.max(0.02, frameAt.back.sx), alpha: Math.min(1, frameAt.back.deal * 3) };
+      const travel = 1 - frameAt.back.deal, sx = Math.max(0.02, frameAt.back.sx);
+      return { dx: from.x * travel, dy: from.y * travel - 8 * frameAt.back.deal * (1 - sx), sx, alpha: Math.min(1, frameAt.back.deal * 3) };
     }, 'reveal');
     const glint = scene.add.graphics().setName('reward-reveal-glint').setBlendMode(Phaser.BlendModes.ADD);
     if (parent) parent.add(glint); else scene.children.bringToTop(glint);

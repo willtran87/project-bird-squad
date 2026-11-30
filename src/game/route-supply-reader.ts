@@ -1,5 +1,7 @@
-import Phaser from 'phaser';
-import { controlBindingLabel, displayName, formatEffects, formatWaymarkTrigger, isSnagCard, routeMarkEffectText, supplyAccent, supplyCompactArtAssets, waymarkCompactArtAssets, UI_FONT, UI_GOLD } from '../main';
+import type Phaser from 'phaser';
+import type { RouteScene } from '../scenes/route-scene';
+import { controlBindingLabel, displayName, formatEffects, formatWaymarkTrigger, isSnagCard, routeMarkEffectText, supplyAccent, supplyCompactArtAssets, waymarkCompactArtAssets, UI_FONT, UI_GOLD } from './shared/runtime-bridge';
+import { routeMarkEffects } from './shared/route-text';
 import { alphaRouteMarkLibrary, alphaSupplyLibrary } from './runtime-data';
 import { decisionButton, decisionText } from './decision-surface';
 import { itemKeywordSections } from './keyword-definitions';
@@ -9,7 +11,7 @@ type Reading = { title: string; text: string; page: number; total: number };
 type Inspection = { pending: object; id: string; kind: 'supply' | 'waymark' | 'outcome'; outcome: boolean; page: number; reading?: Reading };
 const inspections = new WeakMap<Phaser.Scene, Inspection>();
 
-function current(scene: any) {
+function current(scene: RouteScene) {
   const state = inspections.get(scene);
   if (state && state.pending === scene.pendingRouteReward && (state.outcome
     ? state.kind === 'outcome' || (scene.pendingRouteReward?.previewItem?.id === state.id && scene.pendingRouteReward.previewItem.kind === state.kind)
@@ -18,46 +20,46 @@ function current(scene: any) {
   return undefined;
 }
 
-export function supplyInspectionState(scene: any) {
+export function supplyInspectionState(scene: RouteScene) {
   const state = current(scene);
   return state ? { open: true, supplyId: state.kind === 'supply' ? state.id : undefined, itemId: state.id, kind: state.kind, outcome: state.outcome,
     name: state.kind === 'outcome' ? 'Your decision' : (state.kind === 'supply' ? alphaSupplyLibrary : alphaRouteMarkLibrary).get(state.id)?.name, reading: state.reading } : undefined;
 }
 
-export function openOutcomeInspection(scene: any, summaryOnly = false) {
+export function openOutcomeInspection(scene: RouteScene, summaryOnly = false) {
   const pending = scene.pendingRouteReward;
   if (!pending || scene.pauseOverlayOpen || scene.settingsOverlayOpen) return;
-  const item = (!summaryOnly && pending.previewItem) || { id: pending.choiceKey, kind: 'outcome' };
-  inspections.set(scene, { pending: scene.pendingRouteReward, ...item, outcome: true, page: 0 });
+  const item: { id: string; kind: 'supply' | 'waymark' | 'outcome' } = (!summaryOnly && pending.previewItem) || { id: pending.choiceKey, kind: 'outcome' };
+  inspections.set(scene, { pending, ...item, outcome: true, page: 0 });
   scene.hideMarketItemDetail(); scene.hideHoverCardDetail(); scene.renderAll();
 }
 
 /** The same complete consequences are available from pointer Details and input-driven readers. */
-export function routeDecisionSections(scene: any) {
+export function routeDecisionSections(scene: RouteScene) {
   const pending = scene.pendingRouteReward;
   if (!pending) return [];
   return [
     { title: 'YOUR CHOICE', text: pending.choiceText },
     { title: 'COMPLETE OUTCOME', text: pending.effectText || formatEffects(pending.effects) },
     { title: 'PROJECTED CHANGES', text: (pending.decisionPreview?.length ? pending.decisionPreview : ['No state change.']).join('\n').replace(/ > /g, ' → ') },
-    ...scene.routeCardRewardChoices.map((card: any) => ({ title: 'BUILD ADVICE', text: `${displayName(card)}\n${scene.routeRewardCardObservations(card).join('\n')}` })),
+    ...scene.routeCardRewardChoices.map((card) => ({ title: 'BUILD ADVICE', text: `${displayName(card)}\n${scene.routeRewardCardObservations(card).join('\n')}` })),
   ];
 }
 
-export function renderOutcomeShowcase(scene: any, x: number, y: number) {
+export function renderOutcomeShowcase(scene: RouteScene, x: number, y: number) {
   const pending = scene.pendingRouteReward, item = pending?.previewItem;
   const supply = item?.kind === 'supply' ? alphaSupplyLibrary.get(item.id) : undefined;
   const mark = item?.kind === 'waymark' ? alphaRouteMarkLibrary.get(item.id) : undefined;
   const found = supply ?? mark;
-  if (!found) return false;
+  if (!pending || !found) return false;
   const companion = pending.previewCards?.[0];
   const accent = supply ? supplyAccent(supply) : 0xd5b775;
   const cx = companion ? x - 106 : x;
-  const label = (cx: number, cy: number, value: string, width: number, size: number, color: string) => scene.add.text(cx, cy, value, {
+  const label = (lx: number, ly: number, value: string, width: number, size: number, color: string) => scene.add.text(lx, ly, value, {
     fontFamily: UI_FONT, fontSize: `${size}px`, color, resolution: 2, align: 'center', wordWrap: { width, useAdvancedWrap: true }, lineSpacing: 2,
   }).setOrigin(0.5, 0);
-  const name = (cx: number, value: string, width: number, color: string) => {
-    const title = label(cx, y + 55, value, width, UI_TYPE.primary, color).setName('route-outcome-item-name');
+  const name = (nx: number, value: string, width: number, color: string) => {
+    const title = label(nx, y + 55, value, width, UI_TYPE.primary, color).setName('route-outcome-item-name');
     const lines = title.getWrappedText();
     let excerpt = lines.slice(0, 2).join('\n');
     title.setText(excerpt + (lines.length > 2 ? '…' : ''));
@@ -77,13 +79,15 @@ export function renderOutcomeShowcase(scene: any, x: number, y: number) {
   return true;
 }
 
-export function renderOutcomeInspectButton(scene: any, x: number, y: number) {
+export function renderOutcomeInspectButton(scene: RouteScene, x: number, y: number) {
+  const pending = scene.pendingRouteReward;
+  if (!pending) return;
   decisionButton(scene, x - 102, y + 184, 194, 'Inspect outcome', 'route-outcome-inspect-hit', () => openOutcomeInspection(scene));
-  const action = scene.pendingRouteReward.effects.length === 0 ? 'Leave' : scene.pendingRouteReward.nodeType === 'cache' ? 'Claim' : 'Confirm';
+  const action = pending.effects.length === 0 ? 'Leave' : pending.nodeType === 'cache' ? 'Claim' : 'Confirm';
   decisionText(scene, x, y - 184, `${controlBindingLabel('roost')} / Y  Inspect · ${controlBindingLabel('confirm')} / A  ${action}`, 430, UI_TYPE.secondary, DECISION_UI.secondary).setOrigin(0.5, 0).setAlign('center');
 }
 
-export function openSupplyInspection(scene: any, id: string) {
+export function openSupplyInspection(scene: RouteScene, id: string) {
   if (scene.pauseOverlayOpen || scene.settingsOverlayOpen || !scene.pendingRouteReward || !scene.routeSupplyRewardChoices.includes(id)) return;
   // Inspection never changes the focus or the armed transaction.
   inspections.set(scene, { pending: scene.pendingRouteReward, id, kind: 'supply', outcome: false, page: 0 });
@@ -91,11 +95,12 @@ export function openSupplyInspection(scene: any, id: string) {
   scene.renderAll();
 }
 
-export function handleSupplyInspection(scene: any, action: 'confirm' | 'previous' | 'next' | 'inspect' | 'back') {
+export function handleSupplyInspection(scene: RouteScene, action: 'confirm' | 'previous' | 'next' | 'inspect' | 'back') {
   if (!current(scene)) return false;
   if (scene.pauseOverlayOpen || scene.settingsOverlayOpen) return true;
   if (action === 'previous' || action === 'next') {
-    scene.children.getByName('route-supply-reader')?.getData('turnRulesPage')?.(action === 'previous' ? -1 : 1);
+    const turnPage = scene.children.getByName('route-supply-reader')?.getData('turnRulesPage') as ((delta: number) => void) | undefined;
+    turnPage?.(action === 'previous' ? -1 : 1);
   } else {
     inspections.delete(scene);
     scene.renderAll();
@@ -103,7 +108,7 @@ export function handleSupplyInspection(scene: any, action: 'confirm' | 'previous
   return true;
 }
 
-export function renderSupplyInspection(scene: any) {
+export function renderSupplyInspection(scene: RouteScene) {
   const state = current(scene);
   const supply = state?.kind === 'supply' ? alphaSupplyLibrary.get(state.id) : undefined;
   const mark = state?.kind === 'waymark' ? alphaRouteMarkLibrary.get(state.id) : undefined;
@@ -138,27 +143,27 @@ export function renderSupplyInspection(scene: any) {
     { title: 'RULES', text: formatEffects(supply.effects) },
     { title: 'SUPPLY DETAILS', text: `${supply.name}\n${supply.rarity} / ${supply.category}\nTiming: ${supply.timing}` },
   ] : mark ? [
-    { title: 'EFFECT', text: mark!.description },
-    { title: 'TRIGGER', text: formatWaymarkTrigger(mark!.trigger, mark!.effects ?? (mark!.effect ? [mark!.effect] : [])) },
-    { title: 'RULES', text: routeMarkEffectText(mark!) },
-    { title: 'WAYMARK DETAILS', text: `${mark!.name}\n${mark!.rarity} / ${mark!.family}` },
+    { title: 'EFFECT', text: mark.description },
+    { title: 'TRIGGER', text: formatWaymarkTrigger(mark.trigger, routeMarkEffects(mark)) },
+    { title: 'RULES', text: routeMarkEffectText(mark) },
+    { title: 'WAYMARK DETAILS', text: `${mark.name}\n${mark.rarity} / ${mark.family}` },
   ] : [{ title: 'DECISION SUMMARY', text: decision.slice(0, 3).map((section, index) =>
     `${index === 2 ? 'After confirming:\n' : ''}${section.text}`).join('\n\n') }];
   sections.push(...itemKeywordSections(sections));
   if (state.outcome) {
-    for (const card of scene.pendingRouteReward.previewCards ?? []) sections.push({ title: 'COMPANION CARD',
+    for (const card of scene.pendingRouteReward?.previewCards ?? []) sections.push({ title: 'COMPANION CARD',
       text: `${displayName(card)}\n${isSnagCard(card) ? 'Snag · Unplayable' : `Card · Cost: ${card.cost}`}\n${card.upgraded ? card.upgradedText ?? card.text : card.text}` });
   }
   sections.push(...decision.filter(section => state.kind !== 'outcome' || section.title === 'BUILD ADVICE'));
   const pages: Array<{ title: string; text: string }> = [];
   for (const section of sections) {
-    let lines: string[] = [];
+    let wrappedLines: string[] = [];
     for (const line of body.getWrappedText(section.text || 'No additional rules.')) {
-      body.setText([...lines, line].join('\n'));
-      if (body.getBounds().bottom > 498 && lines.length) { pages.push({ title: section.title, text: lines.join('\n') }); lines = []; }
-      lines.push(line);
+      body.setText([...wrappedLines, line].join('\n'));
+      if (body.getBounds().bottom > 498 && wrappedLines.length) { pages.push({ title: section.title, text: wrappedLines.join('\n') }); wrappedLines = []; }
+      wrappedLines.push(line);
     }
-    if (lines.length) pages.push({ title: section.title, text: lines.join('\n') });
+    if (wrappedLines.length) pages.push({ title: section.title, text: wrappedLines.join('\n') });
   }
   const compact = pages.length === 1;
   body.setText(pages[0].text);
@@ -173,8 +178,8 @@ export function renderSupplyInspection(scene: any) {
     state.reading = { ...page, page: state.page + 1, total: pages.length };
     if (delta) scene.updateTextState();
   };
-  const button = (x: number, y: number, width: number, label: string, name: string, action: () => void) => {
-    decisionButton(scene, x, y, width, label, `route-supply-reader-${name}`, action).forEach(add);
+  const button = (bx: number, by: number, width: number, label: string, name: string, action: () => void) => {
+    decisionButton(scene, bx, by, width, label, `route-supply-reader-${name}`, action).forEach(add);
   };
   if (pages.length > 1) {
     button(522, 565, 220, '← Previous', 'previous', () => show(-1));

@@ -30,9 +30,11 @@ const LISTS: Record<string, readonly StaggerSpec[]> = {
 // separately), requested as soon as the layer installs.
 let reveal: typeof import('./reward-reveal') | undefined;
 let loading: typeof import('./loading') | undefined;
+let polish: typeof import('../../title-polish') | undefined;
 const extras = () => Promise.all([
   import('./reward-reveal').then(module => { reveal = module; }),
   import('./loading').then(module => { loading = module; }),
+  import('../../title-polish').then(module => { polish = module; }),
 ]).catch(() => undefined);
 let extrasReady: Promise<unknown> | undefined;
 
@@ -53,12 +55,14 @@ export function dressLife(scene: Phaser.Scene, arriving: boolean) {
     const scan = staggerLists(scene, lists);
     eachFrame(scene, () => { if (redrawn()) scan(); });
   }
-  if (key === 'MenuScene' || key === 'RouteScene') dressBackdropLife(scene);
+  if (key === 'MenuScene' || key === 'RouteScene' || key === 'DailyFlightScene') dressBackdropLife(scene);
   if (key === 'RouteScene') dressArrivalCard(scene);
-  if (key === 'RouteScene' || key === 'BattleScene') {
-    const dress = () => { if (!scene.sys.settings.active) return; reveal?.dressRewardReveal(scene); loading?.dressLoading(scene); };
-    if (reveal && loading) dress(); else void (extrasReady ??= extras()).then(dress);
-  }
+  const dress = () => {
+    if (!scene.sys.settings.active) return;
+    polish?.dressScenePolish(scene);
+    if (key === 'RouteScene' || key === 'BattleScene') { reveal?.dressRewardReveal(scene); loading?.dressLoading(scene); }
+  };
+  if (reveal && loading && polish) dress(); else void (extrasReady ??= extras()).then(dress);
   // Combat barks and their copy are their own chunk, asked for when a fight opens.
   if (key === 'BattleScene') void import('../../barks/barks').then(module => { if (scene.sys.isActive()) module.dressBarks(scene); }).catch(() => undefined);
   return arriving ? dressTransition(scene) : false;

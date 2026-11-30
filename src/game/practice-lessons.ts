@@ -1,6 +1,6 @@
 import { UI_FONT as TOKEN_FONT, UI_DISPLAY_FONT as TOKEN_DISPLAY_FONT } from './ui-tokens';
 import Phaser from 'phaser';
-import { createInitialRunState } from '../main';
+import { createInitialRunState, cardArtAssets, prefersReducedMotion } from './shared/runtime-bridge';
 import { bindActionFocus } from './action-focus';
 import { beginPracticeSession, endPracticeSession, renderPracticeBadge } from './practice-session';
 import { skipFirstFlightGuide } from './first-flight-guide';
@@ -9,6 +9,9 @@ import { controlBindingLabel } from './input-bindings';
 import { openHelpOverlay } from './menu-optional-ui';
 import { DECISION_UI } from './theme';
 import { quietButton } from './quiet-ui';
+import type { BattleScene } from '../scenes/battle-scene';
+import type { MenuScene } from '../scenes/menu-scene';
+import type { RouteScene } from '../scenes/route-scene';
 
 const KEY = 'GuidedPracticeScene';
 const STATE = 'birdsquad.practiceLesson';
@@ -49,7 +52,7 @@ function button(scene: Phaser.Scene, root: Phaser.GameObjects.Container, x: numb
   return { hit, label, run };
 }
 
-export function openPracticeLessons(menu: any, initialFocus = 0) {
+export function openPracticeLessons(menu: MenuScene, initialFocus = 0) {
   menu.closeHelpOverlay();
   const root = menu.add.container(0, 0).setDepth(80);
   menu.helpOverlay = root;
@@ -104,7 +107,7 @@ export function openPracticeLessons(menu: any, initialFocus = 0) {
 
 /** A single illustrated introduction for every lesson. No saved state changes
  * until Start; Back restores the exact lesson selection. Art is already loaded. */
-function openLessonBriefing(menu: any, lesson: Lesson, index: number, start: () => void) {
+function openLessonBriefing(menu: MenuScene, lesson: Lesson, index: number, start: () => void) {
   menu.closeHelpOverlay();
   const root = menu.add.container(0, 0).setDepth(80);
   menu.helpOverlay = root; menu.menuFocusRing?.setVisible(false);
@@ -113,6 +116,20 @@ function openLessonBriefing(menu: any, lesson: Lesson, index: number, start: () 
   root.add(menu.add.rectangle(640, 360, 1280, 720, DECISION_UI.surface, 1).setInteractive());
   if (menu.textures.exists('splash')) root.add(menu.add.image(440, 360, 'splash').setDisplaySize(1280, 720).setName('lesson-briefing-art'));
   root.add(menu.add.rectangle(930, 360, 700, 720, DECISION_UI.surface, .98).setName('lesson-briefing-panel'));
+  const seam = menu.add.graphics().setName('lesson-briefing-seam');
+  if ('fillGradientStyle' in seam) {
+    seam.fillGradientStyle(DECISION_UI.surface, DECISION_UI.surface, DECISION_UI.surface, DECISION_UI.surface, 0, .98, 0, .98)
+      .fillRect(520, 0, 62, 720);
+  }
+  seam.fillStyle(0xd8bc77, .65).fillRect(580, 0, 1.5, 720).fillRect(630, 56, 560, 2);
+  root.add(seam);
+  lesson.cards.slice(0, 4).forEach((cardId, ci) => {
+    const cx = 112 + ci * 104, cy = 594 - (ci === 1 || ci === 2 ? 8 : 0);
+    const key = cardArtAssets[cardId]?.key;
+    root.add(menu.add.rectangle(cx + 3, cy + 5, 78, 114, 0x02050c, .55));
+    root.add(menu.add.rectangle(cx, cy, 76, 112, 0x0b1622, .96).setStrokeStyle(1.5, 0xd8bc77, .82));
+    if (key && menu.textures.exists(key)) root.add(menu.add.image(cx, cy, key).setDisplaySize(70, 104));
+  });
   const text = (y: number, value: string, size = 22, color: string = DECISION_UI.text) => {
     const label = menu.add.text(630, y, value, { fontFamily: TOKEN_FONT, fontSize: `${size}px`, color,
       wordWrap: { width: 570 }, lineSpacing: 6, resolution: 2 }).setName('lesson-briefing-copy');
@@ -135,14 +152,14 @@ function openLessonBriefing(menu: any, lesson: Lesson, index: number, start: () 
 /** Disposable route exercise using the same inspection and commitment controls. */
 class GuidedDeckPracticeScene extends Phaser.Scene {
   private lesson!: Lesson;
-  private route: any;
+  private route!: RouteScene;
   private started = false;
   private finished = false;
   private copy!: Phaser.GameObjects.Text;
   constructor() { super('GuidedDeckPracticeScene'); }
   create(data: { id: string }) {
     this.lesson = lessons.find(lesson => lesson.id === data.id)!;
-    this.route = this.scene.get('RouteScene'); this.started = false; this.finished = false;
+    this.route = this.scene.get('RouteScene') as RouteScene; this.started = false; this.finished = false;
     this.add.rectangle(640, 42, 1280, 84, DECISION_UI.surface, 1).setInteractive();
     renderPracticeBadge(this);
     this.copy = this.add.text(640, 54, this.lesson.steps[0], {
@@ -158,7 +175,10 @@ class GuidedDeckPracticeScene extends Phaser.Scene {
     const r = this.route;
     if (this.scene.isActive('MenuScene') || this.scene.isActive('BattleScene')) { this.scene.stop(); return; }
     if (this.finished || !this.scene.isActive('RouteScene') || !r.routeEssentialAssetsReady || !r.cardHoverDetailModule) return;
-    this.children.list.forEach(object => (object as any).setVisible(!r.pauseOverlayOpen && !r.settingsOverlayOpen && !r.cardPickerInspectionOpen));
+    const visible = !r.pauseOverlayOpen && !r.settingsOverlayOpen && !r.cardPickerInspectionOpen;
+    this.children.list.forEach((object) => {
+      if ('setVisible' in object && typeof object.setVisible === 'function') object.setVisible(visible);
+    });
     if (r.pauseOverlayOpen || r.settingsOverlayOpen) return;
     if (!this.started) {
       this.started = true;
@@ -170,7 +190,7 @@ class GuidedDeckPracticeScene extends Phaser.Scene {
       announceScreenReader(this.lesson.steps[0]);
       return;
     }
-    const complete = this.lesson.id === 'preen' ? r.runState.deck.some((card: any) => card.upgraded)
+    const complete = this.lesson.id === 'preen' ? r.runState.deck.some((card) => card.upgraded)
       : r.runState.deck.length < this.lesson.cards.length;
     if (!complete && r.cardPickerMode) return;
     this.finished = true;
@@ -193,9 +213,10 @@ class GuidedDeckPracticeScene extends Phaser.Scene {
 
 class GuidedPracticeScene extends Phaser.Scene {
   private lesson!: Lesson;
-  private battle: any;
+  private battle!: BattleScene;
   private prompt!: Phaser.GameObjects.Container;
   private copy!: Phaser.GameObjects.Text;
+  private pips?: Phaser.GameObjects.Graphics;
   private lastStep = -1;
   private moltPlays = -1;
   private moltTurn = -1;
@@ -209,11 +230,13 @@ class GuidedPracticeScene extends Phaser.Scene {
 
   create(data: { id: string }) {
     this.lesson = lessons.find(lesson => lesson.id === data.id)!;
-    this.battle = this.scene.get('BattleScene');
+    this.battle = this.scene.get('BattleScene') as BattleScene;
     this.lastStep = -1; this.moltPlays = -1; this.moltTurn = -1;
     this.protectedTurn = -1; this.usedAlternate = false; this.finished = false;
     this.prompt = this.add.container(0, 0);
-    this.prompt.add(this.add.rectangle(400, 150, 600, 82, DECISION_UI.surface, 0.97).setName('practice-lesson-panel'));
+    this.prompt.add(this.add.rectangle(400, 150, 600, 82, DECISION_UI.surface, 0.97).setStrokeStyle(1, 0xd8bc77, 0.52).setName('practice-lesson-panel'));
+    this.pips = this.add.graphics();
+    this.prompt.add(this.pips);
     this.copy = this.add.text(400, 150, '', {
       fontFamily: TOKEN_FONT, fontSize: '20px', color: DECISION_UI.text,
       wordWrap: { width: 560 }, align: 'center', lineSpacing: 3,
@@ -252,9 +275,25 @@ class GuidedPracticeScene extends Phaser.Scene {
     }
     if (complete || b.mode !== 'battle') { this.finish(complete); return; }
     if (step !== this.lastStep) {
+      const advanced = this.lastStep >= 0 && step > this.lastStep;
       this.lastStep = step;
       const instruction = this.lesson.steps[step];
       this.copy.setText(instruction);
+      if (this.pips) {
+        this.pips.clear();
+        const n = this.lesson.steps.length;
+        for (let i = 0; i < n; i += 1) {
+          const px = 400 + (i - (n - 1) / 2) * 18, py = 116;
+          if (i < step) this.pips.fillStyle(0x8fd6a0, 0.95).fillCircle(px, py, 4.2);
+          else if (i === step) this.pips.fillStyle(0xffe1a3, 0.98).fillCircle(px, py, 4.8);
+          else this.pips.lineStyle(1.4, 0x6f8799, 0.65).strokeCircle(px, py, 4);
+        }
+      }
+      if (advanced && !prefersReducedMotion()) {
+        const ring = this.add.circle(400, 116, 10).setStrokeStyle(2, 0x8fd6a0, 0.85);
+        this.prompt.add(ring);
+        this.tweens.add({ targets: ring, scale: 2.6, alpha: 0, duration: 320, ease: 'Cubic.easeOut', onComplete: () => ring.destroy() });
+      }
       this.registry.set(STATE, { id: this.lesson.id, title: this.lesson.title, step: step + 1, instruction, complete: false });
       announceScreenReader(`${this.lesson.title}. ${instruction} Pause opens the exit to Main Menu.`);
     }

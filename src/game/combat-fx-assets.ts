@@ -1,9 +1,12 @@
 import { setTextureFilter } from './texture-filter';
 import type { RuntimeImageAsset } from './runtime-images';
 import Phaser from 'phaser';
-import { birdAudio, GAME_WIDTH, motionState, combatPacingState } from '../main';
+import { birdAudio, GAME_WIDTH, motionState, combatPacingState } from './shared/runtime-bridge';
 import { controlBindingCode, controlPanelOwnsInput, matchesControlAction } from './input-bindings';
 import { fastModeEnabled } from './shared/preferences';
+import type { Enemy } from './shared/runtime-types';
+import type { CombatFxSceneHost } from './shared/scene-hosts';
+import type { EnemyMove } from './types';
 
 import combatFxAtlasUrl from '../../assets/runtime/fx/combat-fx-atlas.webp';
 import combatCardBackUrl from '../../assets/runtime/fx/combat-card-back.webp';
@@ -73,7 +76,7 @@ import combatEnemyHeavyContactUrl from '../../assets/runtime/fx/combat-enemy-hea
 import combatEnemyHealBeamUrl from '../../assets/runtime/fx/combat-enemy-heal-beam.webp';
 import combatResourceOvercapUrl from '../../assets/runtime/fx/combat-resource-overcap.webp';
 
-export function presentCombatRoostHandoff(host: any, x = 468, y = 382, scale = 1) {
+export function presentCombatRoostHandoff(host: CombatFxSceneHost, x = 468, y = 382, scale = 1) {
   if (!host.textures.exists('combat-roost-handoff')) return;
   setTextureFilter(host.textures.get('combat-roost-handoff'), Phaser.Textures.FilterMode.LINEAR);
   const reduced = motionState().reduced;
@@ -157,7 +160,7 @@ export function presentCombatRoostHandoff(host: any, x = 468, y = 382, scale = 1
   });
 }
 
-export function presentCombatPlayerTurnRally(host: any, x = GAME_WIDTH / 2, y = 276, scale = 1) {
+export function presentCombatPlayerTurnRally(host: CombatFxSceneHost, x = GAME_WIDTH / 2, y = 276, scale = 1) {
   if (!host.textures.exists('combat-player-turn-rally')) return;
   setTextureFilter(host.textures.get('combat-player-turn-rally'), Phaser.Textures.FilterMode.LINEAR);
   const reduced = motionState().reduced;
@@ -248,7 +251,7 @@ export function presentCombatPlayerTurnRally(host: any, x = GAME_WIDTH / 2, y = 
   });
 }
 
-export function presentEnemyCommitmentSeal(host: any, enemy: any, move: any, flockX: number, flockY: number) {
+export function presentEnemyCommitmentSeal(host: CombatFxSceneHost, enemy: Enemy, move: EnemyMove, flockX: number, flockY: number) {
   if (!host.textures.exists('combat-enemy-commitment-seal')) return;
   setTextureFilter(host.textures.get('combat-enemy-commitment-seal'), Phaser.Textures.FilterMode.LINEAR);
   const view = host.enemyView(enemy);
@@ -256,34 +259,29 @@ export function presentEnemyCommitmentSeal(host: any, enemy: any, move: any, flo
   const reduced = motionState().reduced;
   const x = Phaser.Math.Linear(view.x, flockX, 0.38);
   const y = Phaser.Math.Linear(view.y, flockY, 0.34) - 26 * view.scale;
-  const size = (enemy.runtime.type === 'boss' ? 226 : 178) * view.scale * Phaser.Math.Clamp(0.94 + damage * 0.018, 0.98, 1.12);
+  const size = (enemy.runtime.type === 'boss' ? 184 : 148) * view.scale * Phaser.Math.Clamp(0.94 + damage * 0.016, 0.98, 1.1);
   const timing = enemyMoveTimings(host, enemy, move);
   const holdMs = timing.release + timing.anticipation + timing.impact;
   host.combatEnemyCommitmentSealBursts += 1;
   birdAudio.play('enemyCommitment', Phaser.Math.Clamp(0.76 + damage * 0.045, 0.84, 1.28));
 
-  const shadow = host.add.image(x + 10 * view.scale, y + 14 * view.scale, 'combat-enemy-commitment-seal')
-    .setDisplaySize(size * 1.04, size * 1.04)
-    .setAlpha(reduced ? 0.26 : 0.36)
-    .setTint(0x150807)
-    .setName('combat-enemy-commitment-seal');
   const glow = host.add.image(x, y, 'combat-enemy-commitment-seal')
-    .setDisplaySize(size * 1.12, size * 1.12)
-    .setAlpha(reduced ? 0.3 : 0.44)
+    .setDisplaySize(size * 1.14, size * 1.14)
+    .setAlpha(reduced ? 0.24 : 0.38)
     .setBlendMode(Phaser.BlendModes.ADD)
     .setTint(0xff8a42)
     .setName('combat-enemy-commitment-seal');
   const seal = host.add.image(x, y, 'combat-enemy-commitment-seal')
     .setDisplaySize(size, size)
-    .setAlpha(reduced ? 0.88 : 0.96)
+    .setAlpha(reduced ? 0.62 : 0.78)
+    .setBlendMode(Phaser.BlendModes.ADD)
     .setName('combat-enemy-commitment-seal');
-  host.fxLayer.add([shadow, glow, seal]);
+  host.fxLayer.add([glow, seal]);
   host.fxLayer.setDepth(86);
   host.children.bringToTop(host.fxLayer);
 
   if (reduced) {
     host.time.delayedCall(Math.max(420, holdMs), () => {
-      shadow.destroy();
       glow.destroy();
       seal.destroy();
     });
@@ -304,19 +302,19 @@ export function presentEnemyCommitmentSeal(host: any, enemy: any, move: any, flo
     targets: [seal, glow],
     scaleX: '+=0.08',
     scaleY: '+=0.08',
-    duration: 260,
+    angle: 18,
+    duration: 280,
     yoyo: true,
     repeat: 1,
     ease: 'Sine.easeInOut',
   });
   host.tweens.add({
-    targets: [shadow, glow, seal],
+    targets: [glow, seal],
     alpha: 0,
     duration: 420,
     delay: Math.max(420, holdMs - 420),
     ease: 'Cubic.easeIn',
     onComplete: () => {
-      shadow.destroy();
       glow.destroy();
       seal.destroy();
     },
@@ -329,7 +327,7 @@ export interface CombatFxSpritesheetAsset extends RuntimeImageAsset {
 }
 
 export const combatFxSpritesheetAssets: CombatFxSpritesheetAsset[] = [
-  { key: 'combat-fx-atlas', url: combatFxAtlasUrl, frameWidth: 64, frameHeight: 64 },
+  { key: 'combat-fx-atlas', url: combatFxAtlasUrl, frameWidth: 96, frameHeight: 96 },
   { key: 'combat-atmosphere-strip', url: combatAtmosphereUrl, frameWidth: 256, frameHeight: 96 },
 ];
 
@@ -635,7 +633,7 @@ const ENEMY_ATTACK_INTERLUDE_MS = 120;
 
 // Spend reading time on the tell, not on a slow travelling strike and a second
 // pause before damage. Keep Cinematic's authored choreography unchanged.
-export function enemyMoveTimings(host: any, enemy: any, move: any) {
+export function enemyMoveTimings(host: CombatFxSceneHost, enemy: Enemy, move: EnemyMove) {
   const scale = host.enemyMoveTimingScale(enemy, move);
   const cinematic = scale === 1;
   // Familiar self-support has no travelling impact to follow. Preserve the
@@ -658,13 +656,13 @@ export function enemyMoveTimings(host: any, enemy: any, move: any) {
 }
 
 export function resolveEnemyTurnAnimated(
-  host: any,
-  getCurrentMove: (enemy: any) => any,
-  dealsDamage: (move: any) => boolean,
+  host: CombatFxSceneHost,
+  getCurrentMove: (enemy: Enemy) => EnemyMove,
+  dealsDamage: (move: EnemyMove) => boolean,
   onComplete: () => void,
 ) {
   const controller = enemyTurnAccelerationControllers.get(host);
-  const attackers = host.enemies.filter((candidate: any) => candidate.hp > 0);
+  const attackers = host.enemies.filter(candidate => candidate.hp > 0);
   const setBeat = (beat: EnemyTurnBeat, move = '', duration = 0, available = false) => {
     controller?.setBeat(beat, available);
     host.setEnemyTurnBeat(beat, move, duration);
@@ -678,7 +676,7 @@ export function resolveEnemyTurnAnimated(
   }
 
   host.combatTurnBanner('Enemy Turn', '#ff9d6b', 0xff9d6b);
-  host.enemies.forEach((enemy: any) => { enemy.block = 0; });
+  host.enemies.forEach(enemy => { enemy.block = 0; });
   let attackerIndex = 0;
   const preambleDelay = host.enemyTurnPreambleDelay();
   const interludeDelay = host.combatTimingDelay(ENEMY_ATTACK_INTERLUDE_MS);

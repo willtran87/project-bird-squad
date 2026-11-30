@@ -1,53 +1,195 @@
-.flyway-launch { position: fixed; z-index: 15; min-width: 94px; min-height: 44px; padding: 7px 10px; border: 1px solid #a4b7c3; border-radius: 5px; color: #fff1ce; background: #0a1721f5; font: 600 16px system-ui; cursor: pointer; }
+@keyframes flyway-enter {
+  from { opacity: 0; transform: translateY(8px) scale(0.986); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.flyway-launch {
+  position: fixed; z-index: 15; min-width: 94px; min-height: 44px; padding: 7px 12px;
+  border: 1px solid #c9b079; border-radius: 6px; color: #fff3d4;
+  background: linear-gradient(180deg, #162a3af5 0%, #0a1620f8 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 244, 214, 0.2), 0 3px 10px rgba(2, 6, 12, 0.55);
+  font: 600 16px 'BirdSquadUI', system-ui, sans-serif; letter-spacing: 0.015em;
+  cursor: pointer; transition: border-color 110ms ease, box-shadow 110ms ease, background 110ms ease, transform 70ms ease;
+}
+.flyway-launch:hover {
+  border-color: #8df4ff;
+  background: linear-gradient(180deg, #1d364af8 0%, #0e1f2cf8 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 0 14px rgba(141, 244, 255, 0.22), 0 4px 12px rgba(2, 6, 12, 0.6);
+}
+.flyway-launch:active { transform: translateY(1px); }
 .flyway-launch:focus-visible, .flyway-book button:focus { outline: 3px solid #8de3e8; outline-offset: 3px; }
-.flyway-book { width: min(1040px, calc(100vw - 40px)); max-height: calc(100vh - 40px); padding: 0; border: 1px solid #b9a374; border-radius: 12px; background: #101d27; color: #edf3f5; font: 18px/1.5 system-ui; box-shadow: 0 20px 80px #000b; }
-.flyway-book::backdrop { background: #02070ce8; }
-.flyway-book header { padding: 20px 28px; background: #162936; border-bottom: 1px solid #465665; }
-.flyway-book h1 { font-size: 30px; margin: 0; color: #f3dc9d; }
-.flyway-book h2 { font-size: 22px; margin: 0 0 8px; color: #cdeff1; }
+
+.flyway-book {
+  width: min(1040px, calc(100vw - 40px)); max-height: calc(100vh - 40px); padding: 0;
+  border: 1px solid #c8af78; border-radius: 12px;
+  background:
+    radial-gradient(120% 55% at 50% 0%, rgba(141, 244, 255, 0.07) 0%, rgba(141, 244, 255, 0) 62%),
+    linear-gradient(180deg, #132331 0%, #0b151e 100%);
+  color: #edf3f5; font: 18px/1.5 'BirdSquadUI', system-ui, sans-serif;
+  box-shadow: inset 0 1px 0 rgba(255, 236, 190, 0.22), inset 0 0 0 1px rgba(200, 175, 120, 0.14), 0 26px 90px rgba(1, 4, 9, 0.82);
+}
+.flyway-book[open] { animation: flyway-enter 180ms cubic-bezier(0.22, 1, 0.36, 1); }
+.flyway-book::backdrop {
+  background: radial-gradient(circle at 50% 38%, rgba(13, 28, 42, 0.82) 0%, rgba(2, 7, 12, 0.93) 100%);
+  backdrop-filter: blur(6px);
+}
+.flyway-book header {
+  padding: 20px 28px;
+  background: linear-gradient(180deg, rgba(30, 53, 70, 0.92) 0%, rgba(18, 34, 46, 0.96) 100%);
+  border-bottom: 1px solid #5a6f7f;
+  box-shadow: inset 0 1px 0 rgba(255, 238, 196, 0.16), 0 4px 16px rgba(2, 6, 12, 0.28);
+}
+.flyway-book h1 {
+  font: 700 30px/1.2 'BirdSquadDisplay', Georgia, serif; margin: 0; color: #f6df9e;
+  letter-spacing: 0.015em; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+.flyway-book h2 {
+  font: 700 22px/1.28 'BirdSquadDisplay', Georgia, serif; margin: 0 0 8px; color: #d6f4f7;
+  letter-spacing: 0.01em;
+}
 .flyway-book p { margin: 8px 0 14px; }
 .flyway-book nav { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
-.flyway-book button { min-height: 48px; padding: 10px 16px; border: 1px solid #728a99; border-radius: 6px; background: #203846; color: #f4f7f8; font: inherit; cursor: pointer; }
-.flyway-book button[aria-pressed=true] { background: #d8bc77; color: #111e27; }
-.flyway-book button:disabled { opacity: .55; cursor: default; }
+.flyway-book button {
+  min-height: 48px; padding: 10px 16px; border: 1px solid #7d96a6; border-radius: 6px;
+  background: linear-gradient(180deg, #254152 0%, #192d3a 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 2px 5px rgba(2, 6, 12, 0.42);
+  color: #f4f7f8; font: 600 17px/1.2 'BirdSquadUI', system-ui, sans-serif; cursor: pointer;
+  transition: border-color 110ms ease, box-shadow 110ms ease, background 110ms ease, transform 70ms ease;
+}
+.flyway-book button:hover:not(:disabled) {
+  border-color: #8df4ff;
+  background: linear-gradient(180deg, #2d4e62 0%, #1f3747 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 0 12px rgba(141, 244, 255, 0.18), 0 3px 8px rgba(2, 6, 12, 0.5);
+}
+.flyway-book button:active:not(:disabled) { transform: translateY(1px); }
+.flyway-book button[aria-pressed=true] {
+  border-color: #ffe5a8;
+  background: linear-gradient(180deg, #ebd08c 0%, #cca95c 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 252, 238, 0.55), 0 0 14px rgba(235, 208, 140, 0.26), 0 2px 6px rgba(2, 6, 12, 0.45);
+  color: #101c25;
+}
+.flyway-book button:disabled { opacity: .55; cursor: default; box-shadow: none; }
 .flyway-book main { padding: 24px 28px; }
-.flyway-book section { padding: 20px; margin-bottom: 18px; border: 1px solid #405463; border-radius: 8px; background: #14242e; }
+.flyway-book section {
+  display: flow-root; padding: 20px; margin-bottom: 18px;
+  border: 1px solid #485f70; border-radius: 8px;
+  background: linear-gradient(180deg, rgba(24, 43, 56, 0.94) 0%, rgba(16, 30, 40, 0.96) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 6px 18px rgba(2, 6, 12, 0.26);
+}
 .flyway-book .flyway-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px; }
 .flyway-book .flyway-grid section { margin: 0; }
 .flyway-book .flyway-actions { display: flex; flex-wrap: wrap; gap: 12px; }
-.flyway-book .flyway-note { color: #bdd0d8; }
-.flyway-book .flyway-portrait { width: 100%; height: 170px; object-fit: contain; background: linear-gradient(145deg,#243c49,#09141d); border-radius: 6px; }
-.flyway-book .flyway-card-art { width: 96px; height: 144px; object-fit: contain; float: right; margin: 0 0 12px 16px; }
-.flyway-book .flyway-restored { border-left: 5px solid #90d4b5; }
-.flyway-book .flyway-seal { display: inline-block; border: 2px solid #d8bc77; border-radius: 50%; width: 60px; height: 60px; text-align: center; line-height: 56px; font-size: 28px; margin-right: 14px; }
+.flyway-book .flyway-note { color: #c3d6de; }
+.flyway-book .flyway-portrait {
+  width: 100%; height: 170px; object-fit: contain;
+  background: radial-gradient(circle at 50% 35%, #2a4656 0%, #09141d 100%);
+  border: 1px solid rgba(164, 188, 201, 0.22); border-radius: 6px;
+}
+.flyway-book .flyway-card-art {
+  width: 96px; height: 144px; object-fit: contain; float: right; margin: 0 0 12px 16px;
+  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.48));
+}
+.flyway-book .flyway-restored {
+  border-left: 5px solid #90d4b5;
+  box-shadow: inset 3px 0 14px rgba(144, 212, 181, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 6px 18px rgba(2, 6, 12, 0.26);
+}
+.flyway-book .flyway-seal {
+  display: inline-block; border: 2px solid #d8bc77; border-radius: 50%; width: 60px; height: 60px;
+  text-align: center; line-height: 56px; font: 700 28px/56px 'BirdSquadDisplay', Georgia, serif; margin-right: 14px;
+  background: radial-gradient(circle at 50% 30%, rgba(246, 220, 160, 0.16) 0%, rgba(12, 24, 34, 0.6) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 245, 214, 0.25), 0 3px 10px rgba(0, 0, 0, 0.36);
+}
 .flyway-book [role=status] { color: #f6dca0; min-height: 28px; }
 @media (max-width: 1100px) { .flyway-book { font-size: 17px; } .flyway-book header,.flyway-book main { padding: 16px 20px; } }
 @media (max-width: 999px), (max-height: 559px) { .flyway-launch { display: none; } }
 
-.flyway-book section { display: flow-root; }
-.flyway-book .flyway-resident { float: right; width: 160px; height: 190px; object-fit: contain; margin: 0 0 12px 18px; }
-.flyway-panorama { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 0 0 24px; border: 1px solid #728a99; border-radius: 8px; overflow: hidden; }
-.flyway-city-panel { position: relative; height: 200px; background-size: cover; background-position: center; filter: saturate(.25); box-shadow: inset 0 0 0 200px #09132188; }
-.flyway-city-panel.is-restored { filter: saturate(1); box-shadow: inset 0 0 25px #e9c87a55; }
-.flyway-city-panel span { position: absolute; bottom: 0; left: 0; right: 0; padding: 8px; background: #08121de8; font-size: 16px; }
+@keyframes flyway-section-in {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.flyway-book main > section { animation: flyway-section-in 150ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.flyway-book main > section:nth-child(2) { animation-delay: 35ms; }
+.flyway-book main > section:nth-child(3) { animation-delay: 70ms; }
+
+.flyway-book .flyway-resident {
+  float: right; width: 160px; height: 190px; object-fit: contain; margin: 0 0 12px 18px; padding: 6px;
+  border: 1px solid rgba(216, 188, 119, 0.42); border-radius: 76px 76px 10px 10px;
+  background: radial-gradient(circle at 50% 38%, rgba(244, 205, 120, 0.16) 0%, rgba(9, 20, 30, 0.72) 74%);
+  box-shadow: inset 0 1px 0 rgba(255, 244, 210, 0.22), 0 8px 18px rgba(0, 0, 0, 0.45);
+}
+.flyway-book [data-canal-story] .flyway-resident {
+  background: radial-gradient(circle at 50% 38%, rgba(121, 201, 206, 0.18) 0%, rgba(9, 22, 28, 0.74) 74%);
+}
+.flyway-book [data-spire-story] .flyway-resident {
+  background: radial-gradient(circle at 50% 38%, rgba(141, 244, 255, 0.18) 0%, rgba(10, 20, 32, 0.74) 74%);
+}
+.flyway-panorama {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 0 0 24px;
+  border: 1px solid #7f97a6; border-radius: 8px; overflow: hidden;
+  box-shadow: 0 8px 24px rgba(2, 6, 12, 0.42);
+}
+.flyway-city-panel {
+  position: relative; height: 200px; background-size: cover; background-position: center;
+  filter: saturate(.25); box-shadow: inset 0 0 0 200px #09132188;
+  transition: filter 220ms ease, box-shadow 220ms ease, transform 180ms ease;
+}
+.flyway-city-panel.is-restored {
+  filter: saturate(1.04);
+  box-shadow: inset 0 1px 0 rgba(255, 242, 198, 0.35), inset 0 0 32px #e9c87a66;
+}
+.flyway-city-panel.is-restored:hover {
+  filter: saturate(1.12) brightness(1.05);
+  box-shadow: inset 0 1px 0 rgba(255, 246, 214, 0.5), inset 0 0 42px rgba(244, 205, 120, 0.52);
+}
+.flyway-city-panel span {
+  position: absolute; bottom: 0; left: 0; right: 0; padding: 8px 10px;
+  background: linear-gradient(180deg, rgba(8, 18, 29, 0.78) 0%, rgba(8, 18, 29, 0.95) 100%);
+  border-top: 1px solid rgba(255, 255, 255, 0.08); font-size: 16px;
+}
 .flyway-city-panel i { position: absolute; top: 50%; width: 100%; border-top: 3px dashed #a3b6bd; text-align: center; color: #b9ccd0; font-size: 28px; font-style: normal; }
-.flyway-city-panel.is-restored i { border-top: 3px solid #f4cd78; color: #ffe3a0; }
+.flyway-city-panel.is-restored i { border-top: 3px solid #f4cd78; color: #ffe3a0; text-shadow: 0 0 10px rgba(244, 205, 120, 0.45); }
 @media (max-width:1100px) { .flyway-city-panel { height:150px; } .flyway-book .flyway-resident { width:120px; height:150px; } }
 
-.flyway-book h1 { font-family: Georgia, serif; }
-.flyway-book .rooftop-plan-art { float: right; width: 66px; height: 96px; object-fit: contain; margin: 0 0 10px 12px; }
+.flyway-book .rooftop-plan-art {
+  float: right; width: 66px; height: 96px; object-fit: contain; margin: 0 0 10px 12px;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.42));
+}
 .flyway-book .rooftop-plans { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 760px) { .flyway-book .rooftop-plans { grid-template-columns: 1fr; } }
 .flyway-book [role=status]:empty { display: none; }
 .flyway-book .flyway-seal.open-sky { color: #e3a46d; border-color: #c88b59; }
 .flyway-book .flyway-seal.small-flock { border-style: double; border-width: 5px; }
 .flyway-book .flyway-seal.unbroken { color: #9cdaea; border-color: #81b7d6; }
-.identity-call { position:fixed; z-index:15; min-height:44px; padding:6px; border:1px solid #e2c584; border-radius:5px; color:#fff1cf; background:#10232cf5; font-weight:600; cursor:pointer; }
-.identity-call:focus-visible { outline:3px solid #8de3e8; outline-offset:3px; }
-.identity-sequence { position:fixed; z-index:14; box-sizing:border-box; padding:5px 10px; border-radius:4px; color:#daeff1; background:#0a1721e8; font-family:system-ui; text-align:center; pointer-events:none; }
-.flyway-book .flyway-seal.chorus-line { color:#f4cc7a; border-style:double; }
-.flyway-book .flyway-seal.clean-cut { color:#dae5f2; border-color:#b4c8d8; }
+.identity-call {
+  position: fixed; z-index: 15; min-height: 44px; padding: 6px 10px;
+  border: 1px solid #e2c584; border-radius: 6px; color: #fff1cf;
+  background: linear-gradient(180deg, #17303df5 0%, #0d1d26f8 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 240, 204, 0.22), 0 3px 10px rgba(2, 6, 12, 0.5);
+  font: 600 15px 'BirdSquadUI', system-ui, sans-serif; cursor: pointer;
+  transition: border-color 110ms ease, box-shadow 110ms ease, transform 70ms ease;
+}
+.identity-call:hover {
+  border-color: #ffe3a3;
+  box-shadow: inset 0 1px 0 rgba(255, 248, 224, 0.32), 0 0 12px rgba(244, 205, 120, 0.24), 0 4px 12px rgba(2, 6, 12, 0.56);
+}
+.identity-call:active { transform: translateY(1px); }
+.identity-call:focus-visible { outline: 3px solid #8de3e8; outline-offset: 3px; }
+.identity-sequence {
+  position: fixed; z-index: 14; box-sizing: border-box; padding: 5px 10px;
+  border: 1px solid rgba(141, 244, 255, 0.24); border-radius: 5px; color: #daeff1;
+  background: linear-gradient(180deg, rgba(14, 29, 41, 0.92) 0%, rgba(8, 18, 27, 0.94) 100%);
+  box-shadow: 0 3px 10px rgba(2, 6, 12, 0.45);
+  font: 500 15px 'BirdSquadUI', system-ui, sans-serif; text-align: center; pointer-events: none;
+}
+.flyway-book .flyway-seal.chorus-line { color: #f4cc7a; border-style: double; }
+.flyway-book .flyway-seal.clean-cut { color: #dae5f2; border-color: #b4c8d8; }
 @media (max-width:999px), (max-height:559px) { .identity-call,.identity-sequence { display:none; } }
 .flyway-book [data-flight-workshop] table { width: min(100%, 720px); border-collapse: collapse; margin: 16px 0; }
 .flyway-book [data-flight-workshop] th, .flyway-book [data-flight-workshop] td { padding: 8px 16px; text-align: left; border-bottom: 1px solid #476270; }
+.flyway-book [data-flight-workshop] th { color: #f3dc9d; font-weight: 600; }
 .flyway-book [data-flight-workshop] button { margin: 4px; }
+@media (prefers-reduced-motion: reduce) {
+  .flyway-book[open], .flyway-book main > section { animation: none; }
+  .flyway-launch, .flyway-book button, .flyway-city-panel, .identity-call { transition: none; }
+}

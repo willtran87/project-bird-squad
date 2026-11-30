@@ -2,7 +2,7 @@ import type { GameMode, RunMode } from './runtime-types';
 
 export const isRunOutcome = (mode: GameMode) => mode === 'runComplete' || mode === 'defeat';
 
-const sharedRouteParams = new URLSearchParams(window.location.search);
+const sharedRouteParams = new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '');
 
 export const PLAYTEST_MODE = sharedRouteParams.get('playtest') === '1';
 

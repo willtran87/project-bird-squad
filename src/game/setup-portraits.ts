@@ -1,10 +1,11 @@
-import { queueRuntimeImageAssets } from '../main';
+import type { MenuScene } from '../scenes/menu-scene';
+import { queueRuntimeImageAssets } from './shared/runtime-bridge';
 import { codexLeaderArtAssets } from './leader-portrait-assets';
 
 const pendingPortraitRequests = new WeakMap<object, { generation: number; retry: boolean }>();
 
 /** Setup-only decoration. Never gates input or paints a misleading fallback. */
-export function renderSetupPortraits(scene: any) {
+export function renderSetupPortraits(scene: MenuScene) {
   const generation = scene.menuGeneration;
   const current = () => scene.scene.isActive() && scene.menuGeneration === generation;
   const render = () => {

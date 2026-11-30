@@ -47,27 +47,36 @@ type MenuOptionalUiModule = typeof import('../game/menu-optional-ui');
 const loadMenuOptionalUiModule = lazyModule(() => import('../game/menu-optional-ui'));
 
 
-export class MenuScene extends Phaser.Scene {
-  private setupOpen = false;
+import type { Capstone } from '../game/signature-capstones';
+import type { PreenBranch } from '../game/flyway-rules';
+import type { FlywayPage, FlywaySceneHost, PreenCandidateCard } from '../game/shared/scene-hosts';
+
+export class MenuScene extends Phaser.Scene implements FlywaySceneHost {
+  flywayBookOpen?: boolean;
+  flywayPreenRequest?: (card: PreenCandidateCard, accept: (branch: PreenBranch) => void, isCurrent?: () => boolean) => boolean;
+  flywayCancelPreen?: () => void;
+  openFlyway?: (page?: FlywayPage, force?: boolean) => void;
+  previewCapstone?: (choice: Capstone) => void;
+  setupOpen = false;
   leaderChoicePresented = false;
-  private setupObjects: Phaser.GameObjects.GameObject[] = [];
-  private selectedLeaderId = defaultLeaderId;
-  private inspectedLeaderId = defaultLeaderId;
-  private leaderPanels: Array<{ id: string; rect: Phaser.GameObjects.Rectangle; unlocked: boolean; selectedIcon?: Phaser.GameObjects.Image; cardFrame?: Phaser.GameObjects.Image; selectedFlourish?: Phaser.GameObjects.Image }> = [];
-  private leaderTooltip?: Phaser.GameObjects.Container;
-  private menuGeneration = 0;
-  private menuAccount: PlayerAccount = loadAccount();
-  private selectedDifficulty = 0;
-  private selectedRunMode: RunMode = SHARED_ROUTE_MODE;
+  setupObjects: Phaser.GameObjects.GameObject[] = [];
+  selectedLeaderId = defaultLeaderId;
+  inspectedLeaderId = defaultLeaderId;
+  leaderPanels: Array<{ id: string; rect: Phaser.GameObjects.Rectangle; unlocked: boolean; selectedIcon?: Phaser.GameObjects.Image; cardFrame?: Phaser.GameObjects.Image; selectedFlourish?: Phaser.GameObjects.Image }> = [];
+  leaderTooltip?: Phaser.GameObjects.Container;
+  menuGeneration = 0;
+  menuAccount: PlayerAccount = loadAccount();
+  selectedDifficulty = 0;
+  selectedRunMode: RunMode = SHARED_ROUTE_MODE;
   private difficultyLabelText?: Phaser.GameObjects.Text;
   private difficultyDescText?: Phaser.GameObjects.Text;
-  private settingsOverlay?: Phaser.GameObjects.Container;
-  private helpOverlay?: Phaser.GameObjects.Container;
-  private storageRecoveryNotice?: StorageRecoveryNotice;
-  private titleRunLaunchPending = false;
+  settingsOverlay?: Phaser.GameObjects.Container;
+  helpOverlay?: Phaser.GameObjects.Container;
+  storageRecoveryNotice?: StorageRecoveryNotice;
+  titleRunLaunchPending = false;
   titleRunLaunchFlourishBursts = 0;
   codexOpening = false;
-  private menuFocus: MenuFocus = 'primaryRun';
+  menuFocus: MenuFocus = 'primaryRun';
   private menuFocusTargets = new Map<MenuFocus, Phaser.GameObjects.Rectangle>();
   private runModeFocusTargets = new Map<RunMode, Phaser.GameObjects.Rectangle>();
   private runModeViews = new Map<RunMode, {
@@ -75,7 +84,7 @@ export class MenuScene extends Phaser.Scene {
     label: Phaser.GameObjects.Text;
     detail: Phaser.GameObjects.Text;
   }>();
-  private menuFocusRing?: Phaser.GameObjects.Rectangle;
+  menuFocusRing?: Phaser.GameObjects.Rectangle;
   private primaryRunAction?: () => void;
   private secondaryRunAction?: () => void;
   /** A flight checkpoint can be continued from this title visit. */
@@ -127,14 +136,17 @@ export class MenuScene extends Phaser.Scene {
       .setDisplaySize(GAME_WIDTH, GAME_HEIGHT)
       .setAlpha(1);
     const setupSurface = this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x0b1723, 1).setName('title-setup-surface');
-    const scrim = this.add.graphics().setName('title-home-scrim');
-    scrim.fillStyle(0x06121f, 1).fillRect(0, 0, 430, GAME_HEIGHT);
-    scrim.fillGradientStyle(0x06121f, 0x06121f, 0x06121f, 0x06121f, 1, 0, 1, 0);
-    scrim.fillRect(430, 0, 340, GAME_HEIGHT);
-    scrim.fillGradientStyle(0x06121f, 0x06121f, 0x06121f, 0x06121f, 0, 0, 0.95, 0.95);
-    scrim.fillRect(0, 560, GAME_WIDTH, 160);
+    const scrim = this.add.graphics().setName('title-home-scrim').fillStyle(0x07101c, 0.82).lineStyle(1.2, 0xc9b079, 0.52);
+    for (const [x, y, w, h] of [[88, 374, 344, 242], [1082, 19, 172, 58], [680, 598, 568, 96]]) {
+      scrim.fillRoundedRect(x, y, w, h, 10).strokeRoundedRect(x, y, w, h, 10);
+    }
 
     this.createAnimatedTitle();
+    const bootShell = document.getElementById('boot-shell');
+    if (bootShell) {
+      bootShell.classList.add('boot-shell-done');
+      window.setTimeout(() => bootShell.remove(), 240);
+    }
 
     renderAudioToggleControl(this, () => {}, 48, 38);
     this.menuFocusTargets.set('howToPlay', this.renderTopUtilityButton(GAME_WIDTH - 536, 38, 'How to Play', 'howToPlay', () => this.openHelpOverlay()));
@@ -300,7 +312,7 @@ export class MenuScene extends Phaser.Scene {
     else if (data.reopenLeaderTooltip) this.showLeaderTooltip(data.reopenLeaderTooltip.id, data.reopenLeaderTooltip.anchorX);
   }
 
-  private menuFocusOrder(): MenuFocus[] {
+  menuFocusOrder(): MenuFocus[] {
     const order: MenuFocus[] = this.setupOpen ? ['leader', 'difficulty', 'runMode', 'primaryRun'] : ['primaryRun'];
     if (this.menuHasSavedRun) order.push('secondaryRun');
     order.push('configure');
@@ -308,7 +320,7 @@ export class MenuScene extends Phaser.Scene {
     return order;
   }
 
-  private menuFocusLabel() {
+  menuFocusLabel() {
     switch (this.menuFocus) {
       case 'leader': return `Leader: ${getLeader(this.inspectedLeaderId).name}${isLeaderUnlocked(this.menuAccount, this.inspectedLeaderId) ? '' : ' — Locked'}`;
       case 'difficulty': return `Ascension: ${difficultyLabel(this.selectedDifficulty)}`;
@@ -493,7 +505,7 @@ export class MenuScene extends Phaser.Scene {
       }).setResolution(2).setOrigin(0.5).setName('title-input-hint');
   }
 
-  private setSetupOpen(open: boolean) {
+  setSetupOpen(open: boolean) {
     if (this.titleRunLaunchPending || this.settingsOverlay || this.helpOverlay) return;
     this.setupOpen = open;
     this.inspectedLeaderId = this.selectedLeaderId;
@@ -543,7 +555,7 @@ export class MenuScene extends Phaser.Scene {
     }
     this.events.emit('title-layout');
   }
-  private updateMenuFocusRing() {
+  updateMenuFocusRing() {
     const target = this.menuFocusTarget();
     if (!target?.active) return;
     this.menuFocusRing?.destroy();
@@ -567,7 +579,7 @@ export class MenuScene extends Phaser.Scene {
     this.runMenuOptionalAction('openCodex', openCollectionAtlas, openCardId);
   }
 
-  private updateMenuTextState() {
+  updateMenuTextState() {
     this.updateLaunchSummary();
     window.advanceTime = (ms: number) => advanceGameTime(this.game, ms);
     window.render_game_to_text = () => {
@@ -584,7 +596,7 @@ export class MenuScene extends Phaser.Scene {
   }
 
   private renderTopUtilityButton(x: number, y: number, label: string, focus: MenuFocus, onClick: () => void) {
-    return quietButton(this, { x, y, width: 164, label, name: 'title-utility-hit', kind: 'utility',
+    return quietButton(this, { x, y, width: focus === 'howToPlay' ? 286 : 164, label, name: 'title-utility-hit', kind: 'utility',
       onActivate: () => {
         if (this.settingsOverlay || this.helpOverlay || this.titleRunLaunchPending || this.setupOpen) return;
         this.menuFocus = focus; playUiSound('confirm'); onClick();
@@ -599,14 +611,14 @@ export class MenuScene extends Phaser.Scene {
     this.runMenuOptionalAction('openHelpOverlay', queueAssets);
   }
 
-  private closeHelpOverlay() {
+  closeHelpOverlay() {
     this.helpOverlay?.destroy(true);
     this.helpOverlay = undefined;
     this.updateMenuFocusRing();
     this.updateMenuTextState();
   }
 
-  private closeSettingsOverlay() {
+  closeSettingsOverlay() {
     this.settingsOverlay?.destroy(true);
     this.settingsOverlay = undefined;
     this.updateMenuFocusRing();
@@ -776,7 +788,7 @@ export class MenuScene extends Phaser.Scene {
       .catch(console.warn);
   }
 
-  private hideLeaderTooltip() {
+  hideLeaderTooltip() {
     this.leaderTooltip?.destroy(true);
     this.leaderTooltip = undefined;
     this.updateMenuTextState();
@@ -786,7 +798,7 @@ export class MenuScene extends Phaser.Scene {
     this.enterRoute(createInitialRunState(this.selectedLeaderId, this.selectedDifficulty, this.selectedRunMode, SHARED_ROUTE_SEED));
   }
 
-  private enterRoute(runState: RunState) {
+  enterRoute(runState: RunState) {
     if (!recoverFinishedRun()) {
       this.titleRunLaunchPending = false;
       showSaveRecovery(() => { if (!recoverFinishedRun()) return false; this.scene.restart(); return true; });
@@ -805,7 +817,7 @@ export class MenuScene extends Phaser.Scene {
       this.add.image(-10, -51, 'title-bird').setDisplaySize(284, 136),
       this.add.image(6, 38, 'title-squad').setDisplaySize(315, 125),
     ]);
-    if (!prefersReducedMotion()) {
+    if (!prefersReducedMotion() && !document.getElementById('boot-shell')) {
       logo.setAlpha(0);
       this.tweens.add({ targets: logo, alpha: 1, duration: 220, ease: 'Sine.easeOut' });
     }

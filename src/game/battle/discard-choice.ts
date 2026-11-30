@@ -103,9 +103,16 @@ export function renderDiscardChoiceRail(options: {
   const prompt = choice.optional ? `Discard up to ${choice.max}` : `Discard ${choice.max}`;
   const y = 408;
   const buttonX = gameWidth - 152;
-  target.add(scene.add.rectangle(gameWidth / 2 + 160, y, 880, 58, 0x020711, 0.98)
-    .setStrokeStyle(1, gold, 0.55)
-    .setName('combat-discard-choice-rail'));
+  const rail = scene.add.rectangle(gameWidth / 2 + 160, y, 880, 58, 0x020711, 0.98)
+    .setStrokeStyle(ready ? 1.8 : 1, ready ? 0xffe1a3 : gold, ready ? 0.85 : 0.55)
+    .setName('combat-discard-choice-rail');
+  target.add(rail);
+  const sheen = scene.add.graphics();
+  if ('fillGradientStyle' in sheen) {
+    sheen.fillGradientStyle(0x283848, 0x283848, 0x020711, 0x020711, 0.34, 0.34, 0, 0)
+      .fillRect(gameWidth / 2 + 160 - 439, y - 28, 878, 26);
+  }
+  target.add(sheen);
   target.add(scene.add.text(382, y - 14, `${prompt} · ${selected} selected${choice.optional ? '' : ' · Required'}`, {
     fontFamily, fontSize: '20px', fontStyle: boldFontStyle, color: '#f4fdff',
   }).setOrigin(0, 0.5).setName('combat-discard-choice-prompt'));
@@ -145,7 +152,7 @@ export function renderDiscardChoiceTag(options: {
 }
 
 export function beginDiscardChoice(
-  host: any,
+  host: import('../../scenes/battle-scene').BattleScene,
   source: string,
   count: number,
   optional: boolean,
@@ -153,8 +160,8 @@ export function beginDiscardChoice(
   excludedInstanceId?: string,
 ) {
   const candidateIds = host.hand
-    .filter((card: any) => card.instanceId !== excludedInstanceId)
-    .map((card: any) => card.instanceId);
+    .filter((card) => card.instanceId !== excludedInstanceId)
+    .map((card) => card.instanceId);
   const max = Math.min(Math.max(0, Math.floor(count)), candidateIds.length);
   if (max === 0) {
     onResolve(0);
@@ -162,7 +169,7 @@ export function beginDiscardChoice(
   }
   host.selectedInstanceId = undefined;
   host.discardChoice = { source, max, optional, candidateIds, selectedIds: [], onResolve };
-  host.controllerChoiceIndex = Math.max(0, host.hand.findIndex((card: any) => card.instanceId === candidateIds[0]));
+  host.controllerChoiceIndex = Math.max(0, host.hand.findIndex((card) => card.instanceId === candidateIds[0]));
   host.battleInputActive = true;
   host.hideCardPreview();
   host.hideDiscardChoiceTooltip();
@@ -172,7 +179,7 @@ export function beginDiscardChoice(
   host.requestBattleRender();
 }
 
-export function toggleDiscardChoice(host: any, instanceId: string) {
+export function toggleDiscardChoice(host: import('../../scenes/battle-scene').BattleScene, instanceId: string) {
   const choice: DiscardChoiceState | undefined = host.discardChoice;
   if (!choice) return;
   const result = toggleDiscardSelection(choice, instanceId);
@@ -185,12 +192,12 @@ export function toggleDiscardChoice(host: any, instanceId: string) {
     host.announceDiscardChoice(`At most ${choice.max} card${choice.max === 1 ? '' : 's'} may be discarded.`);
     return;
   }
-  host.controllerChoiceIndex = Math.max(0, host.hand.findIndex((card: any) => card.instanceId === instanceId));
+  host.controllerChoiceIndex = Math.max(0, host.hand.findIndex((card) => card.instanceId === instanceId));
   host.playDiscardChoiceSound('confirm');
   host.requestBattleRender();
 }
 
-export function confirmDiscardChoice(host: any, skip = false) {
+export function confirmDiscardChoice(host: import('../../scenes/battle-scene').BattleScene, skip = false) {
   const choice: DiscardChoiceState | undefined = host.discardChoice;
   if (!choice) return;
   const selectedIds = skip && choice.optional ? [] : [...choice.selectedIds];
@@ -201,10 +208,10 @@ export function confirmDiscardChoice(host: any, skip = false) {
     return;
   }
   const selected = new Set(selectedIds);
-  const discarded = host.hand.filter((card: any) => selected.has(card.instanceId));
-  host.hand = host.hand.filter((card: any) => !selected.has(card.instanceId));
-  discarded.forEach((card: any) => {
-    if (!host.discardPile.some((candidate: any) => candidate.instanceId === card.instanceId)) host.discardPile.push(card);
+  const discarded = host.hand.filter((card) => selected.has(card.instanceId));
+  host.hand = host.hand.filter((card) => !selected.has(card.instanceId));
+  discarded.forEach((card) => {
+    if (!host.discardPile.some((candidate) => candidate.instanceId === card.instanceId)) host.discardPile.push(card);
     host.logEvent(`${card.upgraded ? `${card.name}+` : card.name} discarded.`);
   });
   if (discarded.length > 0) host.animateDiscard(discarded.length);
@@ -216,14 +223,18 @@ export function confirmDiscardChoice(host: any, skip = false) {
   host.requestBattleRender();
 }
 
-export function resolveHeldDiscardCards(host: any, heldCards: any[], onComplete: () => void) {
+export function resolveHeldDiscardCards(
+  host: import('../../scenes/battle-scene').BattleScene,
+  heldCards: import('../shared/runtime-types').Card[],
+  onComplete: () => void,
+) {
   const advance = (index: number) => {
     const card = heldCards[index];
     if (!card) {
       onComplete();
       return;
     }
-    if (!host.hand.some((candidate: any) => candidate.instanceId === card.instanceId)) {
+    if (!host.hand.some((candidate) => candidate.instanceId === card.instanceId)) {
       advance(index + 1);
       return;
     }
@@ -231,9 +242,9 @@ export function resolveHeldDiscardCards(host: any, heldCards: any[], onComplete:
     host.presentHeldDiscardCard(card);
     host.resolveCardEffectSequenceInteractive(card.runtime.heldEffects ?? [], card, '', state, card.upgraded ? `${card.name}+` : card.name, card.instanceId, () => {
       if (state.returnSelfToDraw) {
-        host.hand = host.hand.filter((candidate: any) => candidate.instanceId !== card.instanceId);
-        host.discardPile = host.discardPile.filter((candidate: any) => candidate.instanceId !== card.instanceId);
-        host.drawPile = host.drawPile.filter((candidate: any) => candidate.instanceId !== card.instanceId);
+        host.hand = host.hand.filter((candidate) => candidate.instanceId !== card.instanceId);
+        host.discardPile = host.discardPile.filter((candidate) => candidate.instanceId !== card.instanceId);
+        host.drawPile = host.drawPile.filter((candidate) => candidate.instanceId !== card.instanceId);
         host.addCardToDrawRandom(card);
       }
       advance(index + 1);

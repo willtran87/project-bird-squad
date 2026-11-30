@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { prefersReducedMotion } from '../../main';
+import { prefersReducedMotion } from '../shared/runtime-bridge';
 import { flashEffectsState, screenShakeState } from '../visual-accessibility';
 
 /**
@@ -11,9 +11,8 @@ import { flashEffectsState, screenShakeState } from '../visual-accessibility';
 
 const PUNCH_KEY = 'spectacle-punch';
 
-/** Snap the camera in on contact, hold a beat, then settle. The hold is the
- * hit-stop: a visible freeze of framing that leaves game clocks untouched. */
-export function cameraPunch(scene: Phaser.Scene, strength: number) {
+/** Snap the camera in on contact with a directional micro-kick, hold a beat, then settle. */
+export function cameraPunch(scene: Phaser.Scene, strength: number, direction: 1 | -1 = 1) {
   const reduced = prefersReducedMotion();
   // The compact lens owns camera zoom on phone landscape.
   if (reduced || !screenShakeState(reduced).enabled || document.documentElement.dataset.layout === 'compact') return;
@@ -21,9 +20,10 @@ export function cameraPunch(scene: Phaser.Scene, strength: number) {
   const data = scene.data;
   (data.get(PUNCH_KEY) as Phaser.Tweens.Tween | undefined)?.stop();
   camera.setZoom(Math.max(camera.zoom, 1 + strength));
+  camera.setScroll(direction * (strength > 0.018 ? 4.5 : 2.5), 0);
   data.set(PUNCH_KEY, scene.tweens.add({
-    targets: camera, zoom: 1, delay: 45, duration: 190, ease: 'Cubic.easeOut',
-    onStop: () => camera.setZoom(1),
+    targets: camera, zoom: 1, scrollX: 0, delay: 45, duration: 190, ease: 'Cubic.easeOut',
+    onStop: () => { camera.setZoom(1); camera.setScroll(0, 0); },
   }));
 }
 

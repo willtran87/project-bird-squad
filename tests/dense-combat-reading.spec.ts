@@ -30,8 +30,9 @@ test('estimated incoming damage stays in its own HUD lane at large values', asyn
         const tooltip = b.root.list.flatMap((o: any) => o.list ?? []).find((o: any) => o.name === 'combat-tooltip-body');
         const detail = tooltip?.text;
         b.root.getByName('combat-roost-hit').emit('pointerout');
+        const flowBounds = b.root.getByName('combat-flow-rail').getBounds();
         return { fits: r.left >= lane.left && r.right <= lane.right && r.top >= lane.top && r.bottom <= lane.bottom,
-          detail, separated: r.right < b.root.getByName('combat-flow-rail').getBounds().left,
+          detail, separated: (r.right <= flowBounds.left || r.bottom <= flowBounds.top) && r.right < b.root.getByName('hud-label-Cover').getBounds().left,
           text: text.text, size: text.style.fontSize, full: text.getData('fullText') };
       }, values);
       await settleCanvas(page);

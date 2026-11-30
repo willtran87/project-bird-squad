@@ -24,6 +24,7 @@ export function startOwnedCopy(scene: Phaser.Scene, options: {
     if (!current) return;
     if (!current.scene.scene.isActive() || !current.callbacks.isCurrent()) { cancel(); return; }
     cleanup();
+    if (copied) current.scene.events.emit('owned-copy-sparkle');
     current.callbacks.complete(copied);
   };
   // Wall-clock deadline also works while a modal pauses scene time.

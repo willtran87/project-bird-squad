@@ -1,12 +1,13 @@
 import { setTextureFilter } from '../texture-filter';
 // Combat-only presentation. Loaded with the existing essential battle FX module.
 import Phaser from 'phaser';
-import { COMBAT_BANK_CACHE_TEXTURE, COMBAT_BOSS_PHASE_BREAK_TEXTURE, COMBAT_CACHE_CHOICE_REVEAL_TEXTURE, COMBAT_CARD_DRAW_TEXTURE, COMBAT_CLEANSE_BURST_TEXTURE, COMBAT_COVER_BLOCK_BURST_TEXTURE, COMBAT_COVER_GUARD_TEXTURE, COMBAT_COVER_SHATTER_TEXTURE, COMBAT_DEFEAT_BURST_TEXTURE, COMBAT_DISCARD_SWEEP_TEXTURE, COMBAT_ENEMY_ATTACK_TELL_TEXTURE, COMBAT_ENEMY_COVER_BLOCK_TEXTURE, COMBAT_ENEMY_COVER_TEXTURE, COMBAT_ENEMY_HEAL_BEAM_TEXTURE, COMBAT_ENEMY_HEAVY_CONTACT_TEXTURE, COMBAT_ENEMY_IMPACT_CONTACT_TEXTURE, COMBAT_ENEMY_MEND_TEXTURE, COMBAT_ENEMY_SUPPORT_CHARGE_TEXTURE, COMBAT_ENEMY_SUPPORT_TELL_TEXTURE, COMBAT_ENEMY_SWIPE_TEXTURE, COMBAT_FLOCK_IMPACT_BURST_TEXTURE, COMBAT_FLOW_SURGE_TEXTURE, COMBAT_FORMATION_SHIFT_TEXTURE, COMBAT_FOULED_PRESSURE_TEXTURE, COMBAT_HEAL_BLOOM_TEXTURE, COMBAT_IMPACT_FLASH_TEXTURE, COMBAT_MOLT_SHIFT_TEXTURE, COMBAT_MOLT_TRIGGER_CHOICE_TEXTURE, COMBAT_OPEN_SKY_BREAK_TEXTURE, COMBAT_OPEN_SKY_EXPOSURE_TEXTURE, COMBAT_OPEN_SKY_GUARD_TEXTURE, COMBAT_OVEREXTENSION_WARNING_TEXTURE, COMBAT_OVERFLOW_SHELTER_TEXTURE, COMBAT_PERFECT_BRACE_RIPOSTE_TEXTURE, COMBAT_PINNED_OPENING_STRIKE_TEXTURE, COMBAT_PLAYER_COMMIT_SIGIL_TEXTURE, COMBAT_PLAYER_HIT_CONFIRM_TEXTURE, COMBAT_RESONANCE_SPEND_TEXTURE, COMBAT_RESONANCE_SURGE_TEXTURE, COMBAT_RESOURCE_OVERCAP_TEXTURE, COMBAT_RUFFLED_BREAK_TEXTURE, COMBAT_SHUFFLE_VORTEX_TEXTURE, COMBAT_SPARK_ECHO_TEXTURE, COMBAT_STATUS_CLEANSE_SPECIFIC_TEXTURE, COMBAT_SUPPLY_USE_BURST_TEXTURE, COMBAT_THREAT_CHARGE_TEXTURE, COMBAT_TURN_BANNER_TEXTURE, COMBAT_VICTORY_FANFARE_SIGIL_TEXTURE, COMBAT_VICTORY_RALLY_TEXTURE, COMBAT_WINDED_GUST_TEXTURE, COMBAT_WINGBEAT_DRAIN_TEXTURE, COMBAT_WINGBEAT_SURGE_TEXTURE, ENEMY_ATTACK_WINDUP_MS, ENEMY_FX_X, ENEMY_FX_Y, FLOCK_FX_X, FLOCK_FX_Y, GAME_WIDTH, TOKEN_DISPLAY_FONT, banner, birdAudio, combatPacePreference, currentCombatNodes, currentFlashEffectsState, floatingText, prefersReducedMotion, suitFxMeta } from '../../main';
-import type { ActiveCardContract, Card, FlockState } from '../../main';
+import { COMBAT_BANK_CACHE_TEXTURE, COMBAT_BOSS_PHASE_BREAK_TEXTURE, COMBAT_CACHE_CHOICE_REVEAL_TEXTURE, COMBAT_CARD_DRAW_TEXTURE, COMBAT_CLEANSE_BURST_TEXTURE, COMBAT_COVER_BLOCK_BURST_TEXTURE, COMBAT_COVER_GUARD_TEXTURE, COMBAT_COVER_SHATTER_TEXTURE, COMBAT_DEFEAT_BURST_TEXTURE, COMBAT_DISCARD_SWEEP_TEXTURE, COMBAT_ENEMY_ATTACK_TELL_TEXTURE, COMBAT_ENEMY_COVER_BLOCK_TEXTURE, COMBAT_ENEMY_COVER_TEXTURE, COMBAT_ENEMY_HEAL_BEAM_TEXTURE, COMBAT_ENEMY_HEAVY_CONTACT_TEXTURE, COMBAT_ENEMY_IMPACT_CONTACT_TEXTURE, COMBAT_ENEMY_MEND_TEXTURE, COMBAT_ENEMY_SUPPORT_CHARGE_TEXTURE, COMBAT_ENEMY_SUPPORT_TELL_TEXTURE, COMBAT_ENEMY_SWIPE_TEXTURE, COMBAT_FLOCK_IMPACT_BURST_TEXTURE, COMBAT_FLOW_SURGE_TEXTURE, COMBAT_FORMATION_SHIFT_TEXTURE, COMBAT_FOULED_PRESSURE_TEXTURE, COMBAT_HEAL_BLOOM_TEXTURE, COMBAT_IMPACT_FLASH_TEXTURE, COMBAT_MOLT_SHIFT_TEXTURE, COMBAT_MOLT_TRIGGER_CHOICE_TEXTURE, COMBAT_OPEN_SKY_BREAK_TEXTURE, COMBAT_OPEN_SKY_EXPOSURE_TEXTURE, COMBAT_OPEN_SKY_GUARD_TEXTURE, COMBAT_OVEREXTENSION_WARNING_TEXTURE, COMBAT_OVERFLOW_SHELTER_TEXTURE, COMBAT_PERFECT_BRACE_RIPOSTE_TEXTURE, COMBAT_PINNED_OPENING_STRIKE_TEXTURE, COMBAT_PLAYER_COMMIT_SIGIL_TEXTURE, COMBAT_PLAYER_HIT_CONFIRM_TEXTURE, COMBAT_RESONANCE_SPEND_TEXTURE, COMBAT_RESONANCE_SURGE_TEXTURE, COMBAT_RESOURCE_OVERCAP_TEXTURE, COMBAT_RUFFLED_BREAK_TEXTURE, COMBAT_SHUFFLE_VORTEX_TEXTURE, COMBAT_SPARK_ECHO_TEXTURE, COMBAT_STATUS_CLEANSE_SPECIFIC_TEXTURE, COMBAT_SUPPLY_USE_BURST_TEXTURE, COMBAT_THREAT_CHARGE_TEXTURE, COMBAT_TURN_BANNER_TEXTURE, COMBAT_VICTORY_FANFARE_SIGIL_TEXTURE, COMBAT_VICTORY_RALLY_TEXTURE, COMBAT_WINDED_GUST_TEXTURE, COMBAT_WINGBEAT_DRAIN_TEXTURE, COMBAT_WINGBEAT_SURGE_TEXTURE, ENEMY_ATTACK_WINDUP_MS, ENEMY_FX_X, ENEMY_FX_Y, FLOCK_FX_X, FLOCK_FX_Y, GAME_WIDTH, TOKEN_DISPLAY_FONT, banner, birdAudio, combatPacePreference, currentCombatNodes, currentFlashEffectsState, floatingText, prefersReducedMotion, suitFxMeta } from '../shared/runtime-bridge';
+import type { ActiveCardContract, Card, FlockState } from '../shared/runtime-bridge';
+import type { BattleScene } from '../../scenes/battle-scene';
 import { cameraPunch, defeatGhost, edgeFlash } from '../spectacle/punch';
 import { blockSparks, dangerLine, featherBurst, impactLight, leaveMarks, risingMotes, suitImpact } from '../spectacle/impact';
 
-export function combatImpactFlash(this: any, x: number, y: number, color: number, direction: 1 | -1 = 1, heavy = false): any {
+export function combatImpactFlash(this: BattleScene, x: number, y: number, color: number, direction: 1 | -1 = 1, heavy = false) {
     if (!this.textures.exists(COMBAT_IMPACT_FLASH_TEXTURE)) return;
     setTextureFilter(this.textures.get(COMBAT_IMPACT_FLASH_TEXTURE), Phaser.Textures.FilterMode.LINEAR);
     const reducedFlashes = currentFlashEffectsState().reduced;
@@ -45,7 +46,8 @@ export function combatImpactFlash(this: any, x: number, y: number, color: number
     });
   }
 
-export function combatPlayerHitConfirm(this: any, x: number, y: number, color: number, heavy = false): any {
+const hitCrescendo = new WeakMap<Phaser.Scene, { at: number; streak: number }>();
+export function combatPlayerHitConfirm(this: BattleScene, x: number, y: number, color: number, heavy = false) {
     if (!this.textures.exists(COMBAT_PLAYER_HIT_CONFIRM_TEXTURE)) return;
     setTextureFilter(this.textures.get(COMBAT_PLAYER_HIT_CONFIRM_TEXTURE), Phaser.Textures.FilterMode.LINEAR);
     this.combatPlayerHitConfirmBursts += 1;
@@ -53,7 +55,10 @@ export function combatPlayerHitConfirm(this: any, x: number, y: number, color: n
     impactLight(this, x, y, color, heavy);
     suitImpact(this, x, y, color, heavy);
     featherBurst(this, x, y, heavy ? 10 : 5, 1, [0xe8e0d0, 0x9aa6b4, 0x5d6772]);
-    const size = heavy ? 128 : 92;
+    const prevHit = hitCrescendo.get(this), nowHit = this.time.now;
+    const streak = prevHit && nowHit - prevHit.at > 6 && nowHit - prevHit.at < 290 ? Math.min(3, prevHit.streak + 1) : 0;
+    hitCrescendo.set(this, { at: nowHit, streak });
+    const size = (heavy ? 128 : 92) * (1 + streak * 0.08);
     const reducedMotion = prefersReducedMotion();
     const reducedFlashes = currentFlashEffectsState().reduced;
     const angle = Phaser.Math.Between(-10, 10);
@@ -68,10 +73,14 @@ export function combatPlayerHitConfirm(this: any, x: number, y: number, color: n
         .setName('combat-player-hit-confirm');
     const burstSprite = this.add.image(x, y, COMBAT_PLAYER_HIT_CONFIRM_TEXTURE)
       .setDisplaySize(size, size)
-      .setAlpha(reducedMotion ? 0.48 : heavy ? 0.74 : 0.64)
+      .setAlpha(reducedMotion ? 0.52 : heavy ? 0.9 : 0.78)
+      .setBlendMode(Phaser.BlendModes.ADD)
       .setAngle(angle)
       .setName('combat-player-hit-confirm');
     this.fxLayer.add(glow ? [glow, burstSprite] : [burstSprite]);
+    if (!reducedMotion && !reducedFlashes) {
+      this.events.emit('combat-fx-choreo', 'hit', this.fxLayer, x, y, color, (heavy ? 1.22 : 0.94) * (1 + streak * 0.06));
+    }
     if (reducedMotion) {
       this.time.delayedCall(160, () => {
         glow?.destroy();
@@ -93,8 +102,8 @@ export function combatPlayerHitConfirm(this: any, x: number, y: number, color: n
     });
   }
 
-export function combatPlayerCommitSigil(this: any, _card: Card, _enemyId: string, _contract: ActiveCardContract, _holdMs: number): any {
-    const cardCue = this.fxLayer.getByName('combat-card-cast-ghost');
+export function combatPlayerCommitSigil(this: BattleScene, _card: Card, _enemyId: string, _contract: ActiveCardContract, _holdMs: number) {
+    const cardCue = this.fxLayer.getByName('combat-card-cast-ghost') as Phaser.GameObjects.Container | null;
     if (!cardCue?.active || !this.textures.exists(COMBAT_PLAYER_COMMIT_SIGIL_TEXTURE)) return;
     this.combatPlayerCommitSigilBursts += 1;
     birdAudio.play('playerCommitment', 0.84);
@@ -105,13 +114,14 @@ export function combatPlayerCommitSigil(this: any, _card: Card, _enemyId: string
       .setDisplaySize(48, 16).setAlpha(.85).setName('combat-player-commit-sigil'));
   }
 
-export function combatFlockImpactBurst(this: any, x: number, y: number, heavy = false): any {
+export function combatFlockImpactBurst(this: BattleScene, x: number, y: number, heavy = false) {
     if (!this.textures.exists(COMBAT_FLOCK_IMPACT_BURST_TEXTURE)) return;
     setTextureFilter(this.textures.get(COMBAT_FLOCK_IMPACT_BURST_TEXTURE), Phaser.Textures.FilterMode.LINEAR);
     this.combatFlockImpactBurstBursts += 1;
     const burst = this.add.image(x, y, COMBAT_FLOCK_IMPACT_BURST_TEXTURE)
       .setDisplaySize(heavy ? 180 : 128, heavy ? 75 : 54)
-      .setAlpha(heavy ? 0.5 : 0.38)
+      .setAlpha(heavy ? 0.68 : 0.54)
+      .setBlendMode(Phaser.BlendModes.ADD)
       .setAngle(heavy ? -4 : 3)
       .setName('combat-flock-impact-burst');
     this.fxLayer.add(burst);
@@ -135,7 +145,7 @@ export function combatFlockImpactBurst(this: any, x: number, y: number, heavy = 
     });
   }
 
-export function combatEnemyImpactContact(this: any, x: number, y: number, fromX: number, heavy = false): any {
+export function combatEnemyImpactContact(this: BattleScene, x: number, y: number, fromX: number, heavy = false) {
     if (!this.textures.exists(COMBAT_ENEMY_IMPACT_CONTACT_TEXTURE)) return;
     setTextureFilter(this.textures.get(COMBAT_ENEMY_IMPACT_CONTACT_TEXTURE), Phaser.Textures.FilterMode.LINEAR);
     const reducedMotion = prefersReducedMotion();
@@ -143,14 +153,15 @@ export function combatEnemyImpactContact(this: any, x: number, y: number, fromX:
     const width = heavy ? 228 : 180;
     const height = width * (256 / 768);
     this.combatEnemyImpactContactBursts += 1;
-    cameraPunch(this, heavy ? 0.03 : 0.018);
+    cameraPunch(this, heavy ? 0.03 : 0.018, -1);
     edgeFlash(this, this.fxLayer, 0xff3b30, heavy ? 0.4 : 0.26);
     impactLight(this, x, y, 0xff5247, heavy);
     featherBurst(this, x - 40, y - 20, heavy ? 9 : 4, -1, [0xc98a4b, 0x8a5a33, 0xe8d9c0]);
 
     const contact = this.add.image(x, y, COMBAT_ENEMY_IMPACT_CONTACT_TEXTURE)
       .setDisplaySize(width, height)
-      .setAlpha(reducedMotion || currentFlashEffectsState().reduced ? 0.4 : 0.58)
+      .setAlpha(reducedMotion || currentFlashEffectsState().reduced ? 0.42 : 0.72)
+      .setBlendMode(Phaser.BlendModes.ADD)
       .setName('combat-enemy-impact-contact');
     this.fxLayer.add(contact);
     let retirement: Phaser.Time.TimerEvent | undefined;
@@ -172,7 +183,7 @@ export function combatEnemyImpactContact(this: any, x: number, y: number, fromX:
     });
   }
 
-export function combatEnemySwipe(this: any, fromX: number, fromY: number, toX: number, toY: number, heavy = false): any {
+export function combatEnemySwipe(this: BattleScene, fromX: number, fromY: number, toX: number, toY: number, heavy = false) {
     if (!this.textures.exists(COMBAT_ENEMY_SWIPE_TEXTURE)) return;
     setTextureFilter(this.textures.get(COMBAT_ENEMY_SWIPE_TEXTURE), Phaser.Textures.FilterMode.LINEAR);
     this.combatEnemySwipeBursts += 1;
@@ -211,7 +222,7 @@ export function combatEnemySwipe(this: any, fromX: number, fromY: number, toX: n
     });
   }
 
-export function combatCoverGuard(this: any, x: number, y: number, scale = 1): any {
+export function combatCoverGuard(this: BattleScene, x: number, y: number, scale = 1) {
     risingMotes(this, x, y, 0x7ab8d6, 9);
     if (!this.textures.exists(COMBAT_COVER_GUARD_TEXTURE)) return;
     setTextureFilter(this.textures.get(COMBAT_COVER_GUARD_TEXTURE), Phaser.Textures.FilterMode.LINEAR);
@@ -239,23 +250,28 @@ export function combatCoverGuard(this: any, x: number, y: number, scale = 1): an
     });
   }
 
-export function combatCoverBlockBurst(this: any, x: number, y: number, scale = 1): any {
+export function combatCoverBlockBurst(this: BattleScene, x: number, y: number, scale = 1) {
     blockSparks(this, x + 70, y, 0x9fd8ff);
     if (!this.textures.exists(COMBAT_COVER_BLOCK_BURST_TEXTURE)) return;
     setTextureFilter(this.textures.get(COMBAT_COVER_BLOCK_BURST_TEXTURE), Phaser.Textures.FilterMode.LINEAR);
     this.combatCoverBlockBurstBursts += 1;
     const burst = this.add.image(x, y - 4, COMBAT_COVER_BLOCK_BURST_TEXTURE)
       .setDisplaySize(330 * scale, 138 * scale)
-      .setAlpha(0.68)
+      .setAlpha(0.76)
+      .setBlendMode(Phaser.BlendModes.ADD)
       .setAngle(Phaser.Math.Between(-5, 5))
       .setName('combat-cover-block-burst');
     const glint = this.add.image(x, y - 4, COMBAT_COVER_BLOCK_BURST_TEXTURE)
-      .setDisplaySize(330 * scale, 138 * scale)
+      .setDisplaySize(344 * scale, 144 * scale)
       .setAlpha(0.42)
       .setBlendMode(Phaser.BlendModes.ADD)
+      .setTint(0xdff8ff)
       .setAngle(burst.angle)
       .setName('combat-cover-block-burst');
     this.fxLayer.add([burst, glint]);
+    if (!prefersReducedMotion()) {
+      this.events.emit('combat-fx-choreo', 'ward', this.fxLayer, x, y - 4, 0x8df4ff, scale);
+    }
     if (prefersReducedMotion()) {
       this.time.delayedCall(150, () => {
         burst.destroy();
@@ -279,7 +295,7 @@ export function combatCoverBlockBurst(this: any, x: number, y: number, scale = 1
     });
   }
 
-export function combatEnemyCoverBlock(this: any, x: number, y: number, scale = 1): any {
+export function combatEnemyCoverBlock(this: BattleScene, x: number, y: number, scale = 1) {
     blockSparks(this, x, y, 0x9fd8ff);
     if (!this.textures.exists(COMBAT_ENEMY_COVER_BLOCK_TEXTURE)) return;
     setTextureFilter(this.textures.get(COMBAT_ENEMY_COVER_BLOCK_TEXTURE), Phaser.Textures.FilterMode.LINEAR);
@@ -288,7 +304,8 @@ export function combatEnemyCoverBlock(this: any, x: number, y: number, scale = 1
     const reduced = prefersReducedMotion();
     const base = this.add.image(x, y, COMBAT_ENEMY_COVER_BLOCK_TEXTURE)
       .setDisplaySize(292 * sizeScale, 175 * sizeScale)
-      .setAlpha(reduced ? 0.78 : 0.9)
+      .setAlpha(reduced ? 0.72 : 0.84)
+      .setBlendMode(Phaser.BlendModes.ADD)
       .setAngle(Phaser.Math.Between(-5, 5))
       .setName('combat-enemy-cover-block');
     const glint = this.add.image(x, y, COMBAT_ENEMY_COVER_BLOCK_TEXTURE)
@@ -321,7 +338,7 @@ export function combatEnemyCoverBlock(this: any, x: number, y: number, scale = 1
     });
   }
 
-export function combatPerfectBraceRiposte(this: any, x: number, y: number, scale = 1): any {
+export function combatPerfectBraceRiposte(this: BattleScene, x: number, y: number, scale = 1) {
     if (!this.textures.exists(COMBAT_PERFECT_BRACE_RIPOSTE_TEXTURE)) return;
     setTextureFilter(this.textures.get(COMBAT_PERFECT_BRACE_RIPOSTE_TEXTURE), Phaser.Textures.FilterMode.LINEAR);
     this.combatPerfectBraceRiposteBursts += 1;
@@ -360,7 +377,7 @@ export function combatPerfectBraceRiposte(this: any, x: number, y: number, scale
     });
   }
 
-export function combatPinnedOpeningStrike(this: any, x: number, y: number, scale = 1): any {
+export function combatPinnedOpeningStrike(this: BattleScene, x: number, y: number, scale = 1) {
     if (!this.textures.exists(COMBAT_PINNED_OPENING_STRIKE_TEXTURE)) return;
     setTextureFilter(this.textures.get(COMBAT_PINNED_OPENING_STRIKE_TEXTURE), Phaser.Textures.FilterMode.LINEAR);
     this.combatPinnedOpeningStrikeBursts += 1;
@@ -401,7 +418,7 @@ export function combatPinnedOpeningStrike(this: any, x: number, y: number, scale
     });
   }
 
-export function combatGeneratedFx(this: any, textureKey: string, name: string, x: number, y: number, width: number, height: number, options: {
+export function combatGeneratedFx(this: BattleScene, textureKey: string, name: string, x: number, y: number, width: number, height: number, options: {
       alpha?: number;
       glowAlpha?: number;
       tint?: number;
@@ -413,7 +430,7 @@ export function combatGeneratedFx(this: any, textureKey: string, name: string, x
       scaleOut?: number;
       driftX?: number;
       driftY?: number;
-    } = {}): any {
+    } = {}) {
     if (!this.textures.exists(textureKey)) return false;
     setTextureFilter(this.textures.get(textureKey), Phaser.Textures.FilterMode.LINEAR);
     const reduced = prefersReducedMotion();
@@ -476,7 +493,7 @@ export function combatGeneratedFx(this: any, textureKey: string, name: string, x
     return true;
   }
 
-export function combatOverextensionWarning(this: any, x: number, y: number, scale = 1): any {
+export function combatOverextensionWarning(this: BattleScene, x: number, y: number, scale = 1) {
     if (!this.combatGeneratedFx(COMBAT_OVEREXTENSION_WARNING_TEXTURE, 'combat-overextension-warning', x, y, 360 * scale, 180 * scale, {
       alpha: 0.9,
       glowAlpha: 0.32,
@@ -490,7 +507,7 @@ export function combatOverextensionWarning(this: any, x: number, y: number, scal
     this.fxMoteBurst(x, y + 10, 0xff9d4d, { count: 18, speed: 120, lifespan: 480, scale: 0.5, gravityY: -8, spreadX: 70, spreadY: 18 });
   }
 
-export function combatBossPhaseBreak(this: any, x: number, y: number, scale = 1): any {
+export function combatBossPhaseBreak(this: BattleScene, x: number, y: number, scale = 1) {
     if (!this.combatGeneratedFx(COMBAT_BOSS_PHASE_BREAK_TEXTURE, 'combat-boss-phase-break', x, y, 360 * scale, 180 * scale, {
       alpha: 0.92,
       glowAlpha: 0.38,
@@ -503,7 +520,7 @@ export function combatBossPhaseBreak(this: any, x: number, y: number, scale = 1)
     this.fxShockwave(x, y + 6, 0xff9d4d, 150 * scale, 620, 0);
   }
 
-export function combatStatusCleanseSpecific(this: any, x: number, y: number, scale = 1): any {
+export function combatStatusCleanseSpecific(this: BattleScene, x: number, y: number, scale = 1) {
     if (!this.combatGeneratedFx(COMBAT_STATUS_CLEANSE_SPECIFIC_TEXTURE, 'combat-status-cleanse-specific', x, y, 238 * scale, 79 * scale, {
       alpha: 0.88,
       glowAlpha: 0.24,
@@ -516,7 +533,7 @@ export function combatStatusCleanseSpecific(this: any, x: number, y: number, sca
     this.combatStatusCleanseSpecificBursts += 1;
   }
 
-export function combatOpenSkyBreak(this: any, x: number, y: number, scale = 1): any {
+export function combatOpenSkyBreak(this: BattleScene, x: number, y: number, scale = 1) {
     if (!this.combatGeneratedFx(COMBAT_OPEN_SKY_BREAK_TEXTURE, 'combat-open-sky-break', x, y, 300 * scale, 225 * scale, {
       alpha: 0.78,
       glowAlpha: 0.22,
@@ -529,7 +546,7 @@ export function combatOpenSkyBreak(this: any, x: number, y: number, scale = 1): 
     this.combatOpenSkyBreakBursts += 1;
   }
 
-export function combatCacheChoiceReveal(this: any, x: number, y: number, scale = 1): any {
+export function combatCacheChoiceReveal(this: BattleScene, x: number, y: number, scale = 1) {
     if (!this.combatGeneratedFx(COMBAT_CACHE_CHOICE_REVEAL_TEXTURE, 'combat-cache-choice-reveal', x, y, 350 * scale, 175 * scale, {
       alpha: 0.88,
       glowAlpha: 0.26,
@@ -541,7 +558,7 @@ export function combatCacheChoiceReveal(this: any, x: number, y: number, scale =
     this.combatCacheChoiceRevealBursts += 1;
   }
 
-export function combatMoltTriggerChoice(this: any, x: number, y: number, scale = 1): any {
+export function combatMoltTriggerChoice(this: BattleScene, x: number, y: number, scale = 1) {
     if (!this.combatGeneratedFx(COMBAT_MOLT_TRIGGER_CHOICE_TEXTURE, 'combat-molt-trigger-choice', x, y, 244 * scale, 244 * scale, {
       alpha: 0.82,
       glowAlpha: 0.3,
@@ -553,7 +570,7 @@ export function combatMoltTriggerChoice(this: any, x: number, y: number, scale =
     this.combatMoltTriggerChoiceBursts += 1;
   }
 
-export function combatEnemyHeavyContact(this: any, x: number, y: number, fromX: number, scale = 1): any {
+export function combatEnemyHeavyContact(this: BattleScene, x: number, y: number, fromX: number, scale = 1) {
     const direction = fromX >= x ? 1 : -1;
     if (!this.combatGeneratedFx(COMBAT_ENEMY_HEAVY_CONTACT_TEXTURE, 'combat-enemy-heavy-contact', x, y, 260 * scale, 86 * scale, {
       alpha: 0.58,
@@ -568,7 +585,7 @@ export function combatEnemyHeavyContact(this: any, x: number, y: number, fromX: 
     this.combatEnemyHeavyContactBursts += 1;
   }
 
-export function combatEnemyHealBeam(this: any, fromX: number, fromY: number, toX: number, toY: number, scale = 1): any {
+export function combatEnemyHealBeam(this: BattleScene, fromX: number, fromY: number, toX: number, toY: number, scale = 1) {
     if (!this.textures.exists(COMBAT_ENEMY_HEAL_BEAM_TEXTURE)) return;
     setTextureFilter(this.textures.get(COMBAT_ENEMY_HEAL_BEAM_TEXTURE), Phaser.Textures.FilterMode.LINEAR);
     const x = (fromX + toX) / 2;
@@ -587,7 +604,7 @@ export function combatEnemyHealBeam(this: any, fromX: number, fromY: number, toX
     });
   }
 
-export function combatResourceOvercap(this: any, x: number, y: number, scale = 1): any {
+export function combatResourceOvercap(this: BattleScene, x: number, y: number, scale = 1) {
     if (!this.combatGeneratedFx(COMBAT_RESOURCE_OVERCAP_TEXTURE, 'combat-resource-overcap', x, y, 230 * scale, 173 * scale, {
       alpha: 0.88,
       glowAlpha: 0.24,
@@ -599,7 +616,7 @@ export function combatResourceOvercap(this: any, x: number, y: number, scale = 1
     this.combatResourceOvercapBursts += 1;
   }
 
-export function combatFourSuitRally(this: any, x: number, y: number, scale = 1): any {
+export function combatFourSuitRally(this: BattleScene, x: number, y: number, scale = 1) {
     this.combatFourSuitRallyBursts += 1;
     const radius = 94 * scale;
     const flourish = this.add.graphics()
@@ -652,7 +669,7 @@ export function combatFourSuitRally(this: any, x: number, y: number, scale = 1):
     });
   }
 
-export function combatHealBloom(this: any, x: number, y: number, scale = 1): any {
+export function combatHealBloom(this: BattleScene, x: number, y: number, scale = 1) {
     risingMotes(this, x, y, 0x8fd6a0, 14);
     if (!this.textures.exists(COMBAT_HEAL_BLOOM_TEXTURE)) return;
     setTextureFilter(this.textures.get(COMBAT_HEAL_BLOOM_TEXTURE), Phaser.Textures.FilterMode.LINEAR);
@@ -681,7 +698,7 @@ export function combatHealBloom(this: any, x: number, y: number, scale = 1): any
     });
   }
 
-export function combatOverflowShelter(this: any, x: number, y: number, scale = 1): any {
+export function combatOverflowShelter(this: BattleScene, x: number, y: number, scale = 1) {
     if (!this.textures.exists(COMBAT_OVERFLOW_SHELTER_TEXTURE)) return;
     setTextureFilter(this.textures.get(COMBAT_OVERFLOW_SHELTER_TEXTURE), Phaser.Textures.FilterMode.LINEAR);
     this.combatOverflowShelterBursts += 1;
@@ -739,7 +756,7 @@ export function combatOverflowShelter(this: any, x: number, y: number, scale = 1
     });
   }
 
-export function combatFormationShift(this: any, state: FlockState, x: number, y: number, scale = 1): any {
+export function combatFormationShift(this: BattleScene, state: FlockState, x: number, y: number, scale = 1) {
     if (!this.textures.exists(COMBAT_FORMATION_SHIFT_TEXTURE)) return;
     setTextureFilter(this.textures.get(COMBAT_FORMATION_SHIFT_TEXTURE), Phaser.Textures.FilterMode.LINEAR);
     this.setBattleFxDepth(90);
@@ -795,15 +812,15 @@ export function combatFormationShift(this: any, state: FlockState, x: number, y:
     });
   }
 
-export function combatEnemyMend(this: any, x: number, y: number, scale = 1): any {
+export function combatEnemyMend(this: BattleScene, x: number, y: number, scale = 1) {
     if (this.combatEnemySupportCue(x, y, scale, COMBAT_ENEMY_MEND_TEXTURE, 'combat-enemy-mend')) this.combatEnemyMendBursts += 1;
   }
 
-export function combatEnemyCover(this: any, x: number, y: number, scale = 1): any {
+export function combatEnemyCover(this: BattleScene, x: number, y: number, scale = 1) {
     if (this.combatEnemySupportCue(x, y, scale, COMBAT_ENEMY_COVER_TEXTURE, 'combat-enemy-cover')) this.combatEnemyCoverBursts += 1;
   }
 
-export function combatEnemySupportCue(this: any, x: number, y: number, scale: number, texture: string, name: string): any {
+export function combatEnemySupportCue(this: BattleScene, x: number, y: number, scale: number, texture: string, name: string) {
     if (!this.textures.exists(texture)) return false;
     // Repeated support on one target changes the numeric total, not its glow.
     if (this.fxLayer.list.some((object: Phaser.GameObjects.GameObject) => object.name === name && (object as Phaser.GameObjects.Image).x === x)) return false;
@@ -823,14 +840,15 @@ export function combatEnemySupportCue(this: any, x: number, y: number, scale: nu
     return true;
   }
 
-export function combatCoverShatter(this: any, x: number, y: number, scale = 1): any {
+export function combatCoverShatter(this: BattleScene, x: number, y: number, scale = 1) {
     blockSparks(this, x, y, 0x9fd8ff, 22);
     if (!this.textures.exists(COMBAT_COVER_SHATTER_TEXTURE)) return;
     setTextureFilter(this.textures.get(COMBAT_COVER_SHATTER_TEXTURE), Phaser.Textures.FilterMode.LINEAR);
     this.combatCoverShatterBursts += 1;
     const shatter = this.add.image(x, y - 18, COMBAT_COVER_SHATTER_TEXTURE)
-      .setDisplaySize(450 * scale, 338 * scale)
-      .setAlpha(1)
+      .setDisplaySize(320 * scale, 240 * scale)
+      .setAlpha(0.84)
+      .setBlendMode(Phaser.BlendModes.ADD)
       .setAngle(Phaser.Math.Between(-10, 10))
       .setName('combat-cover-shatter');
     const flash = currentFlashEffectsState().reduced
@@ -865,19 +883,20 @@ export function combatCoverShatter(this: any, x: number, y: number, scale = 1): 
     });
   }
 
-export function combatCardDraw(this: any, x: number, y: number, scale = 1): any {
+export function combatCardDraw(this: BattleScene, x: number, y: number, scale = 1) {
     if (!this.textures.exists(COMBAT_CARD_DRAW_TEXTURE)) return;
     setTextureFilter(this.textures.get(COMBAT_CARD_DRAW_TEXTURE), Phaser.Textures.FilterMode.LINEAR);
     this.combatCardDrawBursts += 1;
     const burst = this.add.image(x, y, COMBAT_CARD_DRAW_TEXTURE)
-      .setDisplaySize(430 * scale, 322 * scale)
-      .setAlpha(1)
+      .setDisplaySize(250 * scale, 188 * scale)
+      .setAlpha(0.76)
+      .setBlendMode(Phaser.BlendModes.ADD)
       .setAngle(-8)
       .setDepth(20)
       .setName('combat-card-draw');
     const shimmer = this.add.image(x, y, COMBAT_CARD_DRAW_TEXTURE)
-      .setDisplaySize(430 * scale, 322 * scale)
-      .setAlpha(0.86)
+      .setDisplaySize(270 * scale, 202 * scale)
+      .setAlpha(0.42)
       .setBlendMode(Phaser.BlendModes.ADD)
       .setAngle(-8)
       .setDepth(21)
@@ -890,8 +909,9 @@ export function combatCardDraw(this: any, x: number, y: number, scale = 1): any 
       });
       return;
     }
+    this.events.emit('combat-fx-choreo', 'draw', this.fxLayer, x, y, 0x8df4ff, scale);
     this.tweens.add({
-      targets: [burst, shimmer],
+      targets: burst,
       x: x + 36,
       y: y - 16,
       scaleX: burst.scaleX * 1.08,
@@ -900,27 +920,37 @@ export function combatCardDraw(this: any, x: number, y: number, scale = 1): any 
       alpha: { value: 0, duration: 620, delay: 500 },
       duration: 940,
       ease: 'Cubic.easeOut',
-      onComplete: () => {
-        burst.destroy();
-        shimmer.destroy();
-      },
+      onComplete: () => burst.destroy(),
+    });
+    this.tweens.add({
+      targets: shimmer,
+      x: x + 52,
+      y: y - 24,
+      scaleX: shimmer.scaleX * 1.14,
+      scaleY: shimmer.scaleY * 1.12,
+      angle: 10,
+      alpha: { value: 0, duration: 580, delay: 440 },
+      duration: 880,
+      ease: 'Cubic.easeOut',
+      onComplete: () => shimmer.destroy(),
     });
   }
 
-export function combatDiscardSweep(this: any, x: number, y: number, scale = 1, count = 1): any {
+export function combatDiscardSweep(this: BattleScene, x: number, y: number, scale = 1, count = 1) {
     if (!this.textures.exists(COMBAT_DISCARD_SWEEP_TEXTURE)) return;
     setTextureFilter(this.textures.get(COMBAT_DISCARD_SWEEP_TEXTURE), Phaser.Textures.FilterMode.LINEAR);
     this.combatDiscardSweepBursts += 1;
     const angle = Phaser.Math.Between(-7, 4);
     const sweep = this.add.image(x, y, COMBAT_DISCARD_SWEEP_TEXTURE)
-      .setDisplaySize(360 * scale, 270 * scale)
-      .setAlpha(0.96)
+      .setDisplaySize(240 * scale, 180 * scale)
+      .setAlpha(0.76)
+      .setBlendMode(Phaser.BlendModes.ADD)
       .setAngle(angle)
       .setDepth(22)
       .setName('combat-discard-sweep');
     const glint = this.add.image(x, y, COMBAT_DISCARD_SWEEP_TEXTURE)
-      .setDisplaySize(360 * scale, 270 * scale)
-      .setAlpha(0.54)
+      .setDisplaySize(260 * scale, 195 * scale)
+      .setAlpha(0.38)
       .setBlendMode(Phaser.BlendModes.ADD)
       .setAngle(angle)
       .setDepth(23)
@@ -960,19 +990,20 @@ export function combatDiscardSweep(this: any, x: number, y: number, scale = 1, c
     });
   }
 
-export function combatShuffleVortex(this: any, x: number, y: number, scale = 1): any {
+export function combatShuffleVortex(this: BattleScene, x: number, y: number, scale = 1) {
     if (!this.textures.exists(COMBAT_SHUFFLE_VORTEX_TEXTURE)) return;
     setTextureFilter(this.textures.get(COMBAT_SHUFFLE_VORTEX_TEXTURE), Phaser.Textures.FilterMode.LINEAR);
     this.combatShuffleVortexBursts += 1;
     const vortex = this.add.image(x, y, COMBAT_SHUFFLE_VORTEX_TEXTURE)
-      .setDisplaySize(468 * scale, 351 * scale)
-      .setAlpha(0.95)
+      .setDisplaySize(296 * scale, 222 * scale)
+      .setAlpha(0.78)
+      .setBlendMode(Phaser.BlendModes.ADD)
       .setAngle(-3)
       .setDepth(20)
       .setName('combat-shuffle-vortex');
     const charge = this.add.image(x, y, COMBAT_SHUFFLE_VORTEX_TEXTURE)
-      .setDisplaySize(468 * scale, 351 * scale)
-      .setAlpha(0.62)
+      .setDisplaySize(316 * scale, 237 * scale)
+      .setAlpha(0.42)
       .setBlendMode(Phaser.BlendModes.ADD)
       .setAngle(-3)
       .setDepth(21)
@@ -1021,7 +1052,7 @@ export function combatShuffleVortex(this: any, x: number, y: number, scale = 1):
     });
   }
 
-export function combatFouledPressure(this: any, x: number, y: number, scale = 1, tick = false): any {
+export function combatFouledPressure(this: BattleScene, x: number, y: number, scale = 1, tick = false) {
     if (!this.textures.exists(COMBAT_FOULED_PRESSURE_TEXTURE)) return;
     setTextureFilter(this.textures.get(COMBAT_FOULED_PRESSURE_TEXTURE), Phaser.Textures.FilterMode.LINEAR);
     this.combatFouledPressureBursts += 1;
@@ -1049,7 +1080,7 @@ export function combatFouledPressure(this: any, x: number, y: number, scale = 1,
     });
   }
 
-export function combatRuffledBreak(this: any, x: number, y: number, scale = 1): any {
+export function combatRuffledBreak(this: BattleScene, x: number, y: number, scale = 1) {
     if (!this.textures.exists(COMBAT_RUFFLED_BREAK_TEXTURE)) return;
     setTextureFilter(this.textures.get(COMBAT_RUFFLED_BREAK_TEXTURE), Phaser.Textures.FilterMode.LINEAR);
     this.combatRuffledBreakBursts += 1;
@@ -1077,7 +1108,7 @@ export function combatRuffledBreak(this: any, x: number, y: number, scale = 1): 
     });
   }
 
-export function combatResonanceSurge(this: any, x: number, y: number, scale = 1): any {
+export function combatResonanceSurge(this: BattleScene, x: number, y: number, scale = 1) {
     if (!this.textures.exists(COMBAT_RESONANCE_SURGE_TEXTURE)) return;
     setTextureFilter(this.textures.get(COMBAT_RESONANCE_SURGE_TEXTURE), Phaser.Textures.FilterMode.LINEAR);
     this.combatResonanceSurgeBursts += 1;
@@ -1104,7 +1135,7 @@ export function combatResonanceSurge(this: any, x: number, y: number, scale = 1)
     });
   }
 
-export function combatResonanceSpend(this: any, x: number, y: number, scale = 1): any {
+export function combatResonanceSpend(this: BattleScene, x: number, y: number, scale = 1) {
     if (!this.textures.exists(COMBAT_RESONANCE_SPEND_TEXTURE)) return;
     setTextureFilter(this.textures.get(COMBAT_RESONANCE_SPEND_TEXTURE), Phaser.Textures.FilterMode.LINEAR);
     this.combatResonanceSpendBursts += 1;
@@ -1131,7 +1162,7 @@ export function combatResonanceSpend(this: any, x: number, y: number, scale = 1)
     });
   }
 
-export function combatSparkEcho(this: any, x: number, y: number, scale = 1): any {
+export function combatSparkEcho(this: BattleScene, x: number, y: number, scale = 1) {
     if (!this.textures.exists(COMBAT_SPARK_ECHO_TEXTURE)) return;
     setTextureFilter(this.textures.get(COMBAT_SPARK_ECHO_TEXTURE), Phaser.Textures.FilterMode.LINEAR);
     this.combatSparkEchoBursts += 1;
@@ -1188,7 +1219,7 @@ export function combatSparkEcho(this: any, x: number, y: number, scale = 1): any
     });
   }
 
-export function combatWingbeatSurge(this: any, x: number, y: number, scale = 1): any {
+export function combatWingbeatSurge(this: BattleScene, x: number, y: number, scale = 1) {
     if (!this.textures.exists(COMBAT_WINGBEAT_SURGE_TEXTURE)) return;
     setTextureFilter(this.textures.get(COMBAT_WINGBEAT_SURGE_TEXTURE), Phaser.Textures.FilterMode.LINEAR);
     this.combatWingbeatSurgeBursts += 1;
@@ -1216,7 +1247,7 @@ export function combatWingbeatSurge(this: any, x: number, y: number, scale = 1):
     });
   }
 
-export function combatWingbeatDrain(this: any, x: number, y: number, scale = 1): any {
+export function combatWingbeatDrain(this: BattleScene, x: number, y: number, scale = 1) {
     if (!this.textures.exists(COMBAT_WINGBEAT_DRAIN_TEXTURE)) return;
     setTextureFilter(this.textures.get(COMBAT_WINGBEAT_DRAIN_TEXTURE), Phaser.Textures.FilterMode.LINEAR);
     this.combatWingbeatDrainBursts += 1;
@@ -1243,7 +1274,7 @@ export function combatWingbeatDrain(this: any, x: number, y: number, scale = 1):
     });
   }
 
-export function combatMoltShift(this: any, x: number, y: number, scale = 1): any {
+export function combatMoltShift(this: BattleScene, x: number, y: number, scale = 1) {
     if (!this.textures.exists(COMBAT_MOLT_SHIFT_TEXTURE)) return;
     setTextureFilter(this.textures.get(COMBAT_MOLT_SHIFT_TEXTURE), Phaser.Textures.FilterMode.LINEAR);
     this.combatMoltShiftBursts += 1;
@@ -1272,7 +1303,7 @@ export function combatMoltShift(this: any, x: number, y: number, scale = 1): any
     });
   }
 
-export function combatOpenSkyGuard(this: any, x: number, y: number, scale = 1, consume = false): any {
+export function combatOpenSkyGuard(this: BattleScene, x: number, y: number, scale = 1, consume = false) {
     if (!this.textures.exists(COMBAT_OPEN_SKY_GUARD_TEXTURE)) return;
     setTextureFilter(this.textures.get(COMBAT_OPEN_SKY_GUARD_TEXTURE), Phaser.Textures.FilterMode.LINEAR);
     this.combatOpenSkyGuardBursts += 1;
@@ -1300,7 +1331,7 @@ export function combatOpenSkyGuard(this: any, x: number, y: number, scale = 1, c
     });
   }
 
-export function combatOpenSkyExposure(this: any, x: number, y: number, scale = 1): any {
+export function combatOpenSkyExposure(this: BattleScene, x: number, y: number, scale = 1) {
     if (!this.textures.exists(COMBAT_OPEN_SKY_EXPOSURE_TEXTURE)) return;
     setTextureFilter(this.textures.get(COMBAT_OPEN_SKY_EXPOSURE_TEXTURE), Phaser.Textures.FilterMode.LINEAR);
     this.combatOpenSkyExposureBursts += 1;
@@ -1328,7 +1359,7 @@ export function combatOpenSkyExposure(this: any, x: number, y: number, scale = 1
     });
   }
 
-export function combatDefeatBurst(this: any, x: number, y: number): any {
+export function combatDefeatBurst(this: BattleScene, x: number, y: number) {
     if (!this.textures.exists(COMBAT_DEFEAT_BURST_TEXTURE)) return;
     setTextureFilter(this.textures.get(COMBAT_DEFEAT_BURST_TEXTURE), Phaser.Textures.FilterMode.LINEAR);
     this.combatDefeatBurstBursts += 1;
@@ -1370,7 +1401,7 @@ export function combatDefeatBurst(this: any, x: number, y: number): any {
     this.time.delayedCall(160, () => burstImage.destroy());
   }
 
-export function combatVictoryRally(this: any, x = GAME_WIDTH / 2, y = 292): any {
+export function combatVictoryRally(this: BattleScene, x = GAME_WIDTH / 2, y = 292) {
     edgeFlash(this, this.fxLayer, 0xffd37a, 0.3);
     if (!this.textures.exists(COMBAT_VICTORY_RALLY_TEXTURE)) return;
     setTextureFilter(this.textures.get(COMBAT_VICTORY_RALLY_TEXTURE), Phaser.Textures.FilterMode.LINEAR);
@@ -1444,7 +1475,7 @@ export function combatVictoryRally(this: any, x = GAME_WIDTH / 2, y = 292): any 
     });
   }
 
-export function combatVictoryFanfareSigil(this: any, x: number, y: number): any {
+export function combatVictoryFanfareSigil(this: BattleScene, x: number, y: number) {
     if (!this.textures.exists(COMBAT_VICTORY_FANFARE_SIGIL_TEXTURE)) return;
     setTextureFilter(this.textures.get(COMBAT_VICTORY_FANFARE_SIGIL_TEXTURE), Phaser.Textures.FilterMode.LINEAR);
     this.setBattleFxDepth(110);
@@ -1558,7 +1589,7 @@ export function combatVictoryFanfareSigil(this: any, x: number, y: number): any 
     });
   }
 
-export function combatTurnBanner(this: any, text: string, color: string, accent: number): any {
+export function combatTurnBanner(this: BattleScene, text: string, color: string, accent: number) {
     this.combatTurnBannerBursts += 1;
     if (combatPacePreference() !== 'cinematic') return;
     banner(this, this.fxLayer, GAME_WIDTH / 2, 140, text, color, {
@@ -1579,15 +1610,15 @@ export function combatTurnBanner(this: any, text: string, color: string, accent:
     });
   }
 
-export function combatRoostHandoff(this: any, x = 468, y = 382, scale = 1): any {
+export function combatRoostHandoff(this: BattleScene, x = 468, y = 382, scale = 1) {
     this.combatFxModule?.presentCombatRoostHandoff(this, x, y, scale);
   }
 
-export function combatPlayerTurnRally(this: any, x = GAME_WIDTH / 2, y = 276, scale = 1): any {
+export function combatPlayerTurnRally(this: BattleScene, x = GAME_WIDTH / 2, y = 276, scale = 1) {
     this.combatFxModule?.presentCombatPlayerTurnRally(this, x, y, scale);
   }
 
-export function combatWindedGust(this: any, x: number, y: number, scale = 1): any {
+export function combatWindedGust(this: BattleScene, x: number, y: number, scale = 1) {
     if (!this.textures.exists(COMBAT_WINDED_GUST_TEXTURE)) return;
     setTextureFilter(this.textures.get(COMBAT_WINDED_GUST_TEXTURE), Phaser.Textures.FilterMode.LINEAR);
     this.combatWindedGustBursts += 1;
@@ -1614,7 +1645,7 @@ export function combatWindedGust(this: any, x: number, y: number, scale = 1): an
     });
   }
 
-export function combatFlowSurge(this: any, x: number, y: number, scale = 1): any {
+export function combatFlowSurge(this: BattleScene, x: number, y: number, scale = 1) {
     if (!this.textures.exists(COMBAT_FLOW_SURGE_TEXTURE)) return;
     setTextureFilter(this.textures.get(COMBAT_FLOW_SURGE_TEXTURE), Phaser.Textures.FilterMode.LINEAR);
     this.combatFlowSurgeBursts += 1;
@@ -1642,7 +1673,7 @@ export function combatFlowSurge(this: any, x: number, y: number, scale = 1): any
     });
   }
 
-export function combatCleanseBurst(this: any, x: number, y: number, scale = 1): any {
+export function combatCleanseBurst(this: BattleScene, x: number, y: number, scale = 1) {
     if (!this.textures.exists(COMBAT_CLEANSE_BURST_TEXTURE)) return;
     setTextureFilter(this.textures.get(COMBAT_CLEANSE_BURST_TEXTURE), Phaser.Textures.FilterMode.LINEAR);
     this.combatCleanseBurstBursts += 1;
@@ -1669,7 +1700,7 @@ export function combatCleanseBurst(this: any, x: number, y: number, scale = 1): 
     });
   }
 
-export function combatBankCache(this: any, x: number, y: number, scale = 1): any {
+export function combatBankCache(this: BattleScene, x: number, y: number, scale = 1) {
     if (!this.textures.exists(COMBAT_BANK_CACHE_TEXTURE)) return;
     setTextureFilter(this.textures.get(COMBAT_BANK_CACHE_TEXTURE), Phaser.Textures.FilterMode.LINEAR);
     this.combatBankCacheBursts += 1;
@@ -1697,7 +1728,7 @@ export function combatBankCache(this: any, x: number, y: number, scale = 1): any
     });
   }
 
-export function combatSupplyUseBurst(this: any, x: number, y: number, scale = 1): any {
+export function combatSupplyUseBurst(this: BattleScene, x: number, y: number, scale = 1) {
     if (!this.textures.exists(COMBAT_SUPPLY_USE_BURST_TEXTURE)) return;
     setTextureFilter(this.textures.get(COMBAT_SUPPLY_USE_BURST_TEXTURE), Phaser.Textures.FilterMode.LINEAR);
     this.combatSupplyUseBurstBursts += 1;
@@ -1769,7 +1800,7 @@ export function combatSupplyUseBurst(this: any, x: number, y: number, scale = 1)
     });
   }
 
-export function combatThreatCharge(this: any, x: number, y: number, scale = 1): any {
+export function combatThreatCharge(this: BattleScene, x: number, y: number, scale = 1) {
     if (!this.textures.exists(COMBAT_THREAT_CHARGE_TEXTURE)) return;
     setTextureFilter(this.textures.get(COMBAT_THREAT_CHARGE_TEXTURE), Phaser.Textures.FilterMode.LINEAR);
     this.combatThreatChargeBursts += 1;
@@ -1807,7 +1838,7 @@ export function combatThreatCharge(this: any, x: number, y: number, scale = 1): 
     });
   }
 
-export function combatEnemySupportCharge(this: any, x: number, y: number, scale = 1): any {
+export function combatEnemySupportCharge(this: BattleScene, x: number, y: number, scale = 1) {
     if (!this.textures.exists(COMBAT_ENEMY_SUPPORT_CHARGE_TEXTURE)) return;
     setTextureFilter(this.textures.get(COMBAT_ENEMY_SUPPORT_CHARGE_TEXTURE), Phaser.Textures.FilterMode.LINEAR);
     this.combatEnemySupportChargeBursts += 1;
@@ -1855,8 +1886,8 @@ export function combatEnemySupportCharge(this: any, x: number, y: number, scale 
     });
   }
 
-export function combatEnemyAttackTell(this: any, x: number, y: number, scale = 1): any {
-    dangerLine(this, x - 40, y + 10, FLOCK_FX_X + 70, FLOCK_FX_Y + 10, this.combatTimingDelay(ENEMY_ATTACK_WINDUP_MS));
+export function combatEnemyAttackTell(this: BattleScene, x: number, y: number, scale = 1) {
+    dangerLine(this, x - 40, y + 10, FLOCK_FX_X + 70, FLOCK_FX_Y + 10, this.combatTimingDelay(ENEMY_ATTACK_WINDUP_MS), scale >= 1.06);
     if (!this.textures.exists(COMBAT_ENEMY_ATTACK_TELL_TEXTURE)) return;
     setTextureFilter(this.textures.get(COMBAT_ENEMY_ATTACK_TELL_TEXTURE), Phaser.Textures.FilterMode.LINEAR);
     this.combatEnemyAttackTellBursts += 1;
@@ -1915,7 +1946,7 @@ export function combatEnemyAttackTell(this: any, x: number, y: number, scale = 1
     });
   }
 
-export function combatEnemySupportTell(this: any, x: number, y: number, scale = 1): any {
+export function combatEnemySupportTell(this: BattleScene, x: number, y: number, scale = 1) {
     if (!this.textures.exists(COMBAT_ENEMY_SUPPORT_TELL_TEXTURE)) return;
     setTextureFilter(this.textures.get(COMBAT_ENEMY_SUPPORT_TELL_TEXTURE), Phaser.Textures.FilterMode.LINEAR);
     this.combatEnemySupportTellBursts += 1;

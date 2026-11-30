@@ -12,13 +12,23 @@
     <meta property="og:description" content="Lead a flock across a rain-lit city in a tarot-styled roguelike deckbuilder." />
     <meta property="og:image" content="assets/splash/bird-squad-bold-streetwear-splash-v3-gate.webp" />
     <meta name="twitter:card" content="summary_large_image" />
+    <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
     <div id="game-container">
       <div id="boot-shell" aria-live="polite">
-        <div class="boot-title">Bird Squad</div>
-        <div class="boot-line"></div>
-        <div class="boot-support">Desktop + landscape tablet</div>
+        <div class="boot-stage">
+          <div class="boot-scrim" aria-hidden="true"></div>
+          <div class="boot-mark" aria-hidden="true">
+            <div class="boot-mark-bird"></div>
+            <div class="boot-mark-squad"></div>
+          </div>
+          <div class="boot-hud">
+            <div class="boot-title screen-reader-status">Bird Squad</div>
+            <div class="boot-line"></div>
+            <div class="boot-support">Desktop + landscape tablet</div>
+          </div>
+        </div>
       </div>
     </div>
     <section id="portrait-gate" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="portrait-gate-title" aria-describedby="portrait-gate-copy" tabindex="-1">

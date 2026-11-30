@@ -1,6 +1,6 @@
 import { setTextureFilter } from './texture-filter';
 import Phaser from 'phaser';
-import { addUi, addUiIconImage, hideKwTooltip, showKwTooltip, flowHudPresentation, FLOCK_HP_BAR, FLOW_HUD_X_OFFSET, FLOW_HUD_Y_OFFSET, FLOW_HUD_WIDTH, FLOW_HUD_HEIGHT, FLOW_HUD_PIP_OFFSET, FLOW_HUD_PIP_GAP, GAME_WIDTH, KEYSTONE_AT, prefersReducedMotion, uiIconAssets, type UnifiedRunHudData, type UiAdd, type UiIconId } from '../main';
+import { addUi, addUiIconImage, hideKwTooltip, showKwTooltip, FLOCK_HP_BAR, GAME_WIDTH, KEYSTONE_AT, prefersReducedMotion, uiIconAssets, type UnifiedRunHudData, type UiAdd, type UiIconId } from './shared/runtime-bridge';
 import { UI_FIELD, UI_FONT, UI_BOLD, UI_GOLD, UI_DISPLAY_FONT as TOKEN_DISPLAY_FONT, MIN_SUPPORTED_TOUCH_TARGET } from './theme';
 import { canonicalKeyword, keywordIconId } from './keyword-definitions';
 import { renderPracticeBadge, practiceHudOffset } from './practice-session';
@@ -128,14 +128,9 @@ export function renderUnifiedRunHud(
   const hpLeft = FLOCK_HP_BAR.x - FLOCK_HP_BAR.w / 2;
   addUi(addTo, scene.add.rectangle(FLOCK_HP_BAR.x, FLOCK_HP_BAR.y, FLOCK_HP_BAR.w, FLOCK_HP_BAR.h, 0x0e1a12, 0.95)
     .setStrokeStyle(1, 0x000000, 0.5));
-  addUi(addTo, scene.add.rectangle(
-    hpLeft + (FLOCK_HP_BAR.w * hpFrac) / 2,
-    FLOCK_HP_BAR.y,
-    Math.max(2, FLOCK_HP_BAR.w * hpFrac),
-    FLOCK_HP_BAR.h - 6,
-    hpFrac > 0.34 ? 0x4fa777 : 0xe2b24a,
-    0.95
-  ));
+  const barW = FLOCK_HP_BAR.w * hpFrac, barH = FLOCK_HP_BAR.h - 6;
+  addUi(addTo, scene.add.rectangle(hpLeft + barW / 2, FLOCK_HP_BAR.y, Math.max(2, barW), barH, hpFrac > 0.34 ? 0x4fa777 : 0xe2b24a, 0.95));
+  if (hpFrac > 0.02) addUi(addTo, scene.add.rectangle(hpLeft + barW / 2, FLOCK_HP_BAR.y - barH * 0.26, Math.max(2, barW - 2), Math.max(2, barH * 0.36), 0xffffff, 0.16));
   if (data.context !== 'battle') addUi(addTo, scene.add.rectangle(FLOCK_HP_BAR.x, FLOCK_HP_BAR.y,
     FLOCK_HP_BAR.w, FLOCK_HP_BAR.h, 0, 0).setStrokeStyle(1, 0x49606d, 0.8)
     .setName('combat-cohesion-gauge-frame'));
@@ -145,8 +140,13 @@ export function renderUnifiedRunHud(
     const currentX = hpLeft + FLOCK_HP_BAR.w * hpFrac;
     const afterX = hpLeft + FLOCK_HP_BAR.w * afterFrac;
     const riskW = Math.max(2, currentX - afterX);
-    addUi(addTo, scene.add.rectangle(afterX + riskW / 2, FLOCK_HP_BAR.y, riskW, FLOCK_HP_BAR.h - 6, 0x913f3e, 0.8)
-      .setName('combat-incoming-forecast-risk'));
+    const riskBar = scene.add.rectangle(afterX + riskW / 2, FLOCK_HP_BAR.y, riskW, FLOCK_HP_BAR.h - 6, incoming.afterHp <= 0 ? 0xb53c3b : 0x913f3e, 0.84)
+      .setName('combat-incoming-forecast-risk');
+    addUi(addTo, riskBar);
+    if (incoming.afterHp <= 0 && !prefersReducedMotion()) {
+      scene.tweens.add({ targets: riskBar, alpha: 0.48, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      riskBar.once(Phaser.GameObjects.Events.DESTROY, () => scene.tweens.killTweensOf(riskBar));
+    }
     const riskHatch = scene.add.graphics().setName('combat-incoming-forecast-hatch');
     riskHatch.lineStyle(1, 0xffc6ae, 0.42);
     for (let hatchX = afterX + 3; hatchX < currentX - 3; hatchX += 8) {
@@ -169,27 +169,16 @@ export function renderUnifiedRunHud(
         .setStrokeStyle(battleHud ? 0 : 1, 0xff6f6f, 0.7)
         .setName('combat-incoming-forecast-frame-fallback'));
     }
-    const forecastMath = `${incoming.uncertainty?.length ? 'Est. ' : ''}${incoming.hpLoss} Cohesion at risk`;
+    const est = incoming.uncertainty?.length ? 'Est. ' : '';
+    const forecastMath = `${est}${incoming.hpLoss} Cohesion at risk`;
     const forecastLabel = scene.add.text(fx, fy, battleHud
-      ? `${incoming.uncertainty?.length ? 'Est. ' : ''}−${incoming.hpLoss} HP · ${incoming.afterHp} left`
+      ? `${est}−${incoming.hpLoss} HP · ${incoming.afterHp} left`
       : `${forecastMath}\n${incoming.afterHp} Cohesion left`, {
-      fontFamily: UI_FONT,
-      fontSize: battleHud ? '19px' : '13px',
-      fontStyle: UI_BOLD,
-      color: '#ffe5dd',
-      stroke: '#180807',
-      strokeThickness: battleHud ? 0 : 3,
-      resolution: 2,
-      align: 'center',
-      lineSpacing: 0,
-      maxLines: 2
+      fontFamily: UI_FONT, fontSize: battleHud ? '19px' : '13px', fontStyle: UI_BOLD, color: '#ffe5dd',
+      stroke: '#180807', strokeThickness: battleHud ? 0 : 3, resolution: 2, align: 'center', maxLines: 2
     }).setOrigin(0.5).setName('combat-incoming-forecast-label')
       .setData('fullText', `${forecastMath}; ${incoming.afterHp} Cohesion left`);
-    // Keep the actionable loss legible in its lane. The complete remaining-HP
-    // projection is also available in the Roost detail tooltip.
-    if (battleHud && forecastLabel.width > 188) {
-      forecastLabel.setText(`${incoming.uncertainty?.length ? 'Est. ' : ''}−${incoming.hpLoss} HP`);
-    }
+    if (battleHud && forecastLabel.width > 188) forecastLabel.setText(`${est}−${incoming.hpLoss} HP`);
     addUi(addTo, forecastLabel);
   }
   const flockIcon = addUiIconImage(scene, 'flock-heart', hpLeft, FLOCK_HP_BAR.y + 1, 28);
@@ -235,39 +224,6 @@ export function renderUnifiedRunHud(
     }), metric.label);
     contextualX += metric.width + 8;
   });
-
-  if ((data.flowMax ?? 0) > 0) {
-    const flow = data.flow ?? 0;
-    const flowMax = data.flowMax ?? 0;
-    const flowPreview = Math.min(flowMax, flow + (data.flowPreview ?? 0));
-    const [flowStatus, flowAccent, flowStatusColor, flowFill] = flowHudPresentation(flow, flowMax, flowPreview, data.statusLabel, data.incoming);
-    const flowY = FLOCK_HP_BAR.y + FLOW_HUD_Y_OFFSET;
-    const flowX = hpLeft + FLOCK_HP_BAR.w + FLOW_HUD_X_OFFSET;
-    addUi(addTo, scene.add.rectangle(flowX, flowY, FLOW_HUD_WIDTH, FLOW_HUD_HEIGHT, flowFill, 0.96)
-      .setStrokeStyle(1, flowAccent, battleHud ? 0.3 : 0.88)
-      .setName('combat-flow-rail'));
-    addUi(addTo, scene.add.text(flowX - 178, flowY, `Flow ${flow}/${flowMax}`, {
-      fontFamily: UI_FONT, fontSize: '19px', fontStyle: UI_BOLD, color: '#dffbff', resolution: 2
-    }).setOrigin(0, 0.5).setName('combat-flow-value'));
-    const pipStart = flowX + FLOW_HUD_PIP_OFFSET;
-    for (let i = 0; i < flowMax; i += 1) {
-      const filled = i < flow;
-      const preview = !filled && i < flowPreview;
-      addUi(addTo, scene.add.circle(pipStart + i * FLOW_HUD_PIP_GAP, flowY, filled ? 5.5 : preview ? 5 : 4.5, filled ? UI_FIELD.cyan : preview ? UI_FIELD.gold : 0x253845, filled ? 1 : preview ? 0.94 : 0.68)
-        .setStrokeStyle(1, filled ? 0xdffbff : preview ? 0xffe7a8 : 0x07101a, 0.8)
-        .setName(preview ? 'combat-flow-preview-pip' : 'combat-flow-pip'));
-    }
-    addUi(addTo, scene.add.text(flowX + 178, flowY, flowStatus, {
-      fontFamily: UI_FONT,
-      fontSize: '19px',
-      fontStyle: UI_BOLD,
-      color: flowStatusColor,
-      resolution: 2,
-      fixedWidth: 150,
-      align: 'right',
-      maxLines: 1
-    }).setOrigin(1, 0.5).setName('combat-flow-status'));
-  }
 
   addUi(addTo, scene.add.rectangle(650, FLOCK_HP_BAR.y + 1, 1, 38, 0x49606d, 0.55));
 

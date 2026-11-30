@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { currentPose, motion, renderPose, wallNow } from './kit';
+import { clamp01, currentPose, motion, renderPose, wallNow } from './kit';
 
 /**
  * Depth for the shared quiet button: a bevel, a hover glow and a press that
@@ -10,20 +10,20 @@ import { currentPose, motion, renderPose, wallNow } from './kit';
  */
 
 type Hit = Phaser.GameObjects.Rectangle;
-interface Dressed { hit: Hit; bevel: Phaser.GameObjects.Graphics; signature: string; pressedUntil: number; press?: () => void }
+interface Dressed { hit: Hit; bevel: Phaser.GameObjects.Graphics; signature: string; pressedUntil: number; hover: number; press?: () => void }
 
-const PRESS_MS = 120;
+const PRESS_MS = 120, HOVER_MS = 100;
 const GLOW: Record<string, number> = { primary: 0xffd98a, destructive: 0xff8f84 };
 const dressed = new WeakMap<Phaser.Scene, { pending: Hit[]; live: Dressed[] }>();
 
 function draw(entry: Dressed, pressed: boolean) {
-  const { hit, bevel } = entry;
+  const { hit, bevel, hover } = entry;
   const enabled = hit.getData('enabled') !== false;
-  const hovered = Boolean(hit.getData('hovered')), focused = Boolean(hit.getData('focused'));
   // A resting utility control is deliberately invisible: no surface, no bevel.
   const flat = hit.fillAlpha < 0.5 || !enabled;
   const kind = String(hit.getData('controlKind'));
-  const signature = [flat, hovered, focused, pressed, kind, hit.width, hit.height].join();
+  const step = Math.round(hover * 20);
+  const signature = [flat, step, pressed, kind, hit.width, hit.height].join();
   if (signature === entry.signature) return;
   entry.signature = signature;
   bevel.clear();
@@ -38,10 +38,11 @@ function draw(entry: Dressed, pressed: boolean) {
     bevel.fillRoundedRect(left + 1, top + 1, w - 2, h - 2, radius);
     return;
   }
-  if ((hovered || focused) && motion() !== 'lean') {
+  const hMix = step / 20;
+  if (hMix > 0 && motion() !== 'lean') {
     const glow = GLOW[kind] ?? 0x77d9df;
-    [[3, 0.2], [6, 0.11], [10, 0.05]].forEach(([spread, alpha]) => {
-      bevel.lineStyle(3, glow, alpha);
+    [[3, 0.22], [6, 0.12], [10, 0.055]].forEach(([spread, alpha]) => {
+      bevel.lineStyle(3, glow, alpha * hMix);
       bevel.strokeRoundedRect(left - spread, top - spread, w + spread * 2, h + spread * 2, radius + spread);
     });
   }
@@ -49,9 +50,9 @@ function draw(entry: Dressed, pressed: boolean) {
   bevel.fillStyle(0x000000, 0.42);
   bevel.fillRoundedRect(left + 2, top + h - 3, w - 4, 6, { tl: 0, tr: 0, bl: radius, br: radius });
   // Light from above: a soft sheen over the top half and a bright top edge.
-  bevel.fillStyle(0xffffff, kind === 'primary' ? 0.1 : 0.05);
+  bevel.fillStyle(0xffffff, (kind === 'primary' ? 0.1 : 0.05) + 0.048 * hMix);
   bevel.fillRoundedRect(left + 2, top + 2, w - 4, h * 0.46, { tl: radius - 1, tr: radius - 1, bl: 0, br: 0 });
-  bevel.lineStyle(1, 0xffffff, kind === 'primary' ? 0.5 : 0.22);
+  bevel.lineStyle(1, 0xffffff, (kind === 'primary' ? 0.5 : 0.22) + 0.25 * hMix);
   bevel.lineBetween(left + radius, top + 1.5, left + w - radius, top + 1.5);
   bevel.lineStyle(1, 0x000000, 0.4);
   bevel.lineBetween(left + radius, top + h - 1.5, left + w - radius, top + h - 1.5);
@@ -63,7 +64,7 @@ function adopt(scene: Phaser.Scene, hit: Hit, live: Dressed[]) {
   const parent = hit.parentContainer;
   if (parent) parent.addAt(bevel, parent.getIndex(hit) + 1);
   else scene.children.moveTo(bevel, scene.children.getIndex(hit) + 1);
-  const entry: Dressed = { hit, bevel, signature: '', pressedUntil: 0 };
+  const entry: Dressed = { hit, bevel, signature: '', pressedUntil: 0, hover: 0 };
   hit.setData('bevel', bevel);
   const label = hit.getData('labelObject') as Phaser.GameObjects.Text | undefined;
   const sink = () => (entry.pressedUntil > wallNow() ? 2 : 0);
@@ -92,7 +93,7 @@ export function dressButtons(scene: Phaser.Scene) {
   const state = { pending: [] as Hit[], live: [] as Dressed[] };
   dressed.set(scene, state);
   const queue = (hit: Hit) => state.pending.push(hit);
-  let lastDown = scene.input?.activePointer?.downTime ?? 0;
+  let lastDown = scene.input?.activePointer?.downTime ?? 0, lastNow = wallNow();
   const sync = () => {
     // Adopt at render time: by then the caller has parented the new button.
     if (state.pending.length) state.pending.splice(0).forEach(hit => adopt(scene, hit, state.live));
@@ -107,9 +108,12 @@ export function dressButtons(scene: Phaser.Scene) {
         state.live.find(entry => entry.hit === over[0])?.press?.();
       }
     }
-    const now = wallNow();
+    const now = wallNow(), step = Math.min(64, Math.max(0, now - lastNow)) / HOVER_MS, full = motion() === 'full';
+    lastNow = now;
     for (const entry of state.live) {
       const { hit, bevel } = entry;
+      const hot = hit.getData('enabled') !== false && (Boolean(hit.getData('hovered')) || Boolean(hit.getData('focused'))) ? 1 : 0;
+      entry.hover = full ? clamp01(entry.hover + (hot ? step : -step)) : hot;
       if (bevel.x !== hit.x || bevel.y !== hit.y) bevel.setPosition(hit.x, hit.y);
       if (bevel.visible !== hit.visible) bevel.setVisible(hit.visible);
       if (bevel.depth !== hit.depth) bevel.setDepth(hit.depth);
