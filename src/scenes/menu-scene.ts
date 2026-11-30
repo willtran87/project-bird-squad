@@ -149,7 +149,7 @@ export class MenuScene extends Phaser.Scene implements FlywaySceneHost {
       window.setTimeout(() => bootShell.remove(), 240);
     }
 
-    renderAudioToggleControl(this, () => {}, 48, 42);
+    renderAudioToggleControl(this, () => {}, 48, 38);
     this.menuFocusTargets.set('howToPlay', this.renderTopUtilityButton(GAME_WIDTH - 536, 42, 'How to Play', 'howToPlay', () => this.openHelpOverlay()));
     this.menuFocusTargets.set('settings', this.renderTopUtilityButton(GAME_WIDTH - 388, 42, 'Settings', 'settings', () => this.openSettingsOverlay()));
     const setupStart = this.children.list.length;

@@ -696,13 +696,13 @@ export function refreshBattleHandSelection(
 function renderCombatCardDossier(context: BattleHandPreviewContext) {
   if (!context.onInspect) throw new Error('Missing card inspection action.');
   const { scene: s, fontFamily, boldFontStyle } = context, res = DECISION_UI.resolution;
-  const hit = s.add.rectangle(69, 33, 138, MIN_SUPPORTED_TOUCH_TARGET, 0x0e1f2b, 0.98)
+  const hit = s.add.rectangle(62, 33, 124, MIN_SUPPORTED_TOUCH_TARGET, 0x0e1f2b, 0.98)
     .setStrokeStyle(1.2, 0xc9b079, 0.86).setInteractive({ useHandCursor: true }).setName('combat-card-inspect-hit');
   hit.on('pointerover', () => hit.setStrokeStyle(2, DECISION_UI.accent, 1))
     .on('pointerout', () => hit.setStrokeStyle(1.2, 0xc9b079, 0.86)).on('pointerdown', context.onInspect);
-  const container = s.add.container(14, 472, [hit,
-    s.add.text(69, 9, 'Full rules', { fontFamily, fontSize: '21px', fontStyle: boldFontStyle, color: '#fff1d2', resolution: res }).setOrigin(0.5, 0),
-    s.add.text(69, 39, context.inspectLabel ?? 'Help', { fontFamily, fontSize: '18px', color: DECISION_UI.secondary, resolution: res }).setOrigin(0.5, 0).setName('combat-card-inspect-shortcut'),
+  const container = s.add.container(26, 472, [hit,
+    s.add.text(62, 9, 'Full rules', { fontFamily, fontSize: '21px', fontStyle: boldFontStyle, color: '#fff1d2', resolution: res }).setOrigin(0.5, 0),
+    s.add.text(62, 39, context.inspectLabel ?? 'Help', { fontFamily, fontSize: '18px', color: DECISION_UI.secondary, resolution: res }).setOrigin(0.5, 0).setName('combat-card-inspect-shortcut'),
   ]).setName('combat-card-inspect-control');
   context.target.add(container);
   return container;

@@ -811,7 +811,7 @@ export function dressTitlePolish(scene: MenuScene) {
           .lineStyle(bw, bc, ba).strokeRoundedRect(x, y, w, h, r);
       };
       grad(0, 0, 1280, 84, 0x030710, 0x030710, 0.56);
-      u.fillStyle(0x07101c, 0.74).fillCircle(48, 42, 26).lineStyle(1, 0xc9b079, 0.48).strokeCircle(48, 42, 26);
+      u.fillStyle(0x07101c, 0.74).fillCircle(48, 38, 26).lineStyle(1, 0xc9b079, 0.48).strokeCircle(48, 38, 26);
 
       const px = 96, pw = 328, py = saved ? 298 : 374, ph = saved ? 398 : 252;
       plaque(px, py, pw, ph, 12, 0x060f1b, 0.78, 0xd8bc77, 0.72);

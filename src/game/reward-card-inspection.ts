@@ -1283,10 +1283,10 @@ export function renderMarketCategoryTabs(
     ['services', 'Services'],
   ];
   tabs.forEach(([id, label], index) => {
-    const x = 553 + index * 189;
+    const x = 550 + index * 188;
     const selected = scene.marketCategory === id;
     const accent = accents[index];
-    const visual = scene.add.rectangle(x, top + 90, 168, 38, selected ? 0x162b3e : 0x08131f, 0.96)
+    const visual = scene.add.rectangle(x, top + 90, 164, 38, selected ? 0x162b3e : 0x08131f, 0.96)
       .setStrokeStyle(selected ? 1.6 : 1, selected ? accent : 0x526e7f, selected ? 0.96 : 0.48)
       .setName('market-category-tab');
     scene.add.text(x, top + 90, label, {
@@ -1296,7 +1296,7 @@ export function renderMarketCategoryTabs(
       fontStyle: 'bold',
       color: selected ? '#fff0c7' : '#bfd2df',
     }).setOrigin(0.5).setName('market-category-tab');
-    const hit = scene.add.rectangle(x, top + 90, 168, touchTarget, 0x020409, 0.001)
+    const hit = scene.add.rectangle(x, top + 90, 164, touchTarget, 0x020409, 0.001)
       .setInteractive({ useHandCursor: true })
       .setName('market-category-tab-hit')
       .setData('label', label);
@@ -1714,8 +1714,8 @@ export function renderWaymarkRewardChoice(context: Pick<RewardCeremonyRenderCont
   label(x - 126, 354, waymark.description, UI_TYPE.primary, 252, '#e7eef7', 6, 'reward-waymark-effect');
   label(x - 124, 516, build.notes[0].replace(/^[+!]\s*/, ''), UI_TYPE.secondary, 248, '#a9c6d5', 2, 'reward-waymark-build-observation');
   for (const inspect of [true, false]) {
-    const cx = x + (inspect ? -74 : 74);
-    const button = quietButton(scene, { x: cx, y: 595, width: 136,
+    const cx = x + (inspect ? -70 : 63);
+    const button = quietButton(scene, { x: cx, y: 595, width: inspect ? 116 : 132,
       label: inspect ? 'Read' : waymark.armed ? 'Confirm' : 'Select',
       name: inspect ? 'reward-waymark-inspect-hit' : 'reward-waymark-hit',
       kind: !inspect && (waymark.focused || waymark.armed) ? 'primary' : 'secondary',
@@ -1768,9 +1768,9 @@ export function renderCombatRewardFallback(scene: BattleScene) {
     renderRewardInspectButton({
       scene,
       target,
-      x: x - 72,
+      x: x - 76,
       y: 586,
-      width: 112,
+      width: 104,
       label: 'Read',
       fontSize: UI_TYPE.primary,
       accent: view.accent,
@@ -1779,7 +1779,7 @@ export function renderCombatRewardFallback(scene: BattleScene) {
       enabled,
       onInspect: () => scene.openRewardCardInspection(view.id),
     });
-    const take = quietButton(scene, { x: x + 62, y: 586, width: 132,
+    const take = quietButton(scene, { x: x + 56, y: 586, width: 144,
       label: view.armed ? 'Confirm' : 'Select', name: 'reward-card-take-hit', enabled,
       kind: view.focused || view.armed ? 'primary' : 'secondary', focused: view.focused,
       onActivate: () => scene.requestRewardChoice(view.id) });
@@ -2101,7 +2101,7 @@ export function syncRewardCardInspection(scene: BattleScene, chrome: {
     fontFamily: UI_FONT, fontSize: `${size}px`, resolution: 2, color, wordWrap: { width: 394 }, lineSpacing: 3,
   }), 3).setName('reward-deck-impact-text').setData('fullText', text));
   row(18, 'YOUR FLIGHT / BEFORE → AFTER', UI_TYPE.secondary, UI_CYAN);
-  row(58, `Deck: ${impact.deckBefore} → ${impact.deckAfter} cards`, UI_TYPE.primary, UI_GOLD);
+  row(58, `Deck: ${impact.deckBefore} > ${impact.deckAfter} cards`, UI_TYPE.primary, UI_GOLD);
   row(94, `Base hand target: ${impact.handBefore} → ${impact.handAfter}`, UI_TYPE.primary, '#f4f8fb');
   row(140, impact.deckAfter > impact.deckBefore
     ? 'More cards share the draw pool. Passive gains apply even before this card is drawn.'
