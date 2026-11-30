@@ -248,8 +248,8 @@ export function renderMarketSectionHeader(this: RouteScene, x: number, y: number
 
 export function renderMarketVendorTitle(this: RouteScene, frame: { cx: number; top: number }) {
     const catalog = this.marketCategory === 'catalog';
-    const x = catalog ? frame.cx : 880;
-    const y = catalog ? frame.top + 38 : 124;
+    const x = catalog ? frame.cx : 882;
+    const y = catalog ? frame.top + 38 : 123;
     const w = 408;
     const h = 48;
     const key = uiIconAssets['market-vendor-title-plaque'].key;
@@ -262,7 +262,7 @@ export function renderMarketVendorTitle(this: RouteScene, frame: { cx: number; t
         .setName('market-vendor-title-plaque');
       this.add.rectangle(x, y + 1, w - 48, h - 14, 0x020409, 0.14);
     } else {
-      this.add.rectangle(x, y, catalog ? 642 : 654, 64, 0x0b151f, 0.98)
+      this.add.rectangle(x, y, catalog ? 642 : 648, 64, 0x0b151f, 0.98)
         .setStrokeStyle(1.2, 0xc9b079, 0.62)
         .setName('market-vendor-title-surface');
     }
@@ -341,11 +341,11 @@ export function renderMarketSceneBackdrop(this: RouteScene, frame: { left: numbe
 
 export function renderMarketVendor(this: RouteScene, frame: { left: number; top: number; bottom: number }) {
     const catalog = this.marketCategory === 'catalog';
-    const x = catalog ? frame.left + 90 : 508;
-    const y = catalog ? frame.bottom : 160;
+    const x = catalog ? frame.left + 90 : 510;
+    const y = catalog ? frame.bottom : 164;
     const shopkeeperKey = MARKET_KIT_ASSETS.shopkeeper.key;
     if (!catalog) {
-      this.add.rectangle(508, 124, 78, 76, 0x091521, 0.98)
+      this.add.rectangle(510, 123, 88, 84, 0x091521, 0.98)
         .setStrokeStyle(1.4, 0xd8bc77, 0.78)
         .setDepth(19);
     }
@@ -361,7 +361,7 @@ export function renderMarketVendor(this: RouteScene, frame: { left: number; top:
         .setAlpha(1)
         .setDepth(20);
       vendor.setName('market-vendor-shopkeeper');
-      this.fitImageInside(vendor, catalog ? 300 : 72, catalog ? 460 : 72);
+      this.fitImageInside(vendor, catalog ? 300 : 84, catalog ? 460 : 84);
       if (catalog && !prefersReducedMotion()) this.animateMarketVendorIdle(vendor);
       return;
     }

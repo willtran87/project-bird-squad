@@ -3397,11 +3397,8 @@ export class CodexScene extends Phaser.Scene {
   }
 
   private renderCodexCloseControl(x: number, y: number, onClick: () => void) {
-    // Callers reserve the old compact icon center; keep the wider word label
-    // cleanly inset inside that same panel's right/top edges.
-    x -= 32; y += 14;
     this.detailClosePoint = { x, y };
-    const hit = quietButton(this, { x, y, width: 96, label: 'Back',
+    const hit = quietButton(this, { x, y, width: 80, label: 'Back',
       name: 'codex-detail-close-hit', kind: 'secondary', focused: this.overlayAction === 'codex-detail-close-hit', onActivate: onClick });
     this.root.add([hit, hit.getData('labelObject')]);
   }
@@ -3811,7 +3808,7 @@ export class CodexScene extends Phaser.Scene {
         this.root.add([hit, hit.getData('labelObject')]);
       }
     }
-    this.renderCodexCloseControl(right - 28, top + 28, close);
+    this.renderCodexCloseControl(right - 48, top + 38, close);
   }
 
   private cardAccent(card: Card) {
@@ -4537,7 +4534,7 @@ export class CodexScene extends Phaser.Scene {
         this.root.add([hit, hit.getData('labelObject')]);
       }
     }
-    this.renderCodexCloseControl(right - 26, top + 26, close);
+    this.renderCodexCloseControl(right - 48, top + 38, close);
   }
 
   private renderWaymarkThumb(layer: Phaser.GameObjects.Container, mark: RuntimeRouteMark, cx: number, cy: number) {
@@ -4696,7 +4693,7 @@ export class CodexScene extends Phaser.Scene {
         this.root.add([hit, hit.getData('labelObject')]);
       }
     }
-    this.renderCodexCloseControl(right - 26, top + 26, close);
+    this.renderCodexCloseControl(right - 48, top + 38, close);
   }
 
   private fittedTextureSize(key: string, maxW: number, maxH: number) {
@@ -5648,6 +5645,6 @@ export class CodexScene extends Phaser.Scene {
       this.renderCodexScrollCue(right - 64, mBottom - 18, this.detailScroll >= this.detailMaxScroll);
     }
 
-    this.renderCodexCloseControl(right - 26, mTop + 26, closeDetail);
+    this.renderCodexCloseControl(right - 48, mTop + 38, closeDetail);
   }
 }

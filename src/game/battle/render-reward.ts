@@ -243,9 +243,9 @@ function renderCard(
       wordWrap: { width: 240, useAdvancedWrap: true }, lineSpacing: 2,
     }), 2).setName('reward-preen-change').setData('fullText', change).setData('cardId', card.id));
   }
-  renderRewardInspectButton({ scene, target, x: x - 69, y: 586, width: 126, label: 'Read',
+  renderRewardInspectButton({ scene, target, x: x - 76, y: 586, width: 104, label: 'Read',
     accent: card.accent, fontFamily, boldFontStyle, enabled: inspectEnabled, onInspect: () => context.onCardInspect(card.id) });
-  const take = quietButton(scene, { x: x + 69, y: 586, width: 126,
+  const take = quietButton(scene, { x: x + 56, y: 586, width: 144,
     label: card.armed ? 'Confirm' : 'Select', name: 'reward-card-take-hit', enabled: inspectEnabled,
     kind: card.focused || card.armed ? 'primary' : 'secondary', focused: card.focused,
     onActivate: () => context.onCardSelect(card.id) }).setData('cardId', card.id).setData('disabled', !inspectEnabled);

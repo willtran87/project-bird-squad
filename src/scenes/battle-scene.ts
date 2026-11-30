@@ -4314,7 +4314,7 @@ private playBattleIntro(onComplete?: () => void) {
     if (!rewardMode && !retentionActive && this.isGuidedFirstCombat()) return;
     if (!rewardMode && !retentionActive && !this.isGuidedFirstCombat() && (this.cardsPlayedThisTurn > 0 || Boolean(this.selectedInstanceId))) return;
     const armedReward = rewardMode && Boolean(this.rewardChoiceArmedId || this.rewardSkipArmed);
-    const y = rewardMode ? 193 : 112;
+    const y = rewardMode ? (this.rewardPresentationReady() ? 193 : 213) : 112;
     const format = (mode: 'pointer' | 'keyboard' | 'controller') => {
       if (!rewardMode) return retentionActive
         ? retainInputHint(retention?.count ?? 0, retention?.cards.map(card => displayName(card)) ?? [], controlBindingLabel('roost'))
