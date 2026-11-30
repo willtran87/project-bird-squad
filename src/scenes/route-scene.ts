@@ -1746,10 +1746,14 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
   }
 
   private renderRouteMap() {
-    const inspect = quietButton(this, { x: 1128, y: 174, width: 184, label: 'Inspect map',
-      name: 'route-map-inspect', kind: 'secondary', onActivate: () => this.openMapInspection() });
-    bindChoiceHint(this, inspect.getData('labelObject'), mode => mode === 'controller' ? 'Inspect · LB'
-      : mode === 'keyboard' ? `Inspect · ${controlActionForCode('KeyI') ? 'F2' : 'I'}` : 'Inspect map');
+    if (!this.pauseOverlayOpen && !this.settingsOverlayOpen && !this.confirmExitOpen
+      && !this.deckOverlayOpen && !this.flockOverlayOpen && !this.waymarkDrawerOpen && !this.supplyDrawerOpen) {
+      const inspectY = this.supplyFeedback.length ? 174 : 111;
+      const inspect = quietButton(this, { x: 1136, y: inspectY, width: 196, label: 'Inspect map',
+        name: 'route-map-inspect', kind: 'secondary', onActivate: () => this.openMapInspection() });
+      bindChoiceHint(this, inspect.getData('labelObject'), mode => mode === 'controller' ? 'Inspect · LB'
+        : mode === 'keyboard' ? `Inspect · ${controlActionForCode('KeyI') ? 'F2' : 'I'}` : 'Inspect map');
+    }
     const onChosenPath = new Set(this.runState.completedRouteNodeIds);
     const previewEdges = this.routePreviewEdges();
     const nodes = currentMap().nodes.map((node) => {
@@ -2079,7 +2083,7 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
     x = Phaser.Math.Clamp(x, width / 2 + 8, GAME_WIDTH - width / 2 - 8);
     y = Phaser.Math.Clamp(y, height / 2 + 8, GAME_HEIGHT - height / 2 - 8);
     container.add(this.add.rectangle(x, y, width, height, 0x05161f, 0.98)
-      .setStrokeStyle(1, UI_FIELD.green, 0.7).setName('route-commit-tooltip-frame'));
+      .setStrokeStyle(1.2, UI_FIELD.gold, 0.78).setName('route-commit-tooltip-frame'));
     container.add(text.setPosition(x, y));
     return container;
   }

@@ -743,10 +743,10 @@ export function renderPauseMenuOverlay(
     scene.registry.set(returnFocusKey, 1);
     options.onSettings!();
   } : undefined;
-  addAction(640, frame.top + 368, 300, 'Resume', options.onResume, true, 'ui.cancel');
-  if (settings) addAction(540, frame.top + 440, 170, 'Settings', settings);
-  addAction(options.onSettings ? 740 : 640, frame.top + 440, 170, 'Main Menu', options.onMenu, false, 'ui.confirm');
-  if (options.onAbandon) addAction(640, frame.top + 516, 220,
+  addAction(640, frame.top + 368, 348, 'Resume', options.onResume, true, 'ui.cancel');
+  if (settings) addAction(550, frame.top + 440, 168, 'Settings', settings);
+  addAction(options.onSettings ? 730 : 640, frame.top + 440, options.onSettings ? 168 : 348, 'Main Menu', options.onMenu, false, 'ui.confirm');
+  if (options.onAbandon) addAction(640, frame.top + 516, 348,
     memoryStorageSessionActive() ? 'End Practice…' : 'Abandon Flight…', options.onAbandon).setName('pause-abandon-hit');
   const initialIndex = scene.registry.get(returnFocusKey) ?? 0;
   bindActionFocus(scene, lifecycle, actions, action(options.onResume), {
@@ -833,7 +833,7 @@ export function renderSettingsMenuOverlay(
     fontSize: '40px',
     color: UI_FIELD.text,
   }));
-  renderQuietMenuButton(scene, addTo, frame.right - 66, frame.top + 58, 104, 'Close', () => { birdAudio.play('ui.cancel'); dismissSettingsOverlay(); });
+  renderQuietMenuButton(scene, addTo, frame.right - 92, frame.top + 66, 128, 'Close', () => { birdAudio.play('ui.cancel'); dismissSettingsOverlay(); });
 
   const applyHint = addUi(addTo, scene.add.text(frame.left + 108, frame.top + 120, '', {
     fontFamily: UI_FONT, fontSize: UI_TYPE.secondary, color: UI_SOFT,
@@ -1321,7 +1321,7 @@ export function renderSettingsMenuOverlay(
     align: 'center', fixedWidth: 1040,
   }).setOrigin(0.5).setName('system-settings-navigation-hint'));
   setFocus(focusIndex);
-  renderQuietMenuButton(scene, addTo, frame.left + 226, frame.bottom - 72, 190, scene.scale.isFullscreen ? 'Windowed' : 'Full Screen', () => {
+  renderQuietMenuButton(scene, addTo, frame.left + 226, frame.bottom - 72, 280, scene.scale.isFullscreen ? 'Windowed' : 'Full Screen', () => {
     dependencies.playUiSound('confirm');
     options.onToggleFullscreen();
   });
@@ -1682,11 +1682,11 @@ export function renderHowToPlayOverlay(
     : 'Build a flock. Find your rhythm. Make every choice count.', {
     fontFamily: UI_FONT, fontSize: UI_TYPE.primary, color: UI_SOFT, wordWrap: { width: 940 },
   }).setResolution(2).setName('guide-download-status'));
-  const close = renderQuietMenuButton(scene, addTo, frame.right - 66, 88, 104, 'Close',
+  const close = renderQuietMenuButton(scene, addTo, frame.right - 96, 94, 132, 'Close',
     () => { birdAudio.play('ui.cancel'); options.onClose(); });
   const pageLabel = termsPage ? 'Core loop' : 'Key terms';
   const pageToggle = options.onPage
-    ? renderQuietMenuButton(scene, addTo, frame.right - 226, 88, 180, pageLabel,
+    ? renderQuietMenuButton(scene, addTo, frame.right - 258, 94, 168, pageLabel,
       () => options.onPage?.(termsPage ? 'loop' : 'terms'))
     : undefined;
   pageToggle?.setData('page', termsPage ? 'terms' : 'loop');
@@ -1710,11 +1710,11 @@ export function renderHowToPlayOverlay(
   renderHowToPlayTips(scene, addTo, frame, tips);
 
   const guideLabel = options.guide.enabled && !options.guide.completed ? 'Skip Guide' : 'Replay Guide';
-  const guide = renderQuietMenuButton(scene, addTo, options.onPractice ? 790 : frame.cx, frame.bottom - 42, 190, guideLabel, options.onGuideAction);
+  const guide = renderQuietMenuButton(scene, addTo, options.onPractice ? 764 : frame.cx, frame.bottom - 42, 232, guideLabel, options.onGuideAction);
   const actions = [{ hit: guide, label: guideLabel, run: options.onGuideAction }, { hit: close, label: 'Close', run: options.onClose }];
   if (pageToggle) actions.push({ hit: pageToggle, label: pageLabel, run: () => options.onPage?.(termsPage ? 'loop' : 'terms') });
   if (options.onPractice) {
-    const practice = renderQuietMenuButton(scene, addTo, 500, frame.bottom - 42, 230, 'Practice lessons', options.onPractice, true);
+    const practice = renderQuietMenuButton(scene, addTo, 516, frame.bottom - 42, 232, 'Practice lessons', options.onPractice, true);
     actions.unshift({ hit: practice, label: 'Practice lessons', run: options.onPractice });
   }
   bindActionFocus(scene, lifecycle, actions, options.onClose, { exclusive: true, initialIndex: options.initialFocus });

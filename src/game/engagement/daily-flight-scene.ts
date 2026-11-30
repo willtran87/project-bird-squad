@@ -10,7 +10,7 @@ import { createInitialRunState, loadActiveRun, recoverFinishedRun } from '../sha
 import { playUiSound } from '../shared/ui-helpers';
 import { dailyBestFor, dailyDateKey, dailyDateLabel, dailyHistory, dailyLeaderId, dailySeed, type DailyBest } from './daily-flight';
 import { SCORE_RULES } from './run-facts';
-import { C, LINE, PLATE, backdrop, collect, display, enter, fit, label, leaderAccent, leaderPortrait, leaderUnlocked, syncDaily, thousands, whenLoaded } from './ui';
+import { C, LINE, PLATE, backdrop, collect, cornerBrackets, display, enter, fit, label, leaderAccent, leaderPortrait, leaderUnlocked, syncDaily, thousands, whenLoaded } from './ui';
 
 /**
  * Daily Flight: today's seed, today's Leader, and this browser's bests.
@@ -44,12 +44,15 @@ export class DailyFlightScene extends Phaser.Scene {
         label(this, 1200, 84, 'Not in your roster yet: on loan for today.', 19, C.cyan).setOrigin(1, 0).setName('daily-leader-loan');
       }
       this.add.rectangle(640, 188, 1120, 1, LINE);
+      this.add.rectangle(640, 188, 8, 8, 0xe8b830, 0.85).setRotation(Math.PI / 4);
     });
 
     const leaderPanel = collect(this, () => {
-      this.add.rectangle(350, 372, 540, 330, PLATE, 0.94).setStrokeStyle(1, LINE).setName('daily-leader-panel');
+      const accent = leaderAccent(leader.id);
+      this.add.rectangle(350, 372, 540, 330, PLATE, 0.94).setStrokeStyle(1.3, 0xc9b079, 0.48).setName('daily-leader-panel');
+      cornerBrackets(this, 350, 372, 540, 330, accent);
       label(this, 104, 224, "TODAY'S LEADER", 19, C.muted, 'bold').setLetterSpacing(2);
-      this.add.rectangle(190, 384, 164, 228, leaderAccent(leader.id), 0.14).setStrokeStyle(1, leaderAccent(leader.id), 0.5);
+      this.add.rectangle(190, 384, 164, 228, accent, 0.14).setStrokeStyle(1.2, accent, 0.58);
       display(this, 296, 256, leader.name, 30, C.gold).setName('daily-leader-name');
       label(this, 296, 300, `${leader.bird} · ${leader.suit}`, 20, C.soft);
       label(this, 296, 336, leader.blurb, 20, C.text).setWordWrapWidth(300, true).setLineSpacing(4).setMaxLines(3);
@@ -58,29 +61,24 @@ export class DailyFlightScene extends Phaser.Scene {
     });
     whenLoaded(this, [leaderPortrait(leader.id)], 'Daily Flight', () => {
       const asset = leaderPortrait(leader.id);
-      if (!asset || !this.textures.exists(asset.key)) return;
-      enter(this, [fit(this.add.image(190, 384, asset.key), 156, 216).setName('daily-leader-portrait')], 0, 0);
+      if (asset && this.textures.exists(asset.key)) enter(this, [fit(this.add.image(190, 384, asset.key), 156, 216).setName('daily-leader-portrait')], 0, 0);
     });
 
     const bestPanel = collect(this, () => {
-      this.add.rectangle(930, 372, 540, 330, PLATE, 0.94).setStrokeStyle(1, LINE).setName('daily-best-panel');
+      this.add.rectangle(930, 372, 540, 330, PLATE, 0.94).setStrokeStyle(1.3, 0xc9b079, 0.48).setName('daily-best-panel');
+      cornerBrackets(this, 930, 372, 540, 330, 0xe8b830);
       label(this, 684, 224, 'YOUR BEST TODAY', 19, C.muted, 'bold').setLetterSpacing(2);
-      if (best) {
-        display(this, 684, 246, thousands(best.score), 54, C.gold).setName('daily-best-score');
-        label(this, 684, 318, bestDetail(best), 20, C.soft).setName('daily-best-detail');
-      } else {
-        display(this, 684, 256, 'Not flown yet', 34, C.soft).setName('daily-best-score');
-        label(this, 684, 318, 'Your best score for today is kept on this device.', 20, C.soft).setName('daily-best-detail');
-      }
+      display(this, 684, best ? 246 : 256, best ? thousands(best.score) : 'Not flown yet', best ? 54 : 34, best ? C.gold : C.soft).setName('daily-best-score');
+      label(this, 684, 318, best ? bestDetail(best) : 'Your best score for today is kept on this device.', 20, C.soft).setName('daily-best-detail');
       this.add.rectangle(930, 358, 492, 1, LINE);
       label(this, 684, 372, 'EARLIER DAYS', 19, C.muted, 'bold').setLetterSpacing(2);
       if (!history.length) label(this, 684, 408, 'Fly on other days to build a history here.', 20, C.soft).setName('daily-history-empty');
-      history.forEach((entry, index) => {
-        const y = 404 + index * 32;
-        label(this, 684, y, dailyDateLabel(entry.date), 20, C.text).setName('daily-history-date');
-        label(this, 826, y, getLeader(entry.leaderId).name.replace(/^The /, ''), 20, C.soft);
-        label(this, 1056, y, `${entry.districts}/${entry.districtTotal}`, 20, C.soft).setOrigin(1, 0);
-        label(this, 1176, y, thousands(entry.score), 20, entry.result === 'win' ? C.gold : C.text, 'bold').setOrigin(1, 0).setName('daily-history-score');
+      history.forEach((e, i) => {
+        const y = 404 + i * 32;
+        label(this, 684, y, dailyDateLabel(e.date), 20, C.text).setName('daily-history-date');
+        label(this, 826, y, getLeader(e.leaderId).name.replace(/^The /, ''), 20, C.soft);
+        label(this, 1056, y, `${e.districts}/${e.districtTotal}`, 20, C.soft).setOrigin(1, 0);
+        label(this, 1176, y, thousands(e.score), 20, e.result === 'win' ? C.gold : C.text, 'bold').setOrigin(1, 0).setName('daily-history-score');
       });
     });
 
@@ -100,8 +98,8 @@ export class DailyFlightScene extends Phaser.Scene {
       birdAudio.play('route', 0.76);
       this.scene.start(runState.pendingCombatReward ? 'BattleScene' : 'RouteScene', { runState, routeNodeId: runState.pendingCombatReward?.nodeId });
     };
-    const flyHit = quietButton(this, { x: 520, y: 668, width: 330, label: flyLabel, name: 'daily-fly', kind: 'primary', onActivate: fly });
-    const backHit = quietButton(this, { x: 826, y: 668, width: 200, label: 'Back', name: 'daily-back', onActivate: back });
+    const flyHit = quietButton(this, { x: 496, y: 668, width: 268, label: flyLabel, name: 'daily-fly', kind: 'primary', onActivate: fly });
+    const backHit = quietButton(this, { x: 784, y: 668, width: 268, label: 'Back', name: 'daily-back', onActivate: back });
     const owner = this.add.zone(0, 0, 1, 1).setName('daily-actions');
     bindActionFocus(this, owner, [{ hit: flyHit, label: flyLabel, run: fly }, { hit: backHit, label: 'Back', run: back }], back);
 

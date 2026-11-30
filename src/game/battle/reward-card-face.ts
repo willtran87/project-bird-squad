@@ -50,31 +50,29 @@ export function renderRewardCardFace(context: { scene: Phaser.Scene; target: Pha
       });
     if (key) {
       const art = scene.add.image(0, 0, key).setName(fallback ? 'reward-fallback-card-art' : 'reward-card-art').setData('cardId', card.id);
-      art.setScale(Math.min(artW / art.width, artH / art.height)); slot.add(art);
+      slot.add(art.setScale(Math.min(artW / art.width, artH / art.height)));
     } else slot.add(scene.add.text(0, 0, failed && context.onCardArtRetry ? 'Art failed\nRetry' : failed || !card.artKey ? 'Art\nunavailable' : 'Loading\nart', {
-      fontFamily: fontFamily, fontSize: typography.secondary, color: softColor, resolution: 2,
-      wordWrap: { width: 68, useAdvancedWrap: true }, align: 'center',
+      fontFamily, fontSize: typography.secondary, color: softColor, resolution: 2, wordWrap: { width: 68, useAdvancedWrap: true }, align: 'center',
     }).setOrigin(0.5).setName('reward-art-status'));
   };
-  slot.setData('rewardArtRefresh', (failedKeys: string[]) => paint(Boolean(card.artKey && (failedKeys.includes(card.artKey) || context.failedArtKeys?.has(card.artKey)))));
+  slot.setData('rewardArtRefresh', (keys: string[]) => paint(Boolean(card.artKey && (keys.includes(card.artKey) || context.failedArtKeys?.has(card.artKey)))));
   paint();
-  // The tarot numeral and suit sigil, crisp over the art's own small cartouche.
   const tarot = addTarotMark(scene, card.id, slot.x, 258, 20, artW - 2);
   if (tarot) target.add(tarot.setName(`${prefix}-tarot-mark`));
-  const textLeft = x - 132 + 6 + artW + 10, textWidth = 160;
+  const textLeft = x - 116 + artW, textWidth = 160;
   label(textLeft, 248, card.name, typography.primary, textWidth, 2, fallback ? 'reward-fallback-choice-name' : 'reward-card-name', goldColor);
-  label(textLeft, 306, `${card.cost} Wingbeat${card.cost === 1 ? '' : 's'}`, typography.primary, textWidth, 1,
-    fallback ? 'reward-fallback-card-cost' : 'reward-card-cost', '#bfe8f4');
-  // Passive stats sit beside the art so the rules below can use the room.
+  label(textLeft, 306, `${card.cost} Wingbeat${card.cost === 1 ? '' : 's'}`, typography.primary, textWidth, 1, fallback ? 'reward-fallback-card-cost' : 'reward-card-cost', '#bfe8f4');
   label(textLeft, 333, card.passiveDelta ?? 'No passive stat change', typography.secondary, textWidth, 1, 'reward-passive-delta', '#bfe8f4');
-  const inset = context.reinforcedColorCues ? 32 : 0;
-  const familyY = 246 + artH + 4;
+  const inset = context.reinforcedColorCues ? 32 : 0, familyY = 250 + artH;
   label(x - 116 + inset, familyY, card.label, typography.secondary, (card.molt ? 160 : 232) - inset, 1, 'reward-card-family', card.accentText);
   if (card.molt) label(x + 58, familyY, 'MOLT', typography.secondary, 60, 1, 'reward-card-molt-label', '#ffc78f');
   const collection = !fallback && card.collectionStatus;
   const status = collection && (collection.firstClaim || collection.targeted);
   const preenContext = !fallback && card.decisionPreview.kind === 'preen';
-  if (status) label(x - 116, 216, collection.targeted ? 'HUNT TARGET' : 'NEW TO COLLECTION', typography.secondary, 232, 1, 'reward-collection-status', goldColor);
+  if (status) {
+    target.add(scene.add.rectangle(x, 226, 228, 24, 0x0a1724, 0.94).setStrokeStyle(1, 0xd8a840, 0.72).setName('reward-collection-status-pill'));
+    label(x - 108, 215, collection.targeted ? 'HUNT TARGET' : 'NEW TO COLLECTION', typography.secondary, 216, 1, 'reward-collection-status', goldColor).setX(x).setOrigin(0.5, 0);
+  }
   // Every rule is on the face; advice yields room before any rule does.
   const rulesTop = familyY + 28;
   const advice = card.quickRead ? 2 : 0;
