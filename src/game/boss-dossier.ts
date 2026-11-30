@@ -469,9 +469,12 @@ export function renderDefeatReview(
 ) {
   const height = 156;
   const left = options.x - options.width / 2 + 12;
-  root.add(scene.add.rectangle(options.x, options.y, options.width, height, 0x03070d, 0.94)
-    .setStrokeStyle(1, 0xff9d6b, 0.34)
-    .setName('run-defeat-review'));
+  root.add([
+    scene.add.rectangle(options.x, options.y, options.width, height, 0x0a1522, 0.96)
+      .setStrokeStyle(1.2, 0xff9d6b, 0.46)
+      .setName('run-defeat-review'),
+    scene.add.rectangle(options.x, options.y - height / 2 + 2, options.width - 16, 2, 0xff9d6b, 0.68),
+  ]);
   root.add(scene.add.text(left, options.y - 68, `FLIGHT REVIEW · ${review.signal}`, {
     fontFamily: options.fontFamily,
     fontSize: '18px',
@@ -529,15 +532,23 @@ export function renderOutcomeFlightSummary(
       boldStyle: options.boldStyle,
     });
   } else if (!options.win) {
-    root.add(scene.add.rectangle(762, 470, 452, 140, 0x03070d, 0.94)
-      .setStrokeStyle(1, options.softAccent, 0.22)
-      .setName('run-defeat-review-loading'));
-    root.add(scene.add.text(762, 470, 'REVIEWING THE LAST FLIGHT…', {
-      fontFamily: options.fontFamily,
-      fontSize: '18px',
-      fontStyle: options.boldStyle,
-      color: '#ffcfaa',
-    }).setOrigin(0.5));
+    root.add([
+      scene.add.rectangle(762, 470, 452, 140, 0x0a1522, 0.96)
+        .setStrokeStyle(1.2, options.softAccent, 0.42)
+        .setName('run-defeat-review-loading'),
+      scene.add.rectangle(762, 402, 436, 2, options.softAccent, 0.62),
+      scene.add.text(762, 456, 'REVIEWING THE LAST FLIGHT…', {
+        fontFamily: options.fontFamily,
+        fontSize: '18px',
+        fontStyle: options.boldStyle,
+        color: '#ffcfaa',
+      }).setOrigin(0.5),
+      scene.add.text(762, 486, 'Flight log & tactical telemetry ready in Flight Details.', {
+        fontFamily: options.fontFamily,
+        fontSize: '17px',
+        color: '#9fb5c5',
+      }).setOrigin(0.5),
+    ]);
   }
   const seedLabel = scene.add.text(options.x, 462, '', {
     fontFamily: options.fontFamily, fontSize: '18px', color: options.softColor, align: 'center',
@@ -865,9 +876,9 @@ export function renderOutcomeFlightDetails(
     wordWrap: { width: hasCopy ? 590 : 760, useAdvancedWrap: true },
   }).setName('run-flight-details-input-hint'));
   if (options.onCopy) {
-    const copyX = 834;
+    const copyX = 830;
     const copyY = 640;
-    const copyWidth = 238;
+    const copyWidth = 220;
     const copyLabel = options.copyStatus === 'copied'
       ? 'Flight Link Copied'
       : options.copyStatus === 'failed'
@@ -886,9 +897,9 @@ export function renderOutcomeFlightDetails(
     }
     root.add(copyHit.getData('labelObject').setName('run-flight-details-copy-label'));
   }
-  const closeX = 1082;
+  const closeX = 1068;
   const closeY = 640;
-  const closeWidth = 190;
+  const closeWidth = 220;
   const closeHit = quietButton(scene, { x: closeX, y: closeY, width: closeWidth, label: 'Close Review',
     name: 'run-flight-details-close-hit', onActivate: options.onClose }).setData('label', 'Close Flight Details');
   root.add(closeHit);

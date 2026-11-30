@@ -531,6 +531,7 @@ export function dressScenePolish(scene: Phaser.Scene) {
   if (scene.scene.key === 'DailyFlightScene') { dressDailyPolish(scene); return; }
   if (scene.scene.key !== 'RouteScene' || scene.data?.get('route-polished')) return;
   scene.data?.set('route-polished', true);
+  scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => scene.data?.remove('route-polished'));
   const onMedallions = () => {
     let idx = 0;
     for (const child of scene.children.list) {
@@ -703,6 +704,7 @@ const LEADER_RAILS = [0xf2c97d, 0xff9d4d, 0xd8e0ea, 0x7ab8d6, 0x8fd6a0] as const
 function dressDailyPolish(scene: Phaser.Scene) {
   if (scene.data?.get('daily-polished')) return;
   scene.data?.set('daily-polished', true);
+  scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => scene.data?.remove('daily-polished'));
   const g = scene.add.graphics().setDepth(2).setName('daily-polish-trim');
   if ('fillGradientStyle' in g) {
     g.fillGradientStyle(0x1f3648, 0x1f3648, 0x0b151f, 0x0b151f, 0.34, 0.34, 0, 0)
@@ -744,10 +746,11 @@ function dressDailyPolish(scene: Phaser.Scene) {
 export function dressTitlePolish(scene: MenuScene) {
   if (scene.data?.get('title-polished')) return;
   scene.data?.set('title-polished', true);
+  scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => scene.data?.remove('title-polished'));
   const surface = scene.children.getByName('title-setup-surface');
-  if (surface) renderPose(surface, () => (motion() === 'lean' ? undefined : { alpha: 0.88 }), 'setup-veil');
+  if (surface) renderPose(surface, () => ({ alpha: 0.88 }), 'setup-veil');
   const scrim = scene.children.getByName('title-home-scrim');
-  if (scrim) renderPose(scrim, () => (motion() === 'lean' ? undefined : { alpha: 0 }), 'atelier-scrim');
+  if (scrim) renderPose(scrim, () => ({ alpha: 0 }), 'atelier-scrim');
 
   const homeUnderlay = scene.add.graphics().setName('title-atelier-underlay');
   let logoShadow: Phaser.GameObjects.Image | undefined;
@@ -788,86 +791,73 @@ export function dressTitlePolish(scene: MenuScene) {
   eachFrame(scene, () => {
     const mode = motion();
     const now = wallNow();
-    const showHome = !scene.setupOpen && mode !== 'lean';
+    const showHome = !scene.setupOpen;
     const overlayOpen = Boolean(scene.settingsOverlay || scene.helpOverlay);
-    homeUnderlay.clear().setVisible(showHome);
+    homeUnderlay.clear().setVisible(true);
     homeTrim.clear().setVisible(showHome && !overlayOpen);
     const ly = scene.menuHasSavedRun ? 196 : 224;
-    logoShadow?.setVisible(showHome).setPosition(260, ly + 4);
-    logoGlow?.setVisible(showHome).setPosition(260, ly - 2)
+    logoShadow?.setVisible(showHome && mode !== 'lean').setPosition(260, ly + 4);
+    logoGlow?.setVisible(showHome && mode !== 'lean').setPosition(260, ly - 2)
       .setAlpha(mode === 'full' ? 0.19 + 0.05 * Math.sin(now * 0.0024) : 0.2);
 
     if (showHome) {
-      const saved = scene.menuHasSavedRun;
-      if ('fillGradientStyle' in homeUnderlay) {
-        homeUnderlay.fillGradientStyle(0x030710, 0x030710, 0x030710, 0x030710, 0.56, 0.56, 0, 0).fillRect(0, 0, 1280, 84);
-      }
-      homeUnderlay.fillStyle(0x07101c, 0.74).fillCircle(48, 38, 25);
-      homeUnderlay.lineStyle(1, 0xc9b079, 0.48).strokeCircle(48, 38, 25);
+      const u = homeUnderlay, saved = scene.menuHasSavedRun, hasGrad = 'fillGradientStyle' in u;
+      const grad = (x: number, y: number, w: number, h: number, top: number, bot: number, a: number) => {
+        if (hasGrad) u.fillGradientStyle(top, top, bot, bot, a, a, 0, 0).fillRect(x, y, w, h);
+      };
+      const plaque = (x: number, y: number, w: number, h: number, r: number, fill: number, fa: number, bc: number, ba: number, bw = 1.4, sx = 5, sy = 7, sa = 0.5) => {
+        u.fillStyle(0x02050c, sa).fillRoundedRect(x + sx, y + sy, w, h, r + 1)
+          .fillStyle(fill, fa).fillRoundedRect(x, y, w, h, r)
+          .lineStyle(bw, bc, ba).strokeRoundedRect(x, y, w, h, r);
+      };
+      grad(0, 0, 1280, 84, 0x030710, 0x030710, 0.56);
+      u.fillStyle(0x07101c, 0.74).fillCircle(48, 42, 26).lineStyle(1, 0xc9b079, 0.48).strokeCircle(48, 42, 26);
 
-      const px = 86, pw = 348, py = saved ? 298 : 374, ph = saved ? 394 : 244;
-      homeUnderlay.fillStyle(0x02050c, 0.5).fillRoundedRect(px + 5, py + 7, pw, ph, 13);
-      homeUnderlay.fillStyle(0x060f1b, 0.78).fillRoundedRect(px, py, pw, ph, 12);
-      if ('fillGradientStyle' in homeUnderlay) {
-        homeUnderlay.fillGradientStyle(0x1b3248, 0x1b3248, 0x07101d, 0x07101d, 0.42, 0.42, 0, 0)
-          .fillRect(px + 2, py + 2, pw - 4, 88);
-      }
+      const px = 96, pw = 328, py = saved ? 298 : 374, ph = saved ? 398 : 252;
+      plaque(px, py, pw, ph, 12, 0x060f1b, 0.78, 0xd8bc77, 0.72);
+      grad(px + 2, py + 2, pw - 4, 88, 0x1b3248, 0x07101d, 0.42);
       if (saved) {
-        homeUnderlay.fillStyle(0x142638, 0.56).fillRoundedRect(px + 8, py + 8, pw - 16, 94, 8);
-        homeUnderlay.fillStyle(0xd8bc77, 0.55).fillRect(px + 26, py + 104, pw - 52, 1.2);
+        u.fillStyle(0x142638, 0.56).fillRoundedRect(px + 8, py + 8, pw - 16, 94, 8)
+          .fillStyle(0xd8bc77, 0.55).fillRect(px + 26, py + 104, pw - 52, 1.2);
       } else {
         const ey = 347;
-        homeUnderlay.fillStyle(0x040914, 0.45).fillRoundedRect(138, ey - 8, 244, 16, 8);
-        homeUnderlay.lineStyle(1.2, 0xd8bc77, 0.68).lineBetween(148, ey, 238, ey).lineBetween(282, ey, 372, ey);
-        const suits = [0xff9d4d, 0x7ab8d6, 0xd8e0ea, 0x8fd6a0];
-        [-30, -16, 16, 30].forEach((dx, i) => drawDiamond(homeUnderlay, 260 + dx, ey, 2.6, 2.6, suits[i], 0.85));
-        drawDiamond(homeUnderlay, 260, ey, 5.5, 5.5, 0xffe1a3, 0.95);
+        u.fillStyle(0x040914, 0.45).fillRoundedRect(138, ey - 8, 244, 16, 8)
+          .lineStyle(1.2, 0xd8bc77, 0.68).lineBetween(148, ey, 238, ey).lineBetween(282, ey, 372, ey);
+        [-30, -16, 16, 30].forEach((dx, i) => drawDiamond(u, 260 + dx, ey, 2.6, 2.6, [0xff9d4d, 0x7ab8d6, 0xd8e0ea, 0x8fd6a0][i], 0.85));
+        drawDiamond(u, 260, ey, 5.5, 5.5, 0xffe1a3, 0.95);
       }
-      homeUnderlay.lineStyle(1.4, 0xd8bc77, 0.72).strokeRoundedRect(px, py, pw, ph, 12);
-      homeUnderlay.lineStyle(1, 0x5c7e94, 0.28).strokeRoundedRect(px + 5, py + 5, pw - 10, ph - 10, 9);
+      u.lineStyle(1, 0x5c7e94, 0.28).strokeRoundedRect(px + 5, py + 5, pw - 10, ph - 10, 9);
 
-      homeUnderlay.fillStyle(0x02050c, 0.46).fillRoundedRect(1085, 24, 172, 54, 10);
-      homeUnderlay.fillStyle(0x081422, 0.88).fillRoundedRect(1082, 21, 172, 54, 9);
-      if ('fillGradientStyle' in homeUnderlay) {
-        homeUnderlay.fillGradientStyle(0x1d354b, 0x1d354b, 0x081422, 0x081422, 0.36, 0.36, 0, 0).fillRect(1084, 23, 168, 24);
-      }
-      homeUnderlay.lineStyle(1.2, 0xc9b079, 0.68).strokeRoundedRect(1082, 21, 172, 54, 9);
+      plaque(1060, 15, 192, 54, 8, 0x081422, 0.88, 0xc9b079, 0.68, 1.2, 3, 3, 0.46);
+      grad(1062, 17, 188, 24, 0x1d354b, 0x081422, 0.36);
 
       const hasRecap = scene.menuExtraFocus.includes('recap');
-      const dx = hasRecap ? 494 : 682, dw = 1248 - dx, dy = 593, dh = 101;
-      homeUnderlay.fillStyle(0x02050c, 0.5).fillRoundedRect(dx + 4, dy + 6, dw, dh, 13);
-      homeUnderlay.fillStyle(0x060f1b, 0.82).fillRoundedRect(dx, dy, dw, dh, 12);
-      if ('fillGradientStyle' in homeUnderlay) {
-        homeUnderlay.fillGradientStyle(0x1a3045, 0x1a3045, 0x060f1b, 0x060f1b, 0.36, 0.36, 0, 0).fillRect(dx + 2, dy + 2, dw - 4, 42);
-      }
-      homeUnderlay.lineStyle(1.4, 0xd8bc77, 0.7).strokeRoundedRect(dx, dy, dw, dh, 12);
-      homeUnderlay.fillStyle(0xffe1a3, 0.62).fillRect(dx + 24, dy + 1, dw - 48, 1.6);
+      const dx = hasRecap ? 488 : 676, dw = 1252 - dx, dy = 590, dh = 108;
+      plaque(dx, dy, dw, dh, 12, 0x060f1b, 0.82, 0xd8bc77, 0.7, 1.4, 4, 6);
+      grad(dx + 2, dy + 2, dw - 4, 42, 0x1a3045, 0x060f1b, 0.36);
+      u.fillStyle(0xffe1a3, 0.62).fillRect(dx + 24, dy + 1, dw - 48, 1.6);
 
       const cap = scene.children.getByName('title-daily-caption') as Phaser.GameObjects.Text | null;
       if (cap?.visible) {
         const cb = cap.getBounds();
-        homeUnderlay.fillStyle(0x102334, 0.88).fillRoundedRect(cb.left - 10, cb.top - 1, cb.width + 20, cb.height + 2, 9);
-        homeUnderlay.lineStyle(1, 0xf2c97d, 0.52).strokeRoundedRect(cb.left - 10, cb.top - 1, cb.width + 20, cb.height + 2, 9);
+        u.fillStyle(0x102334, 0.88).fillRoundedRect(cb.left - 10, cb.top - 1, cb.width + 20, cb.height + 2, 9)
+          .lineStyle(1, 0xf2c97d, 0.52).strokeRoundedRect(cb.left - 10, cb.top - 1, cb.width + 20, cb.height + 2, 9);
       }
 
-      const sepXs = hasRecap ? [682, 870, 1058] : [870, 1058];
-      for (const sx of sepXs) {
-        homeUnderlay.lineStyle(1, 0x527185, 0.42).lineBetween(sx, dy + 46, sx, dy + dh - 12);
-        drawDiamond(homeUnderlay, sx, dy + 69, 2.5, 2.5, 0xd8bc77, 0.65);
+      for (const sx of hasRecap ? [682, 870, 1058] : [870, 1058]) {
+        u.lineStyle(1, 0x527185, 0.42).lineBetween(sx, dy + 46, sx, dy + dh - 14);
+        drawDiamond(u, sx, 660, 2.5, 2.5, 0xd8bc77, 0.65);
       }
 
       for (const child of scene.children.list) {
-        if (!('visible' in child) || !(child as Phaser.GameObjects.Rectangle).visible) continue;
-        if (!['title-run-action', 'title-utility-hit', 'title-engagement-hit'].includes(child.name)) continue;
         const hit = child as Phaser.GameObjects.Rectangle;
-        if (hit.getData('controlKind') === 'primary' || hit.getData('label') === 'Settings') continue;
-        if (hit.fillAlpha > 0.2) continue;
+        if (!hit.visible || !['title-run-action', 'title-utility-hit', 'title-engagement-hit'].includes(hit.name)) continue;
+        if (hit.getData('controlKind') === 'primary' || hit.getData('label') === 'Settings' || hit.fillAlpha > 0.2) continue;
         const inDock = hit.y > 630 && hit.x > 500;
-        const bw = inDock ? hit.width - 12 : hit.width, bh = inDock ? 44 : 48;
-        const bl = hit.x - bw / 2, bt = hit.y - bh / 2;
-        homeUnderlay.fillStyle(inDock ? 0x0f2030 : 0x112334, inDock ? 0.78 : 0.88).fillRoundedRect(bl, bt, bw, bh, 8);
-        homeUnderlay.fillStyle(0xffffff, 0.06).fillRoundedRect(bl + 2, bt + 2, bw - 4, bh * 0.44, { tl: 7, tr: 7, bl: 0, br: 0 });
-        homeUnderlay.lineStyle(1, inDock ? 0x56778a : 0x6b8fa4, inDock ? 0.48 : 0.58).strokeRoundedRect(bl, bt, bw, bh, 8);
+        const bw = hit.width, bh = inDock ? 54 : hit.height, rad = inDock ? 8 : 6, bl = hit.x - bw / 2, bt = hit.y - bh / 2;
+        u.fillStyle(inDock ? 0x0f2030 : 0x112334, inDock ? 0.82 : 0.9).fillRoundedRect(bl, bt, bw, bh, rad)
+          .fillStyle(0xffffff, 0.06).fillRoundedRect(bl + 2, bt + 2, bw - 4, bh * 0.44, { tl: rad - 1, tr: rad - 1, bl: 0, br: 0 })
+          .lineStyle(1, inDock ? 0x56778a : 0x6b8fa4, inDock ? 0.52 : 0.62).strokeRoundedRect(bl, bt, bw, bh, rad);
       }
 
       if (!overlayOpen) {
@@ -877,30 +867,48 @@ export function dressTitlePolish(scene: MenuScene) {
         const prim = scene.children.list.find(c => c.name === 'title-run-action' && c.getData('controlKind') === 'primary') as Phaser.GameObjects.Rectangle | undefined;
         if (prim?.visible) {
           const hot = Boolean(prim.getData('hovered') || prim.getData('focused'));
-          const pl = prim.x - prim.width / 2, pt = prim.y - prim.height / 2;
+          const pl = prim.x - prim.width / 2, pt = prim.y - prim.height / 2, sp = hot ? 12 : 9, da = hot ? 0.95 : 0.72;
           homeTrim.lineStyle(1, 0x5c3e10, 0.42).strokeRoundedRect(pl + 4, pt + 4, prim.width - 8, prim.height - 8, 6);
-          const spread = hot ? 12 : 9;
-          drawDiamond(homeTrim, pl - spread, prim.y, 4, 4, 0xffe1a3, hot ? 0.95 : 0.72);
-          drawDiamond(homeTrim, pl + prim.width + spread, prim.y, 4, 4, 0xffe1a3, hot ? 0.95 : 0.72);
-          if (mode === 'full') {
-            const sweep = (now % 4200) / 4200;
-            if (sweep < 0.36) {
-              const u = sweep / 0.36, sx = pl + 16 + u * (prim.width - 32);
-              homeTrim.lineStyle(2, 0xfff8dc, Math.sin(Math.PI * u) * 0.75).lineBetween(Math.max(pl + 8, sx - 24), pt + 2, Math.min(pl + prim.width - 8, sx + 24), pt + 2);
-            }
+          drawDiamond(homeTrim, pl - sp, prim.y, 4, 4, 0xffe1a3, da);
+          drawDiamond(homeTrim, pl + prim.width + sp, prim.y, 4, 4, 0xffe1a3, da);
+          const sweep = mode === 'full' ? (now % 4200) / 4200 : 1;
+          if (sweep < 0.36) {
+            const p = sweep / 0.36, sx = pl + 16 + p * (prim.width - 32);
+            homeTrim.lineStyle(2, 0xfff8dc, Math.sin(Math.PI * p) * 0.75).lineBetween(Math.max(pl + 8, sx - 24), pt + 2, Math.min(pl + prim.width - 8, sx + 24), pt + 2);
           }
         }
       }
     }
 
-    ornament.clear().setVisible(scene.setupOpen && mode !== 'lean' && !overlayOpen);
-    if (scene.setupOpen && mode !== 'lean' && !overlayOpen) {
+    ornament.clear().setVisible(scene.setupOpen && !overlayOpen);
+    if (scene.setupOpen && !overlayOpen) {
       drawDiamond(ornament, 640, 158, 5, 5, 0xd8bc77, 0.85);
       drawDiamond(ornament, 640, 600, 5, 5, 0xd8bc77, 0.85);
-      ornament.lineStyle(1.2, 0x6f90a3, 0.48).strokeRoundedRect(80, 432, 540, 128, 8);
-      drawBrackets(ornament, 84, 436, 532, 120, 9, 0xd8bc77, 0.68);
-      for (const mx of [818, 1022]) ornament.lineStyle(1, 0x5d7e92, 0.42).strokeRoundedRect(mx - 96, 448, 192, 104, 8);
-      ornament.lineStyle(1.2, 0x6b8fa4, 0.58).strokeRoundedRect(260 - 143, 642 - 24, 286, 48, 8);
+      ornament.fillStyle(0xd8bc77, 0.78).fillRect(88, 434, 524, 2.5);
+      ornament.lineStyle(1.3, 0xc9b079, 0.56).strokeRoundedRect(80, 432, 540, 128, 8);
+      drawBrackets(ornament, 84, 436, 532, 120, 9, 0xd8bc77, 0.72);
+      for (let t = 0; t <= 5; t += 1) {
+        const active = t <= scene.selectedDifficulty;
+        drawDiamond(ornament, 350 + (t - 2.5) * 15, 499, active ? 4.2 : 3.2, active ? 4.2 : 3.2, active ? 0xffe29a : 0x5d7e92, active ? 0.92 : 0.36);
+      }
+      for (const [mx, rm, stops] of [[818, 'quick', 3], [1022, 'full', 4]] as const) {
+        const sel = scene.selectedRunMode === rm, l = mx - 96;
+        ornament.fillStyle(sel ? 0xffe29a : 0x6f90a3, sel ? 0.92 : 0.36).fillRect(l + 8, 450, 176, 2.5);
+        ornament.lineStyle(sel ? 1.6 : 1.1, sel ? 0xffe29a : 0x6f90a3, sel ? 0.86 : 0.46).strokeRoundedRect(l, 448, 192, 104, 8);
+        if (sel) drawBrackets(ornament, l + 4, 452, 184, 96, 8, 0xffe1a3, 0.86);
+        const span = (stops - 1) * 14, sx = mx - span / 2;
+        ornament.lineStyle(1, sel ? 0xffe29a : 0x6f90a3, sel ? 0.65 : 0.32).lineBetween(sx, 459, sx + span, 459);
+        for (let s = 0; s < stops; s += 1) drawDiamond(ornament, sx + s * 14, 459, 2.8, 2.8, sel ? 0xffe29a : 0x89a9bc, sel ? 0.92 : 0.46);
+      }
+      for (const child of scene.children.list) {
+        if (child.name !== 'title-run-action') continue;
+        const hit = child as Phaser.GameObjects.Rectangle;
+        if (!hit.visible || hit.getData('controlKind') === 'primary' || hit.fillAlpha > 0.2) continue;
+        const bl = hit.x - hit.width / 2, bt = hit.y - hit.height / 2;
+        homeUnderlay.fillStyle(0x112334, 0.92).fillRoundedRect(bl, bt, hit.width, hit.height, 6)
+          .fillStyle(0xffffff, 0.06).fillRoundedRect(bl + 2, bt + 2, hit.width - 4, hit.height * 0.44, { tl: 5, tr: 5, bl: 0, br: 0 });
+        ornament.lineStyle(1.2, 0x6b8fa4, 0.68).strokeRoundedRect(bl, bt, hit.width, hit.height, 6);
+      }
       scene.leaderPanels.forEach((p, idx) => {
         if (!p.rect.visible) return;
         const c = LEADER_RAILS[idx] ?? 0xf2c97d, sel = p.id === scene.selectedLeaderId;

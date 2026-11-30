@@ -129,9 +129,10 @@ export function installIdentity(scene: Scene, blocked: () => boolean, openCall: 
     const phaseText = phase ? `${phase.name} · ${phase.text}` : '';
     if (fight.textContent !== phaseText) fight.textContent = phaseText;
     fight.title = phase?.lesson ?? '';
-    Object.assign(callButton.style, { left: `${r.left + 14 * scale}px`, top: `${r.top + 321 * scale}px`, width: `${142 * scale}px`, fontSize: `${Math.max(12, 14 * scale)}px` });
+    Object.assign(callButton.style, { left: `${r.left + 14 * scale}px`, top: `${r.top + 321 * scale}px`, width: `${Math.round(138 * scale)}px`, height: `${Math.max(44, Math.floor(50 * scale))}px`, fontSize: `${Math.max(12, Math.round(15 * scale * 10) / 10)}px` });
     Object.assign(sequence.style, { left: `${r.left + 370 * scale}px`, top: `${r.top + 402 * scale}px`, width: `${625 * scale}px`, fontSize: `${scene.motionPayoff && scene.time.now < scene.motionPayoff.until ? Math.max(14, 18 * scale) : Math.max(12, 15 * scale)}px` });
     const call = resolvedLeaderCall(scene.runLeaderId ?? 'fledgling', scene.flyway), combat = scene.flightCombat;
+    callButton.dataset.ready = String(!combat.called && combat.charge >= call.goal);
     const label = combat.called ? 'Call used · F9' : combat.charge >= call.goal ? 'Call ready · F9' : `Call ${combat.charge}/${call.goal} · F9`;
     if (callButton.textContent !== label) callButton.textContent = label;
     callButton.title = `${call.name}: ${call.charge} ${call.effect}`;

@@ -33,13 +33,13 @@ export function dailyLeaderId(seed: string, leaderIds: readonly string[]): strin
   return leaderIds[hashSeed(seed, 0x1eade7) % leaderIds.length];
 }
 
+export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
 /** `Fri, Nov 20` for a date key, without depending on the runtime's locale. */
 export function dailyDateLabel(dateKey: string): string {
   const [year, month, day] = dateKey.split('-').map(Number);
   const date = new Date(year, (month || 1) - 1, day || 1);
-  const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  return `${days[date.getDay()]}, ${months[date.getMonth()]} ${date.getDate()}`;
+  return `${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][date.getDay()]}, ${MONTHS[date.getMonth()]} ${date.getDate()}`;
 }
 
 export interface DailyBest {
