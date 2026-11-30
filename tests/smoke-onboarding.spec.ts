@@ -65,9 +65,10 @@ test('first-flight guidance exposes route tradeoffs and Flow outcome previews', 
     const guideLabelRect = guideLabel?.getBounds();
     const flowRailBounds = flowRailRect && {
       width: flowRailRect.width,
+      top: flowRailRect.y,
       bottom: flowRailRect.y + flowRailRect.height,
     };
-    const guideBounds = guideRect && { top: guideRect.y };
+    const guideBounds = guideRect && { top: guideRect.y, bottom: guideRect.y + guideRect.height };
 
     return {
       routeGuidance: routeState.firstRouteGuidance,
@@ -124,7 +125,7 @@ test('first-flight guidance exposes route tradeoffs and Flow outcome previews', 
   expect(result.flowHoldRail.status).toBe('FLOW HOLDS');
   expect(result.flowHoldRail.holdPreview).toBe(true);
   expect(result.flowRailBounds.width).toBeGreaterThanOrEqual(190);
-  expect(result.flowRailBounds.bottom).toBeLessThan(result.guideBounds.top);
+  expect(result.flowRailBounds.top).toBeGreaterThan(result.guideBounds.bottom);
   expect(result.combatGuidance).toMatchObject({ active: true, rendered: true });
   expect(result.guideRecommendation).toMatchObject({
     active: true,

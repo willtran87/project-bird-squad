@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
-import { BATTLEFIELD_ASSETS, currentMap, DEFAULT_BATTLEFIELD_ASSET, loadAccount, normalizeFlyway, keywordTooltipState, memoryStorageSessionActive, textPacingState, controlBindingLabel, difficultyMods, difficultyLabel, birdAudio, motionState, visualContrastState, colorCueState, currentScreenShakeState, currentFlashEffectsState, graphicsQualityState, screenReaderState, combatPacingState, animationPacingState, countTextureInGameObjects, COMBAT_ATMOSPHERE_TEXTURE, audioToggleWaveBurstState, settingsFocusState, controlsTextState, uiIconAssets, isRunOutcome, displayName, firstFlightGuideState, firstMoltGuideState, OVEREXTENSION_CARD_THRESHOLD, formatEffects, RETAIN_PRIORITY_RULE, flockStatuses, waymarkSynergyTags, currentMove, currentCombatNodes } from '../../main';
-import type { BattleScene, RenderPayload } from '../../main';
+import { BATTLEFIELD_ASSETS, currentMap, DEFAULT_BATTLEFIELD_ASSET, loadAccount, normalizeFlyway, keywordTooltipState, memoryStorageSessionActive, textPacingState, controlBindingLabel, difficultyMods, difficultyLabel, birdAudio, motionState, visualContrastState, colorCueState, currentScreenShakeState, currentFlashEffectsState, graphicsQualityState, screenReaderState, combatPacingState, animationPacingState, countTextureInGameObjects, COMBAT_ATMOSPHERE_TEXTURE, audioToggleWaveBurstState, settingsFocusState, controlsTextState, uiIconAssets, isRunOutcome, displayName, firstFlightGuideState, firstMoltGuideState, OVEREXTENSION_CARD_THRESHOLD, formatEffects, RETAIN_PRIORITY_RULE, flockStatuses, waymarkSynergyTags, currentMove, currentCombatNodes } from '../shared/runtime-bridge';
+import type { BattleScene, RenderPayload } from '../shared/runtime-bridge';
 
 // Typed access contract for the scene's deferred presentation adapter.
 type SceneAccess = Phaser.Scene & {
@@ -8,6 +8,7 @@ type SceneAccess = Phaser.Scene & {
   currentBattlefieldAsset: BattleScene['currentBattlefieldAsset'];
   rewardChoices: BattleScene['rewardChoices'];
   root: BattleScene['root'];
+  waymarkDrawerScroll: BattleScene['waymarkDrawerScroll'];
   firstCombatGuideCard: BattleScene['firstCombatGuideCard'];
   firstCombatGuideTarget: BattleScene['firstCombatGuideTarget'];
   retentionPlan: BattleScene['retentionPlan'];

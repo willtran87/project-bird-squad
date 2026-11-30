@@ -158,8 +158,8 @@ export function renderCollectionGoalStrip(
       addIcon: (target, iconX, iconY) => addUiIconImage(target, 'codex-medallion', iconX, iconY, 13),
       playConfirm: () => playUiSound('confirm'),
     });
-    (scene as any).updateMenuTextState?.();
-    (scene as any).updateTextState?.();
+    if ('updateMenuTextState' in scene && typeof scene.updateMenuTextState === 'function') scene.updateMenuTextState();
+    if ('updateTextState' in scene && typeof scene.updateTextState === 'function') scene.updateTextState();
   });
 }
 

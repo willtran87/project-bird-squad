@@ -34,6 +34,7 @@ export function setActiveSeed(value: typeof activeSeed) {
   activeSeed = value;
 }
 
+const MAX_GENERATED_MAP_CACHE = 32;
 const generatedMapCache = new Map<string, RuntimeRouteMap>();
 
 
@@ -42,6 +43,10 @@ export function generatedMapFor(seed: string, mapIndex: number, rhythm = false):
   const key = `${seed}:${mapIndex}:${rhythm ? 1 : 0}`;
   let map = generatedMapCache.get(key);
   if (!map) {
+    if (generatedMapCache.size >= MAX_GENERATED_MAP_CACHE) {
+      const oldest = generatedMapCache.keys().next().value;
+      if (oldest !== undefined) generatedMapCache.delete(oldest);
+    }
     map = generateRouteMap(blueprint, hashSeed(seed, mapIndex), rhythm);
     generatedMapCache.set(key, map);
   }

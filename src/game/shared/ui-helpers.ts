@@ -161,7 +161,7 @@ export function addUi<T extends Phaser.GameObjects.GameObject>(addTo: UiAdd, obj
 }
 
 
-export function audioToggleWaveBurstState(scene: Phaser.Scene, children: any[]) {
+export function audioToggleWaveBurstState(scene: Phaser.Scene, children: readonly Phaser.GameObjects.GameObject[]) {
   const key = uiIconAssets['audio-toggle-wave-burst'].key;
   const count = countTextureInGameObjects(children, key);
   const visible = countVisibleTextureInGameObjects(children, key);
@@ -276,7 +276,10 @@ export function addWaymarkWithCapacity(current: string[], markId: string) {
 
 
 export function renderUnifiedRunHud(scene: Phaser.Scene, addTo: UiAdd, data: UnifiedRunHudData) {
-  const owner = scene as any;
+  const owner = scene as Phaser.Scene & {
+    routeMapRendererModule?: { renderUnifiedRunHud: (scene: Phaser.Scene, addTo: UiAdd, data: UnifiedRunHudData) => void };
+    battleHudRendererModule?: { renderUnifiedRunHud: (scene: Phaser.Scene, addTo: UiAdd, data: UnifiedRunHudData) => void };
+  };
   const renderer = owner.routeMapRendererModule ?? owner.battleHudRendererModule;
   if (renderer) return renderer.renderUnifiedRunHud(scene, addTo, data);
   // Keep vital context visible while the existing presentation download settles.
@@ -586,9 +589,15 @@ export function renderAudioToggleControl(scene: Phaser.Scene, addTo: UiAdd, x: n
 }
 
 
-function findRenderedAudioToggleControl(children: any[]): Phaser.GameObjects.Rectangle | undefined {
+type AudioToggleTreeNode = Phaser.GameObjects.GameObject & {
+  visible?: boolean;
+  list?: Phaser.GameObjects.GameObject[];
+};
+
+function findRenderedAudioToggleControl(children: readonly Phaser.GameObjects.GameObject[]): Phaser.GameObjects.Rectangle | undefined {
   let match: Phaser.GameObjects.Rectangle | undefined;
-  for (const child of children ?? []) {
+  for (const rawChild of children ?? []) {
+    const child = rawChild as AudioToggleTreeNode | undefined;
     if (!child || child.active === false || child.visible === false) continue;
     if (child.name === 'audio-toggle-control-hit' && child.input?.enabled) {
       match = child as Phaser.GameObjects.Rectangle;
@@ -603,8 +612,9 @@ function findRenderedAudioToggleControl(children: any[]): Phaser.GameObjects.Rec
 
 
 function refreshRenderedAudioToggleControls(scene: Phaser.Scene) {
-  const visit = (children: any[]) => {
-    for (const child of children ?? []) {
+  const visit = (children: readonly Phaser.GameObjects.GameObject[]) => {
+    for (const rawChild of children ?? []) {
+      const child = rawChild as AudioToggleTreeNode | undefined;
       if (!child || child.active === false) continue;
       if (child.name === 'audio-toggle-control-hit') child.emit('audio-state-change');
       if (Array.isArray(child.list)) visit(child.list);

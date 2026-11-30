@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { currentFlashEffectsState, displayName, formatEffects, loadedCardArtKey, prefersReducedMotion, suitAccentColor, UI_FONT, type Card } from '../../main';
+import { currentFlashEffectsState, displayName, formatEffects, loadedCardArtKey, prefersReducedMotion, suitAccentColor, UI_FONT, type Card } from '../shared/runtime-bridge';
 import { activeCardContract } from '../shared/card-presentation';
 import { cardLibrary } from '../shared/run-session';
 import { CARD_H, CARD_W, GAME_WIDTH, HAND_Y } from '../shared/layout-constants';
@@ -24,7 +24,9 @@ import {
  * click handlers, and a card's logical slot and bounds are never written.
  */
 
-type Host = Phaser.Scene & Record<string, any>;
+import type { BattleScene } from '../../scenes/battle-scene';
+
+type Host = BattleScene;
 export type CardFate = 'discard' | 'draw' | 'exhaust';
 type Pile = 'DRAW' | 'DISCARD';
 
@@ -233,25 +235,25 @@ export class CardObjectStage {
     const host = this.scene, soft = currentFlashEffectsState().reduced;
     this.counts.burns += 1;
     body.setData('burning', true);
-    const char = host.add.rectangle(0, 0, width, height, 0x1a0a04, 1).setAlpha(0).setName('combat-card-burn-char');
-    const ember = host.add.rectangle(0, 0, width, height, 0xff6a1e, 1).setAlpha(0).setBlendMode(Phaser.BlendModes.ADD).setName('combat-card-burn-glow');
+    const char = host.add.rectangle(0, height / 2, width, height, 0x160904, 1).setOrigin(0.5, 1).setScale(1, 0.1).setAlpha(0).setName('combat-card-burn-char');
+    const ember = host.add.rectangle(0, height / 2, width + 6, height * 0.45, 0xff7426, 1).setOrigin(0.5, 1).setAlpha(0).setBlendMode(Phaser.BlendModes.ADD).setName('combat-card-burn-glow');
     body.add([char, ember]);
     const scale = body.scaleX;
-    host.tweens.add({ targets: ember, alpha: soft ? 0.24 : 0.5, delay, duration: 120, ease: 'Quad.easeOut', yoyo: true, hold: 70 });
-    host.tweens.add({ targets: char, alpha: 0.8, delay: delay + 70, duration: 260, ease: 'Quad.easeIn' });
+    host.tweens.add({ targets: ember, y: -height * 0.35, alpha: soft ? 0.26 : 0.58, delay, duration: 150, ease: 'Sine.easeOut', yoyo: true, hold: 50 });
+    host.tweens.add({ targets: char, scaleY: 1, alpha: 0.86, delay: delay + 50, duration: 260, ease: 'Quad.easeOut' });
     host.tweens.add({
-      targets: body, y: body.y - 34, scaleX: scale * 0.8, scaleY: scale * 0.34, alpha: 0, angle: body.angle + 5,
-      delay: delay + 150, duration: 340, ease: 'Quad.easeIn', onComplete: () => body.destroy(),
+      targets: body, y: body.y - 36, scaleX: scale * 0.88, scaleY: scale * 0.72, alpha: 0, angle: body.angle + 4,
+      delay: delay + 150, duration: 330, ease: 'Quad.easeIn', onComplete: () => body.destroy(),
     });
-    const sparks = prefersLeanEffects() ? 5 : 11, reach = scale;
+    const sparks = prefersLeanEffects() ? 5 : 11;
     for (let i = 0; i < sparks; i += 1) {
-      const spark = host.add.rectangle(body.x + (Math.random() - 0.5) * width * reach, body.y + (Math.random() - 0.3) * height * reach * 0.8,
-        3 + Math.random() * 3, 3 + Math.random() * 3, [0xffb347, 0xff6a2a, 0xffe08a][i % 3], 1).setAlpha(0)
+      const sx = body.x + (Math.random() - 0.5) * width * scale, sy = body.y + (Math.random() - 0.25) * height * scale * 0.8;
+      const spark = host.add.triangle(sx, sy, 0, -6, 3, 2, -3, 2, [0xffb347, 0xff6a2a, 0xffe08a][i % 3], 1).setAlpha(0)
         .setBlendMode(Phaser.BlendModes.ADD).setName('combat-card-burn-spark');
       this.layer.add(spark);
       host.tweens.add({
-        targets: spark, y: spark.y - 46 - Math.random() * 60, x: spark.x + (Math.random() - 0.5) * 36, alpha: { from: 0.95, to: 0 },
-        angle: 180, delay: delay + 90 + Math.random() * 180, duration: 340 + Math.random() * 220, ease: 'Quad.easeOut',
+        targets: spark, y: sy - 52 - Math.random() * 58, x: sx + Math.sin(i * 1.9) * 24, scale: 0.2, alpha: { from: 0.95, to: 0 },
+        angle: (i % 2 ? 22 : -22), delay: delay + 70 + Math.random() * 170, duration: 340 + Math.random() * 200, ease: 'Sine.easeOut',
         onComplete: () => spark.destroy(),
       });
       spark.once(Phaser.GameObjects.Events.DESTROY, () => host.tweens.killTweensOf(spark));
@@ -328,7 +330,7 @@ export class CardObjectStage {
     for (const object of (host.root?.list ?? []) as Phaser.GameObjects.Rectangle[]) {
       if (object.name !== 'combat-enemy-hit' || !object.active) continue;
       const id = object.getData('enemyId') as string;
-      if (!host.enemies?.some((enemy: any) => enemy.id === id && enemy.hp > 0)) continue;
+      if (!host.enemies?.some((enemy) => enemy.id === id && enemy.hp > 0)) continue;
       const bounds = object.getBounds();
       rects.push({ id, left: bounds.left, right: bounds.right, top: bounds.top, bottom: bounds.bottom });
     }
@@ -414,14 +416,23 @@ export class CardObjectStage {
   }
 
   private sweepSheens(now: number) {
-    const still = this.still;
+    const still = this.still, stage = battleActors(this.scene), hov = stage.hand.hovered;
+    const hovRect = hov && !stage.hand.dragged ? (this.scene.handCardRects as Map<string, Phaser.GameObjects.Rectangle> | undefined)?.get(hov) : undefined;
+    const hovParts = hovRect?.active ? (hovRect.getData('presentation') as Phaser.GameObjects.GameObject[] | undefined) : undefined;
+    const ptr = hovParts && !still ? this.scene.input?.activePointer : undefined;
     for (const sheen of this.sheens) {
       if (!sheen.active) { this.sheens.delete(sheen); continue; }
+      const from = sheen.getData('from') as number, to = sheen.getData('to') as number, peak = sheen.getData('peak') as number;
+      if (!still && ptr && hovRect && hovParts?.includes(sheen)) {
+        const u = Phaser.Math.Clamp((ptr.x - (hovRect.x - hovRect.width / 2)) / Math.max(1, hovRect.width), 0, 1);
+        sheen.tilePositionX = from + (to - from) * (0.14 + u * 0.72);
+        sheen.setAlpha(peak * (0.62 + 0.34 * Math.sin(Math.PI * u)));
+        continue;
+      }
       const phase = (now + (sheen.getData('offset') as number)) % SHEEN_CYCLE_MS, t = phase / SHEEN_SWEEP_MS;
       if (still || t >= 1) { if (sheen.alpha) sheen.setAlpha(0); continue; }
-      const from = sheen.getData('from') as number, to = sheen.getData('to') as number;
       sheen.tilePositionX = from + (to - from) * t;
-      sheen.setAlpha(Math.sin(Math.PI * t) * (sheen.getData('peak') as number));
+      sheen.setAlpha(Math.sin(Math.PI * t) * peak);
     }
   }
 
@@ -525,24 +536,9 @@ export function numberTintsFor(face: string, info: { preened: string[]; modified
   return faceNumberTints(face, info.preened, info.modified);
 }
 
-const RARITY_INK: Record<CardRarity, { line: string; bright: string; width: number; bracket: number }> = {
-  common: { line: 'rgba(164,178,194,0.5)', bright: '#c5d0dc', width: 1, bracket: 0 },
-  uncommon: { line: 'rgba(146,222,204,0.8)', bright: '#d6fff5', width: 1.25, bracket: 15 },
-  rare: { line: '#f0c050', bright: '#ffe69a', width: 1.75, bracket: 21 },
-  legendary: { line: '#f6cf6a', bright: '#fff3c9', width: 2.5, bracket: 27 },
+const RARITY_INK: Record<CardRarity, string> = {
+  common: 'rgba(164,178,194,0.5)', uncommon: 'rgba(146,222,204,0.8)', rare: '#f0c050', legendary: '#f6cf6a',
 };
-
-function roundedPath(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
-}
-
-function diamond(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
-  ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y); ctx.closePath(); ctx.fill();
-}
 
 /** Procedural rarity frame: weight and ornament rise with rarity, so it reads
  * by shape as well as by colour. Drawn once per rarity and size. */
@@ -551,35 +547,14 @@ function rarityFrameTexture(scene: Phaser.Scene, rarity: CardRarity, width: numb
   if (scene.textures.exists(key)) return key;
   const S = 2, texture = scene.textures.createCanvas(key, width * S, height * S);
   if (!texture) return undefined;
-  const ctx = texture.context, ink = RARITY_INK[rarity], inset = 5.5, w = width, h = height;
+  const ctx = texture.context;
   ctx.scale(S, S);
-  ctx.lineJoin = 'round';
-  let stroke: string | CanvasGradient = ink.line, bright: string | CanvasGradient = ink.bright;
-  if (rarity === 'legendary') {
-    const gradient = ctx.createLinearGradient(0, 0, w, h);
-    for (const [stop, color] of [[0, '#ffe08a'], [0.3, '#ff9fb4'], [0.55, '#c9a2ff'], [0.8, '#8fe6ff'], [1, '#ffe08a']] as const) gradient.addColorStop(stop, color);
-    stroke = gradient; bright = gradient;
-  }
-  ctx.strokeStyle = stroke; ctx.lineWidth = ink.width;
-  roundedPath(ctx, inset, inset, w - inset * 2, h - inset * 2, 6); ctx.stroke();
-  if (rarity === 'legendary') {
-    ctx.globalAlpha = 0.55; ctx.lineWidth = 1;
-    roundedPath(ctx, inset + 4, inset + 4, w - inset * 2 - 8, h - inset * 2 - 8, 4); ctx.stroke();
-    ctx.globalAlpha = 1;
-  }
-  if (ink.bracket) {
-    const b = ink.bracket, e = 3.5;
-    ctx.strokeStyle = bright; ctx.fillStyle = bright; ctx.lineCap = 'round';
-    ctx.lineWidth = rarity === 'uncommon' ? 2.5 : 3;
-    for (const [x, y, sx, sy] of [[e, e, 1, 1], [w - e, e, -1, 1], [e, h - e, 1, -1], [w - e, h - e, -1, -1]]) {
-      ctx.beginPath(); ctx.moveTo(x, y + sy * b); ctx.lineTo(x, y + sy * 5); ctx.quadraticCurveTo(x, y, x + sx * 5, y); ctx.lineTo(x + sx * b, y); ctx.stroke();
-      if (rarity !== 'uncommon') diamond(ctx, x + sx * 9.5, y + sy * 9.5, rarity === 'legendary' ? 4 : 3.2);
-    }
-    if (rarity !== 'uncommon') { diamond(ctx, inset, h / 2, 3.6); diamond(ctx, w - inset, h / 2, 3.6); }
-    if (rarity === 'legendary') {
-      diamond(ctx, w / 2, inset, 4.6); diamond(ctx, w / 2 - 11, inset, 2.6); diamond(ctx, w / 2 + 11, inset, 2.6);
-      diamond(ctx, w / 2, h - inset, 4.2);
-    }
+  let painted = false;
+  scene.events.emit('paint-rarity-frame', ctx, rarity, width, height, () => { painted = true; });
+  if (!painted) {
+    ctx.strokeStyle = RARITY_INK[rarity];
+    ctx.lineWidth = rarity === 'legendary' ? 2.5 : rarity === 'rare' ? 1.75 : 1.2;
+    ctx.strokeRect(5.5, 5.5, width - 11, height - 11);
   }
   texture.refresh();
   return key;

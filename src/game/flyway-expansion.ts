@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import './flyway-expansion.css';
 import { birdAudio, cardArtAssets, cardLibrary, createInitialRunState, currentMap, formatEffects,
   hasActiveRun, isLeaderUnlocked, loadAccount, prefersReducedMotion, queueRuntimeImageAssets,
-  killTweensForTree, motionState, UI_FONT } from '../main';
+  killTweensForTree, motionState, UI_FONT } from './shared/runtime-bridge';
 import { routeSceneEventResidentAssets, routeSceneMapBackdropAssets } from './route-scene-assets';
 import { codexLeaderArtAssets } from './leader-portrait-assets';
 import { writeJournaledJson, readJournaledJson } from './safe-storage';
@@ -14,10 +14,10 @@ import { showDownloadRecovery } from '../update-recovery';
 import { bossDisruption, branchCards, branchUpgrade, canalPreens, spirePreens, buildPreens, combinations, conditions, districts, flightStories,
   journal, resolvedLeaderCall, rivalChapter, newFlywayState, normalizeFlyway, relics, type FlywayState,
   type FlywayCondition, type FlywayRelic, type PreenBranch } from './flyway-rules';
+import type { FlywayPage, FlywaySceneHost, PreenCandidateCard } from './shared/scene-hosts';
 
-// Matches the scene adapters used by the existing lazy battle/route modules.
-type Scene = Phaser.Scene & Record<string, any>;
-type Page = 'flight' | 'crew' | 'city' | 'stories' | 'journal' | 'call' | 'workshop' | 'gift';
+type Scene = FlywaySceneHost;
+type Page = FlywayPage;
 const installed = new WeakSet<Phaser.Scene>();
 const archiveKey = 'birdsquad.flyway.journal';
 const medalsKey = 'birdsquad.flyway.medals';
@@ -45,7 +45,7 @@ function readArchive() {
   });
 }
 function state(scene: Scene): FlywayState {
-  if (scene.scene.key === 'BattleScene') return scene.flyway;
+  if (scene.scene.key === 'BattleScene' && scene.flyway) return scene.flyway;
   if (scene.runState) return scene.runState.flyway ??= newFlywayState();
   return readArchive()?.flyway ?? newFlywayState();
 }
@@ -62,10 +62,10 @@ function isBusy(scene: Scene, reading = false) {
     || scene.input?.keyboard?.enabled === false;
 }
 
-export function installFlyway(raw: Phaser.Scene) {
+export function installFlyway(raw: FlywaySceneHost) {
   if (installed.has(raw)) return;
   installed.add(raw);
-  const scene = raw as Scene;
+  const scene = raw;
   let alive = true, openingFailed = false;
   let opening: typeof import('./opening-district') | undefined;
   let canal: typeof import('./canal-markets') | undefined, canalFailed = false;
@@ -78,8 +78,8 @@ export function installFlyway(raw: Phaser.Scene) {
   let introducedGift = false;
   let dialog: HTMLDialogElement | undefined;
   let page: Page = 'flight';
-  let pendingPreen: { card: any; accept: (branch: PreenBranch) => void; isCurrent: () => boolean } | undefined;
-  let frame = 0, lastPad = new Set<number>();
+  let pendingPreen: { card: PreenCandidateCard; accept: (branch: PreenBranch) => void; isCurrent: () => boolean } | undefined;
+  let frame = 0, polling = false, refreshTimer: number | undefined, lastPad = new Set<number>();
   const pressedButtons = () => {
     const pad = [...(navigator.getGamepads?.() ?? [])].find(Boolean);
     const pressed = new Set<number>();
@@ -91,12 +91,11 @@ export function installFlyway(raw: Phaser.Scene) {
   launch.className = 'flyway-launch'; launch.id = 'flyway-launch';
   const shortcutCode = () => Object.values(controlBindingsSnapshot()).includes('KeyJ') ? 'F8' : 'KeyJ';
   document.body.append(launch);
-  const sleep = () => launch.remove();
-  const wake = () => document.body.append(launch);
-  scene.events.on('sleep',sleep); scene.events.on('wake',wake);
   const position = () => {
     identityHud?.update();
-    const rect = scene.game.canvas.getBoundingClientRect();
+    const canvas = scene.game?.canvas;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
     const battle = scene.scene.key === 'BattleScene';
     const menu = scene.scene.key === 'MenuScene';
     const left = `${rect.left + (battle ? 14 : menu ? 110 : 16) * rect.width / 1280}px`;
@@ -112,10 +111,10 @@ export function installFlyway(raw: Phaser.Scene) {
     const hidden = Boolean(isBusy(scene) || !scene.sys.isActive() || scene.routeCheckpointIndicator?.active
       || scene.mode && scene.mode !== 'battle' && !['runComplete', 'defeat'].includes(scene.mode));
     if (launch.hidden !== hidden) launch.hidden = hidden;
-    if (battle && !launch.hidden) {
-      const call = resolvedLeaderCall(scene.runLeaderId,scene.flyway);
+    if (battle && !launch.hidden && scene.flightCombat) {
+      const call = resolvedLeaderCall(scene.runLeaderId ?? 'fledgling', state(scene));
       const ready = !scene.flightCombat.called && scene.flightCombat.charge >= call.goal;
-      caption = `${identityHud ? 'Flyway' : ready ? 'Call ready' : ['runComplete','defeat'].includes(scene.mode) ? 'Flight journal' : scene.flightCombat.called ? 'Flyway' : `Call ${scene.flightCombat.charge}/${call.goal}`}${shortcut}`;
+      caption = `${identityHud ? 'Flyway' : ready ? 'Call ready' : scene.mode === 'runComplete' || scene.mode === 'defeat' ? 'Flight journal' : scene.flightCombat.called ? 'Flyway' : `Call ${scene.flightCombat.charge}/${call.goal}`}${shortcut}`;
       const title = `${call.name}: ${call.charge} ${call.effect}`;
       if (launch.title !== title) launch.title = title;
     }
@@ -123,15 +122,14 @@ export function installFlyway(raw: Phaser.Scene) {
     if (!hidden && !dialog && identity && scene.runState?.flyway?.canalGiftPending && !scene.runState.flyway.capstone && !introducedGift) {
       introducedGift = true;
       open('gift');
-      if (dialog) mutate(() => { scene.runState.flyway.canalGiftPending = false; });
+      if (dialog) mutate(() => { if (scene.runState?.flyway) scene.runState.flyway.canalGiftPending = false; });
     }
   };
   position();
   const resize = () => position(); window.addEventListener('resize', resize);
   // Phaser can apply its canvas size after the window resize event. Anchor DOM
   // controls to the completed canvas layout rather than the next polling tick.
-  const canvasResize = new ResizeObserver(position); canvasResize.observe(scene.game.canvas);
-  const refreshTimer = window.setInterval(position, 250);
+  const canvasResize = new ResizeObserver(position);
   function close() {
     if (!dialog) return;
     dialog.close(); dialog.remove(); dialog = undefined; pendingPreen = undefined;
@@ -139,9 +137,9 @@ export function installFlyway(raw: Phaser.Scene) {
     // Pause is queued until the next scene update. Always queue its matching
     // resume, including a close that arrives before that pause has taken effect.
     scene.scene.resume();
-    previousFocus?.focus(); scene.game.canvas.focus();
+    previousFocus?.focus(); scene.game?.canvas?.focus();
   }
-  function open(target: Page = scene.scene.key === 'MenuScene' ? 'stories' : ['runComplete','defeat'].includes(scene.mode) ? 'journal' : 'flight', force = false) {
+  function open(target: Page = scene.scene.key === 'MenuScene' ? 'stories' : scene.mode === 'runComplete' || scene.mode === 'defeat' ? 'journal' : 'flight', force = false) {
     if (dialog || !scene.sys.isActive() || document.querySelector('dialog[open]:not(#flyway-book)') || (!force && isBusy(scene))) return;
     page = target;
     previousFocus = document.activeElement as HTMLElement;
@@ -233,11 +231,11 @@ export function installFlyway(raw: Phaser.Scene) {
     if (mapIndex(scene) === 1 || s.canalFerry) renderCanal(body, s);
     if (mapIndex(scene) === 2 || s.spireRelay) renderSpires(body, s);
     if (mapIndex(scene) === 3) renderRoost(body, s);
-    if (scene.scene.key === 'BattleScene') {
+    if (scene.scene.key === 'BattleScene' && scene.flightCombat) {
       if (s.capstone) section(body, capstones[s.capstone].name, capstones[s.capstone].description);
       const combat=scene.flightCombat;
       renderCall(body);
-      for (const enemy of scene.enemies) {
+      for (const enemy of scene.enemies ?? []) {
         const disruption = bossDisruption(enemy, mapIndex(scene));
         if (disruption) section(body, `${enemy.name} · disruption`, enemy.flywayBreakUsed ? 'Your disruption has been used for this fight.' : disruption.rule);
       }
@@ -255,13 +253,13 @@ export function installFlyway(raw: Phaser.Scene) {
     if (s.story) { const story = flightStories.find(entry => entry.id === s.story)!; section(body, story.title, `${story.rule} Progress: ${s.survivedMolt} Molt phases survived; ${s.cleanFights} clean fights; ${s.resonanceSpent??0} Resonance spent; ${s.windedHits??0} Winded card hits; ${s.leaderCalls} Calls.`); }
   }
   function renderCall(body:HTMLElement) {
-    if(scene.scene.key!=='BattleScene')return;
-    const call=resolvedLeaderCall(scene.runLeaderId,scene.flyway),combat=scene.flightCombat;
-    const target=scene.resolvePlayableEnemyTarget(scene.selectedEnemyId);
+    if(scene.scene.key!=='BattleScene'||!scene.flightCombat)return;
+    const call=resolvedLeaderCall(scene.runLeaderId??'fledgling',state(scene)),combat=scene.flightCombat;
+    const target=scene.resolvePlayableEnemyTarget?.(scene.selectedEnemyId??'');
     const box=section(body,call.name,`${call.charge} ${combat.charge}/${call.goal}. ${call.effect} Once per combat. ${call.tradeoff??''}`);
     box.dataset.callPreview='true';
     box.append(element('p',`Base damage and Cover use normal formation modifiers. ${call.rules.damage&&!call.rules.all?`Target: ${target?.name??'none'} (${target?.hp??0} Cohesion, ${target?.block??0} Cover).`:call.rules.all?'Targets: every living enemy.':''}`));
-    box.append(button(combat.called?'Call used this fight':'Use Leader call',()=>{close();scene.activateFlywayCall();},combat.called||combat.charge<call.goal||scene.mode!=='battle'||!!call.rules.damage&&!scene.enemies.some((e:any)=>e.hp>0)));
+    box.append(button(combat.called?'Call used this fight':'Use Leader call',()=>{close();scene.activateFlywayCall?.();},combat.called||combat.charge<call.goal||scene.mode!=='battle'||!!call.rules.damage&&!(scene.enemies??[]).some(e=>e.hp>0)));
     section(body,'Combination sequence',`Last suit: ${combat.previousSuit??'none'}. ${combinations.filter(c=>c.first===combat.previousSuit&&!combat.combos.includes(c.id)).map(c=>c.rule).join(' ')||'Play a first suit to prepare a combination.'} Each combination resolves once per turn; Roost resets the sequence.`);
   }
   function renderIdentity(body:HTMLElement,s:FlywayState){
@@ -274,7 +272,7 @@ export function installFlyway(raw: Phaser.Scene) {
     for (const combo of combinations) section(body, combo.name, combo.rule);
     const deck = scene.runState?.deck ?? scene.allDeckCards?.() ?? [];
     const box = section(body, 'Branching Preens', 'First Flight, Plume Flash, Quill Point, Open Basin, Locked Nest and Hot Feathers offer Shelter (+2 Cover) or Flight (+1 draw) on top of their normal upgrade. Choose at the Preen confirmation.');
-    for (const card of deck.filter((card: any) => branchCards.includes(card.id))) {
+    for (const card of deck.filter(card => branchCards.includes(card.id))) {
       const branch = [...canalPreens, ...spirePreens, ...buildPreens].find(b => b.id === card.preenBranch);
       const label = branch?.name ?? (card.preenBranch === 'shelter' ? 'Shelter' : 'Flight');
       box.append(element('p', `${cardLibrary[card.id]?.name ?? card.id}: ${card.upgraded ? card.preenBranch ? `${label} Preen` : 'original Preen' : 'branches available at a Preen stop'}`));
@@ -310,7 +308,7 @@ export function installFlyway(raw: Phaser.Scene) {
 
   function renderRestoration(body: HTMLElement, s: FlywayState) {
     const panorama=element('div',undefined,'flyway-panorama'); panorama.setAttribute('role','img');
-    panorama.setAttribute('aria-label',`City restoration: ${s.restored.length} of four districts connected. ${s.restored.map(i=>districts[i].name).join(', ')}`);
+    panorama.setAttribute('aria-label',`City restoration: ${s.restored.length} of four districts connected. ${s.restored.map(i=>districts[i]?.name).filter(Boolean).join(', ')}`);
     const assets=Object.values(routeSceneMapBackdropAssets);
     districts.forEach((district,index)=>{
       const panel=element('div',undefined,`flyway-city-panel ${s.restored.includes(index)?'is-restored':''}`);
@@ -322,11 +320,14 @@ export function installFlyway(raw: Phaser.Scene) {
   }
 
   function renderResidents(body: HTMLElement, s: FlywayState) {
+    const runState = scene.runState;
+    if (!runState) return;
     const index = mapIndex(scene);
+    const district = districts[index] ?? districts[0];
     const residents = [
-      { id: 'sella', name: 'Sella Warmwick', line: 'The lanterns are still burning. Will you help keep this shelter open?', help: 'Leave 10 Scrap for the shelter', gift: 'Receive 5 Cohesion', kind: 'heal' },
-      { id: 'ivo', name: 'Ivo Tallymast', line: 'A signal only matters if another bird answers. Help me keep the line alive.', help: 'Leave 10 Scrap for signal repairs', gift: 'Receive 1 Open Sky Guard next fight', kind: 'guard' },
-      { id: 'oren', name: 'Oren Shearbright', line: 'Bring the flock through safely. I can mend what the crossing wears away.', help: 'Leave 10 Scrap for the workshop', gift: 'Receive 15 Scrap in reclaimed materials', kind: 'scrap' },
+      { id: 'sella' as const, name: 'Sella Warmwick', line: 'The lanterns are still burning. Will you help keep this shelter open?', help: 'Leave 10 Scrap for the shelter', gift: 'Receive 5 Cohesion', kind: 'heal' as const },
+      { id: 'ivo' as const, name: 'Ivo Tallymast', line: 'A signal only matters if another bird answers. Help me keep the line alive.', help: 'Leave 10 Scrap for signal repairs', gift: 'Receive 1 Open Sky Guard next fight', kind: 'guard' as const },
+      { id: 'oren' as const, name: 'Oren Shearbright', line: 'Bring the flock through safely. I can mend what the crossing wears away.', help: 'Leave 10 Scrap for the workshop', gift: 'Receive 15 Scrap in reclaimed materials', kind: 'scrap' as const },
     ];
     for (const resident of residents) {
       const trust = s.residents[resident.id] ?? 0; const visit = `${resident.id}:${index}`;
@@ -339,18 +340,18 @@ export function installFlyway(raw: Phaser.Scene) {
         : visited ? '“We have already helped each other on this crossing.”'
         : trust ? '“I remember your help.”' : '';
       const box = section(body, `${resident.name} · trust ${trust}`, `${memory}${memory ? ' ' : ''}${resident.line}`);
-      const portrait = routeSceneEventResidentAssets[({sella:'basin',ivo:'signal',oren:'nest'} as const)[resident.id as 'sella'|'ivo'|'oren']];
+      const portrait = routeSceneEventResidentAssets[({sella:'basin',ivo:'signal',oren:'nest'} as const)[resident.id]];
       if (portrait) { const img=element('img'); img.src=portrait.url; img.alt=resident.name; img.className='flyway-resident'; box.prepend(img); }
       box.append(button(resident.help, () => mutate(() => {
-        if (s.visits.includes(visit) || scene.runState.scrap < 10) return;
-        scene.runState.scrap -= 10; scene.runState.scrapSpent = (scene.runState.scrapSpent ?? 0) + 10;
-        s.residents[resident.id] = trust + 1; s.visits.push(visit); journal(s, `${resident.name} remembers the flock's help in ${districts[index].name}.`);
-      }), visited || scene.runState.scrap < 10));
+        if (s.visits.includes(visit) || runState.scrap < 10) return;
+        runState.scrap -= 10; runState.scrapSpent = (runState.scrapSpent ?? 0) + 10;
+        s.residents[resident.id] = trust + 1; s.visits.push(visit); journal(s, `${resident.name} remembers the flock's help in ${district.name}.`);
+      }), visited || runState.scrap < 10));
       box.append(button(resident.gift, () => mutate(() => {
         if (s.visits.includes(visit) || trust <= 0) return;
-        if (resident.kind === 'heal') scene.runState.currentHp = Math.min(scene.runMaxHp(), scene.runState.currentHp + 5);
-        if (resident.kind === 'guard') { scene.runState.nextCombat ??= {}; scene.runState.nextCombat.openSkyGuard = (scene.runState.nextCombat.openSkyGuard ?? 0) + 1; }
-        if (resident.kind === 'scrap') { scene.runState.scrap += 15; scene.runState.scrapEarned = (scene.runState.scrapEarned ?? 0) + 15; }
+        if (resident.kind === 'heal') runState.currentHp = Math.min(scene.runMaxHp?.() ?? runState.currentHp + 5, runState.currentHp + 5);
+        if (resident.kind === 'guard') { runState.nextCombat ??= {}; runState.nextCombat.openSkyGuard = (runState.nextCombat.openSkyGuard ?? 0) + 1; }
+        if (resident.kind === 'scrap') { runState.scrap += 15; runState.scrapEarned = (runState.scrapEarned ?? 0) + 15; }
         s.visits.push(visit); journal(s, `${resident.name} repays the flock: ${resident.gift.toLowerCase()}.`);
       }), visited || trust <= 0));
     }
@@ -368,20 +369,20 @@ export function installFlyway(raw: Phaser.Scene) {
       box.append(button('Begin Flight Story', () => {
         if (hasActiveRun() || !isLeaderUnlocked(loadAccount(), story.leader)) return;
         const run = createInitialRunState(story.leader, 0, 'full', story.seed); run.flyway = newFlywayState(story.id);
-        close(); scene.enterRoute(run);
+        close(); scene.enterRoute?.(run);
       }, !allowed));
       if (!allowed) box.append(element('p', scene.scene.key !== 'MenuScene' ? 'Available from the main menu.' : hasActiveRun() ? 'Finish your current flight first.' : 'Unlock this Leader to begin.', 'flyway-note'));
     }
   }
   function renderJournal(body: HTMLElement) {
     const s = state(scene);
-    if (scene.flywayArchiveSaved === false) {const notice=section(body,'Journal not yet saved','Keep this flight open and retry saving your journal and seals.');notice.append(button('Retry saving journal',()=>{scene.saveFlywayEnding();render();}));}
+    if (scene.flywayArchiveSaved === false) {const notice=section(body,'Journal not yet saved','Keep this flight open and retry saving your journal and seals.');notice.append(button('Retry saving journal',()=>{scene.saveFlywayEnding?.();render();}));}
     section(body, s.restored.length === 4 ? 'The city answers' : 'Wings across the city', `${s.restored.length}/4 flyways restored · ${s.combinations} combinations · ${s.leaderCalls} Leader calls · ${s.survivedMolt} Molt phases survived.`);
     identity?.renderIdentityEnding(body,s);
     if (s.restored.includes(3)) { if (roost) roost.renderCityEnding(body, s); else renderRoost(body, s); }
     renderRestoration(body, s);
     const grid = element('div', undefined, 'flyway-grid'); body.append(grid);
-    for (const index of s.restored) { const box = section(grid, districts[index].name, districts[index].restored); box.classList.add('flyway-restored'); }
+    for (const index of s.restored) { const d = districts[index]; if (d) { const box = section(grid, d.name, d.restored); box.classList.add('flyway-restored'); } }
     const birds = scene.runState?.deck ?? scene.allDeckCards?.() ?? readArchive()?.birds ?? [];
     if (birds.length) {
       const crew = section(body, 'The birds who carried the signal', 'Every card is a bird with a place in this flight.');
@@ -404,6 +405,7 @@ export function installFlyway(raw: Phaser.Scene) {
   };
   window.addEventListener('keydown', onKey, true);
   const poll = () => {
+    if (!alive || !polling) return;
     const pressed = pressedButtons();
     const hit = (id: number) => pressed.has(id) && !lastPad.has(id);
     if (!dialog && hit(8) && scene.sys.isActive() && !isBusy(scene)) open(scene.scene.key==='BattleScene'&&scene.mode==='battle'?'call':undefined);
@@ -417,9 +419,28 @@ export function installFlyway(raw: Phaser.Scene) {
         next?.focus(); next?.scrollIntoView({block:'nearest'});
       }
     }
-    lastPad = pressed; frame = requestAnimationFrame(poll);
-  }; frame = requestAnimationFrame(poll);
-  scene.flywayPreenRequest = (card: any, accept: (branch: PreenBranch) => void, isCurrent = () => true) => {
+    lastPad = pressed;
+    if (alive && polling) frame = requestAnimationFrame(poll);
+  };
+  const startActiveLoops = () => {
+    if (!alive || polling) return;
+    polling = true;
+    if (scene.game?.canvas) canvasResize.observe(scene.game.canvas);
+    refreshTimer = window.setInterval(position, 250);
+    frame = requestAnimationFrame(poll);
+  };
+  const stopActiveLoops = () => {
+    if (!polling) return;
+    polling = false;
+    canvasResize.disconnect();
+    if (refreshTimer !== undefined) { window.clearInterval(refreshTimer); refreshTimer = undefined; }
+    cancelAnimationFrame(frame);
+  };
+  const sleep = () => { launch.remove(); position(); stopActiveLoops(); };
+  const wake = () => { if (!alive) return; document.body.append(launch); startActiveLoops(); position(); };
+  scene.events.on('sleep', sleep); scene.events.on('wake', wake);
+  if (!scene.sys.isSleeping()) startActiveLoops();
+  scene.flywayPreenRequest = (card: PreenCandidateCard, accept: (branch: PreenBranch) => void, isCurrent = () => true) => {
     if (card.upgraded || card.preenBranch || !branchCards.includes(card.id)) return false;
     if (!isCurrent()) return true;
     pendingPreen = { card, accept, isCurrent }; open('crew', true); return true;
@@ -473,19 +494,25 @@ export function installFlyway(raw: Phaser.Scene) {
       if (spiresFailed) box.append(button('Signal recovery options', showDownloadRecovery));
     }
   }
-  scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+  const cleanup = () => {
+    if (!alive) return;
     alive = false;
+    stopActiveLoops();
     identityHud?.destroy();
-    close(); installed.delete(raw); launch.remove(); canvasResize.disconnect(); window.clearInterval(refreshTimer); cancelAnimationFrame(frame);
+    close(); installed.delete(raw); launch.remove();
     window.removeEventListener('resize', resize); window.removeEventListener('keydown', onKey, true);
-    scene.events.off('sleep',sleep); scene.events.off('wake',wake);
+    scene.events.off('sleep', sleep); scene.events.off('wake', wake);
+    scene.events.off(Phaser.Scenes.Events.SHUTDOWN, cleanup);
+    scene.events.off(Phaser.Scenes.Events.DESTROY, cleanup);
     delete scene.flywayPreenRequest; delete scene.flywayCancelPreen; delete scene.openFlyway; delete scene.previewCapstone;
-  });
+  };
+  scene.events.once(Phaser.Scenes.Events.SHUTDOWN, cleanup);
+  scene.events.once(Phaser.Scenes.Events.DESTROY, cleanup);
 }
 
 function installPresentation(scene: Scene) {
   if (scene.scene.key !== 'BattleScene') return;
-  let lastMode = '', active = 0;
+  let lastMode = '', active = 0, cleaned = false;
   const counters = { cameos: 0, suitActions: 0, moltTransitions: 0, impacts: 0, phaseChanges: 0 };
   scene.flywayPresentation = counters;
   function group(name: string) {
@@ -509,27 +536,39 @@ function installPresentation(scene: Scene) {
   const phase = () => { counters.phaseChanges += 1; const root = group('flyway-boss-reaction'); if (!root) return; for(let i=0;i<6;i++){const paper=scene.add.rectangle(700+i*40,350,12,5,0xc6b794,.7);root.add(paper);if(!prefersReducedMotion())scene.tweens.add({targets:paper,y:300-i*4,x:740+i*45,angle:i*27,alpha:0,duration:600});} };
   const tick = () => {
     if (!scene.flock || scene.mode !== 'battle') return;
-    if (mapIndex(scene) === 1) scene.events.emit('canal-backdrop');
-    if (mapIndex(scene) === 2) scene.events.emit('spire-backdrop');
-    if (mapIndex(scene) === 3) scene.events.emit('roost-backdrop');
-    const musicState = scene.flock.molt ? 'molt' : scene.flock.exposed ? 'open-sky' : scene.enemies.some((e:any)=>e.phase===2&&e.hp>0) ? 'boss-phase' : scene.flock.flow >= scene.flock.flowMax ? 'surge' : scene.flock.flow > 0 ? 'flow' : 'planning';
-    if (musicState !== lastMode) { lastMode=musicState; birdAudio.setFlightState(musicState, mapIndex(scene)); }
+    const idx = mapIndex(scene);
+    const district = districts[idx] ?? districts[0];
+    if (idx === 1) scene.events.emit('canal-backdrop');
+    if (idx === 2) scene.events.emit('spire-backdrop');
+    if (idx === 3) scene.events.emit('roost-backdrop');
+    const musicState = scene.flock.molt ? 'molt' : scene.flock.exposed ? 'open-sky' : (scene.enemies ?? []).some(e=>e.phase===2&&e.hp>0) ? 'boss-phase' : scene.flock.flow >= scene.flock.flowMax ? 'surge' : scene.flock.flow > 0 ? 'flow' : 'planning';
+    if (musicState !== lastMode) { lastMode=musicState; birdAudio.setFlightState(musicState, idx); }
     const layer = scene.backdropLayer;
-    const lighting = layer?.getByName('flyway-district-light');
-    lighting?.setFillStyle(scene.flock.molt ? 0xe8b475 : scene.flock.exposed ? 0x8daebc : districts[mapIndex(scene)].tint, scene.flock.molt || scene.flock.exposed ? .07 : .035);
+    const lighting = layer?.getByName('flyway-district-light') as Phaser.GameObjects.Rectangle | null | undefined;
+    lighting?.setFillStyle(scene.flock.molt ? 0xe8b475 : scene.flock.exposed ? 0x8daebc : district.tint, scene.flock.molt || scene.flock.exposed ? .07 : .035);
     const hand = scene.handLayer;
     if(hand?.active && !hand.getByName('flyway-molt-rail')) hand.add(scene.add.rectangle(640,498,910,2,0xe8b475,.8).setName('flyway-molt-rail'));
-    hand?.getByName('flyway-molt-rail')?.setVisible(Boolean(scene.flock.molt));
+    (hand?.getByName('flyway-molt-rail') as Phaser.GameObjects.Rectangle | null | undefined)?.setVisible(Boolean(scene.flock.molt));
     if(layer?.active&&!layer.getByName('flyway-district-light')){
-      const light=scene.add.rectangle(640,240,1280,320,districts[mapIndex(scene)].tint,.035).setName('flyway-district-light');layer.add(light);
+      const light=scene.add.rectangle(640,240,1280,320,district.tint,.035).setName('flyway-district-light');layer.add(light);
       if(!prefersReducedMotion()&&!prefersLeanEffects()) for(let i=0;i<7;i++){
-        const rain=mapIndex(scene)===1;
-        const mote=scene.add.rectangle(70+i*175,120+(i%3)*55,rain?2:9,rain?16:3,districts[mapIndex(scene)].tint,.2).setAngle(rain?-15:12).setName('flyway-district-weather');layer.add(mote);
+        const rain=idx===1;
+        const mote=scene.add.rectangle(70+i*175,120+(i%3)*55,rain?2:9,rain?16:3,district.tint,.2).setAngle(rain?-15:12).setName('flyway-district-weather');layer.add(mote);
         scene.tweens.add({targets:mote,x:mote.x+45,y:mote.y+(rain?160:-25),alpha:0,duration:1800+i*140,repeat:-1,delay:i*110});
       }
     }
   };
   const timer=scene.time.addEvent({delay:180,loop:true,callback:tick});
   scene.events.on('flyway-card',cardAction); scene.events.on('flyway-molt',molt); scene.events.on('flyway-break',phase); scene.events.on('flyway-phase',phase);
-  scene.events.once(Phaser.Scenes.Events.SHUTDOWN,()=>{timer.remove(false);scene.events.off('flyway-card',cardAction);scene.events.off('flyway-molt',molt);scene.events.off('flyway-break',phase);scene.events.off('flyway-phase',phase);birdAudio.setFlightState('planning',0);});
+  const stopPresentation = () => {
+    if (cleaned) return;
+    cleaned = true;
+    timer.remove(false);
+    scene.events.off('flyway-card',cardAction); scene.events.off('flyway-molt',molt); scene.events.off('flyway-break',phase); scene.events.off('flyway-phase',phase);
+    scene.events.off(Phaser.Scenes.Events.SHUTDOWN, stopPresentation);
+    scene.events.off(Phaser.Scenes.Events.DESTROY, stopPresentation);
+    birdAudio.setFlightState('planning',0);
+  };
+  scene.events.once(Phaser.Scenes.Events.SHUTDOWN, stopPresentation);
+  scene.events.once(Phaser.Scenes.Events.DESTROY, stopPresentation);
 }

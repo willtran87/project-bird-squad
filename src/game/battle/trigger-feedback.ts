@@ -13,14 +13,15 @@ export function presentTriggerFeedback(scene: Phaser.Scene, layer: Phaser.GameOb
   const previous = notices.get(layer);
   const count = !options.action && previous?.card.active && !previous.action && previous.turn === options.turn ? previous.count + 1 : 1;
   previous?.card.destroy(true);
-  // Use the left stage lane, clear of solo enemies and boss reinforcements.
-  const card = scene.add.container(282, 138).setName('combat-trigger-feedback');
+  // Use the left stage lane, clear of solo enemies, boss reinforcements, and the flock Flow crown.
+  const card = scene.add.container(282, 129).setName('combat-trigger-feedback');
   layer.add(card);
   notices.set(layer, { card, count, turn: options.turn, action: options.action });
   if (options.action) card.setName('combat-action-rejection');
   card.setData('count', count).setData('source', options.name).setData('summary', options.summary);
-  card.add(scene.add.rectangle(0, 0, 500, 64, 0x07101c, 0.98).setStrokeStyle(1, options.accent, 0.65));
-  card.add(scene.add.rectangle(-247, 0, 3, 56, options.accent, 0.85));
+  card.add(scene.add.rectangle(0, 0, 500, 54, 0x07101c, 0.98).setStrokeStyle(1, options.accent, 0.68));
+  card.add(scene.add.rectangle(-247, 0, 3, 46, options.accent, 0.88));
+  scene.events.emit('combat-aura-trigger', card, options.reducedMotion);
   const text = (y: number, value: string, size: number, color: string, width = 468) => {
     const label = scene.add.text(-234, y, value, {
       fontFamily: options.fontFamily, fontSize: `${size}px`, color, resolution: 2,
@@ -28,9 +29,9 @@ export function presentTriggerFeedback(scene: Phaser.Scene, layer: Phaser.GameOb
     });
     card.add(label); return label;
   };
-  text(-24, options.action ? 'Cannot play' : count > 1 ? `${count} triggers` : 'Triggered', 14, '#abc4d4', 110).setX(234).setOrigin(1, 0);
-  const title = text(-24, options.name, 18, '#ffe7b0', 342).setName('combat-trigger-title');
-  const summary = text(3, options.summary, 17, '#e7eef7').setName('combat-trigger-summary');
+  text(-22, options.action ? 'Cannot play' : count > 1 ? `${count} triggers` : 'Triggered', 14, '#abc4d4', 110).setX(234).setOrigin(1, 0);
+  const title = text(-22, options.name, 18, '#ffe7b0', 342).setName('combat-trigger-title');
+  const summary = text(2, options.summary, 17, '#e7eef7').setName('combat-trigger-summary');
   for (const [label, maxLines] of [[title, 1], [summary, 1]] as const) {
     const lines = label.getWrappedText();
     if (lines.length > maxLines) {

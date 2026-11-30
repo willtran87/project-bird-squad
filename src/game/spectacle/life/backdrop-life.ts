@@ -46,7 +46,7 @@ const PLANS: Record<string, LifePlan> = {
   'signal-spires': { flocks: [[0.12, 31, 3]], vents: [], windows: 10 },
   // High Roost: clear dawn air full of birds; the windows go dark as the light comes up.
   'high-roost': { flocks: [[0.1, 11, 5], [0.22, 16, 4], [0.32, 21, 3], [0.16, 27, 5]], vents: [[980, 250]], windows: 12 },
-  splash: { flocks: [[0.12, 19, 4], [0.24, 31, 3]], vents: [], windows: 8, left: 560 },
+  splash: { flocks: [[0.11, 18, 4], [0.23, 29, 3]], vents: [[430, 440], [920, 390], [1160, 340]], windows: 14 },
 };
 
 const districtOf = (key: string) => DISTRICTS.findIndex(name => key.includes(name));
@@ -106,34 +106,7 @@ function litWindows(scene: Phaser.Scene, key: string, limit: number) {
   const cached = windowCache.get(key);
   if (cached) return cached.slice(0, limit);
   const found: Array<[number, number, number]> = [];
-  try {
-    const source = scene.textures.get(key).getSourceImage() as CanvasImageSource;
-    const columns = 128, rows = 72;
-    const canvas = document.createElement('canvas');
-    canvas.width = columns;
-    canvas.height = rows;
-    const context = canvas.getContext('2d', { willReadFrequently: true });
-    if (!context) throw new Error('no 2d context');
-    context.drawImage(source, 0, 0, columns, rows);
-    const { data } = context.getImageData(0, 0, columns, rows);
-    const warmth = (x: number, y: number) => {
-      const i = (y * columns + x) * 4;
-      const [r, g, b] = [data[i], data[i + 1], data[i + 2]];
-      return r > 140 && r - b > 40 && g > 70 ? r + g - b : 0;
-    };
-    for (let y = 2; y < rows - 2; y += 1) {
-      for (let x = 2; x < columns - 2; x += 1) {
-        const score = warmth(x, y);
-        if (!score) continue;
-        let peak = true;
-        for (let dy = -2; dy <= 2 && peak; dy += 1) for (let dx = -2; dx <= 2; dx += 1) {
-          if (warmth(x + dx, y + dy) > score) { peak = false; break; }
-        }
-        if (peak && !found.some(([fx, fy]) => Math.hypot(fx - x, fy - y) < 6)) found.push([x, y, score]);
-      }
-    }
-    found.sort((a, b) => b[2] - a[2]);
-  } catch { /* an unreadable texture simply has no windows */ }
+  scene.game.events.emit('scan-lit-windows', scene.textures.get(key)?.getSourceImage(), found);
   const points = found.slice(0, 16).map(([x, y]) => [(x + 0.5) / 128, (y + 0.5) / 72] as [number, number]);
   windowCache.set(key, points);
   return points.slice(0, limit);
@@ -221,7 +194,7 @@ export function dressBackdropLife(scene: Phaser.Scene) {
     const light = runLight(district < 0 ? 2 : runProgress(scene, district));
     const dawn = light.name === 'dawn';
     // A low warm glow where the sun has just gone, or is about to come.
-    made.horizon?.setTint(dawn ? 0xffd9a8 : 0xff9a5c).setAlpha(district < 0 ? 0 : (1 - light.night) * (dawn ? 0.34 : 0.24));
+    made.horizon?.setTint(dawn ? 0xffd9a8 : 0xff9a5c).setAlpha(district < 0 ? 0.2 : (1 - light.night) * (dawn ? 0.34 : 0.24));
     made.windows.forEach((glow, index) => {
       // Windows come on one by one through the evening; at dawn they go out.
       const at = 1200 + hash01(index * 7 + 3) * 22000;

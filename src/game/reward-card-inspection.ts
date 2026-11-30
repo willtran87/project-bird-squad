@@ -7,7 +7,7 @@ import { boundedRewardText, renderRewardCardFace, rewardDecisionPreviewLabel } f
 export { boundedRewardText, rewardDecisionPreviewLabel } from './battle/reward-card-face';
 import Phaser from 'phaser';
 import type { BattleHandPreviewContext, BattleHandCardPreviewView } from './battle/render-hand';
-import { aggregateFlockStats, cardsFromSave, cardLibrary, cardStatRows, flockStatLabel, KEYSTONE_AT, type Card } from '../main';
+import { aggregateFlockStats, cardsFromSave, cardLibrary, cardStatRows, flockStatLabel, KEYSTONE_AT, type Card } from './shared/runtime-bridge';
 import { flockHandTarget } from './hand-size';
 import { drawComparison } from './draw-comparison';
 
@@ -70,7 +70,7 @@ import {
   UI_FONT,
   UI_GOLD,
   UI_SOFT,
-} from '../main';
+} from './shared/runtime-bridge';
 import { alphaSupplyLibrary } from './runtime-data';
 import { DECISION_UI, MIN_SUPPORTED_TOUCH_TARGET, UI_TYPE, UI_CONTROL } from './theme';
 import { decisionExcerpt, decisionText } from './decision-surface';
@@ -78,13 +78,45 @@ import { quietButton } from './quiet-ui';
 import { waymarkBuildRead } from './waymark-build-read';
 import { handleSupplyInspection, openOutcomeInspection, openSupplyInspection, routeDecisionSections, supplyInspectionState } from './route-supply-reader';
 import { uiIconAsset } from './ui-icon-assets';
-import type { RewardCeremonyRenderContext, RewardDecisionPreview, RewardWaymarkView } from './battle/render-reward';
+import type { BattleScene } from '../scenes/battle-scene';
+import type { RouteScene } from '../scenes/route-scene';
+import type { FlockStatKey, RuntimeRouteMark } from './types';
+import type { MarketUtilityListing, UiIconId } from './shared/runtime-bridge';
+import type { MarketCategory } from './shared/runtime-types';
+import type { RewardCeremonyRenderContext, RewardWaymarkView } from './battle/render-reward';
 import type { CardHoverDetailView, MarketItemDetailView } from './card-hover-detail';
+
+type InspectionSceneState = Phaser.Scene & {
+  marketOpen?: boolean;
+  marketCategory?: string;
+  pauseOverlayOpen?: boolean;
+  settingsOverlayOpen?: boolean;
+  updateTextState?: () => void;
+  runState?: RouteScene['runState'];
+  runCombatResults?: BattleScene['runCombatResults'];
+  cardContributions?: BattleScene['cardContributions'];
+  allDeckCards?: () => Card[];
+  mode?: BattleScene['mode'];
+  cardPickerMode?: RouteScene['cardPickerMode'];
+};
+
+function isRouteScene(scene: Phaser.Scene): scene is RouteScene {
+  return scene.scene?.key === 'RouteScene';
+}
 
 const marketItemReading = new WeakMap<Phaser.Scene, { key: string; page: number }>();
 
-export function renderMarketServices(scene: any) {
-  const rows = scene.marketUtilityShelf.flatMap((listing: any, index: number) => listing.id === 'supply' ? [] : [{
+export function renderMarketServices(scene: RouteScene) {
+  const rows: Array<{
+    title: string;
+    price: number;
+    sold?: boolean;
+    enabled: boolean;
+    icon: UiIconId;
+    focusId: string;
+    accent: number;
+    inspect: () => void;
+  }> = scene.marketUtilityShelf.flatMap((listing, index) => listing.id === 'supply' ? [] : [{
     title: scene.marketUtilityLabel(listing), price: listing.price, sold: listing.sold,
     enabled: !listing.sold && scene.marketUtilityEnabled(listing),
     icon: scene.marketUtilityServiceIcon(listing), focusId: `utility:${index}`,
@@ -99,7 +131,7 @@ export function renderMarketServices(scene: any) {
   // Later districts add Boss Rigging and Route Plan: reserve all five rows.
   const step = Math.min(92, 264 / Math.max(1, rows.length - 1));
   const height = Math.max(MIN_SUPPORTED_TOUCH_TARGET, Math.min(76, step - 8));
-  rows.forEach((row: any, index: number) => {
+  rows.forEach((row, index) => {
     const y = 328 + index * step;
     const trayKey = uiIconAsset('market-offer-tray').key;
     const hasTray = scene.textures.exists(trayKey);
@@ -132,7 +164,7 @@ export function renderMarketServices(scene: any) {
   });
 }
 
-export function renderMarketCatalogLabel(scene: any, x: number, y: number, w: number, h: number,
+export function renderMarketCatalogLabel(scene: RouteScene, x: number, y: number, w: number, h: number,
   kicker: string, title: string, price: number, enabled: boolean, accent: number) {
     const fill = enabled ? 0x0d1420 : 0x0a0e15;
     const stroke = enabled ? accent : 0x3f4c58;
@@ -207,8 +239,8 @@ export function renderMarketItemDetail(scene: Phaser.Scene, view: MarketItemDeta
   contextLabel: string;
   onPage: (page: { title: string; text: string; page: number; total: number }) => void;
 }) {
-  const owner = scene as any;
-  const inMarket = owner.marketOpen && owner.marketCategory !== 'catalog';
+  const owner: InspectionSceneState = scene;
+  const inMarket = Boolean(owner.marketOpen && owner.marketCategory !== 'catalog');
   const panel = scene.add.container(0, 0).setDepth(23040).setName('market-item-reader');
   const add = <T extends Phaser.GameObjects.GameObject>(o: T) => { panel.add(o); return o; };
   const text = (x: number, y: number, value: string, size = 22, width = 324) => add(scene.add.text(x, y, value, {
@@ -277,7 +309,7 @@ export function renderMarketItemDetail(scene: Phaser.Scene, view: MarketItemDeta
     categoryButtons.forEach((button, index) => button.setData('selected', index === category));
     panel.setData('reading', { ...current, page: state.page + 1, total: pages.length });
     options?.onPage(panel.getData('reading'));
-    if (delta) owner.updateTextState();
+    if (delta) owner.updateTextState?.();
   };
   categories.forEach((label, index) => {
     const first = pages.findIndex(page => categoryFor(page.title) === index);
@@ -307,12 +339,13 @@ export function renderMarketItemDetail(scene: Phaser.Scene, view: MarketItemDeta
   return panel;
 }
 
-export function changeMarketReaderSection(scene: any, delta: -1 | 1) {
+export function changeMarketReaderSection(scene: RouteScene, delta: -1 | 1) {
   if (!scene.marketOpen || scene.cardPickerMode || scene.pauseOverlayOpen || scene.settingsOverlayOpen) return false;
   const panel = scene.marketCategory === 'cards'
     ? scene.hoverCardDetail?.getByName('market-fixed-card-inspector') : scene.marketItemHover;
   if (!panel?.active) return false;
-  panel.getData('changeRulesSection')?.(delta);
+  const changeSection = panel.getData('changeRulesSection') as ((step: number) => void) | undefined;
+  changeSection?.(delta);
   return true;
 }
 
@@ -320,17 +353,17 @@ export function changeMarketReaderSection(scene: any, delta: -1 | 1) {
 const inspectionReading = new WeakMap<Phaser.Scene, { key: string; page: number }>();
 
 /** Shared explicit reward / Preen / Release reading, never a commitment action. */
-function observedFlightSection(scene: any) {
-  const combats = [...(scene.runState?.combatResults ?? scene.runCombatResults ?? [])];
+function observedFlightSection(scene: InspectionSceneState) {
+  const combats: Array<{ cardContributions?: BattleScene['cardContributions'] }> = [...(scene.runState?.combatResults ?? scene.runCombatResults ?? [])];
   if (scene.cardContributions?.length) combats.push({ cardContributions: scene.cardContributions });
   return { title: 'OBSERVED THIS FLIGHT', text: contributionReading(combats, id => cardLibrary[id]?.name ?? id) };
 }
-function candidateSections(scene: any, view: CardHoverDetailView) {
+function candidateSections(scene: InspectionSceneState, view: CardHoverDetailView) {
   const id = view.cardId ?? view.marketCardId;
   const deck: Card[] = scene.allDeckCards?.() ?? (scene.runState ? cardsFromSave(scene.runState.deck) : []);
   const card = view.card ?? deck.find(c => c.id === id) ?? cardLibrary[id ?? ''];
   if (!card) return [];
-  const combats = [...(scene.runState?.combatResults ?? scene.runCombatResults ?? [])];
+  const combats: Array<{ cardContributions?: BattleScene['cardContributions'] }> = [...(scene.runState?.combatResults ?? scene.runCombatResults ?? [])];
   if (scene.cardContributions?.length) combats.push({ cardContributions: scene.cardContributions });
   const read = candidateBuildReading(card, deck, combats);
   const candidate = scene.mode === 'upgradeReward' || scene.cardPickerMode === 'preen' ? { ...card, upgraded: true } : card;
@@ -387,9 +420,9 @@ export function renderRouteInspectionReader(scene: Phaser.Scene, view: CardHover
     observedFlightSection(scene),
     ...candidateSections(scene, view),
     { title: 'CARD DETAILS', text: `${view.name}\n${view.bird} / ${view.label}\n${view.target} / ${view.role}\n${view.zone}` },
-    ...(view.zone === 'Route reward inspection' ? [...routeDecisionSections(scene), routeDrawComparison(scene)] : []),
+    ...(view.zone === 'Route reward inspection' && isRouteScene(scene) ? [...routeDecisionSections(scene), routeDrawComparison(scene)] : []),
     ...(view.drawComparison ? [{ title: 'DRAW COMPARISON', text: view.drawComparison }] : []),
-    ...(['Preen candidate', 'Release candidate'].includes(view.zone)
+    ...(['Preen candidate', 'Release candidate'].includes(view.zone) && isRouteScene(scene)
       ? [
         { title: 'DRAW COMPARISON', text: cardPickerDeckImpact(scene, focusedCardPickerEntry(scene)?.index ?? -1)?.drawComparison ?? 'No changes.' },
         { title: 'FULL FLIGHT IMPACT', text: cardPickerDeckImpact(scene, focusedCardPickerEntry(scene)?.index ?? -1)?.lines.join('\n\n') ?? 'No changes.' },
@@ -423,10 +456,11 @@ export function renderRouteInspectionReader(scene: Phaser.Scene, view: CardHover
       button.setData('enabled', enabled);
     });
   };
+  const owner: InspectionSceneState = scene;
   const turn = (delta: number) => {
-    if ((scene as any).pauseOverlayOpen || (scene as any).settingsOverlayOpen) return;
+    if (owner.pauseOverlayOpen || owner.settingsOverlayOpen) return;
     state.page = Phaser.Math.Clamp(state.page + delta, 0, pages.length - 1);
-    refresh(); (scene as any).updateTextState?.();
+    refresh(); owner.updateTextState?.();
   };
   [-1, 1].forEach((delta, i) => {
     const x = cx + (i ? 106 : -106);
@@ -438,22 +472,23 @@ export function renderRouteInspectionReader(scene: Phaser.Scene, view: CardHover
   panel.setData('turnRulesPage', turn); refresh(); return panel;
 }
 
-function turnRouteInspectionPage(scene: any, delta: number) {
-  scene.hoverCardDetail?.getByName('route-inspection-reader')?.getData('turnRulesPage')?.(delta);
+function turnRouteInspectionPage(scene: RouteScene, delta: number) {
+  const turnPage = scene.hoverCardDetail?.getByName('route-inspection-reader')?.getData('turnRulesPage') as ((step: number) => void) | undefined;
+  turnPage?.(delta);
 }
 
-function routeDrawComparison(scene: any) {
+function routeDrawComparison(scene: RouteScene) {
   const before = cardsFromSave(scene.runState.deck);
   const projected = scene.pendingRouteReward?.projectedState ?? scene.runState;
   const after = cardsFromSave(projected.deck);
-  const card = scene.routeCardRewardChoices.find((card: Card) => card.id === scene.routeRewardInspectionCardId);
+  const card = scene.routeCardRewardChoices.find((candidate: Card) => candidate.id === scene.routeRewardInspectionCardId);
   if (card && !after.some(owned => owned.id === card.id)) after.push(card);
   const hand = (cards: Card[]) => flockHandTarget(aggregateFlockStats(cards).draw ?? 0,
-    cards.filter(card => card.runtime.suit === 'plumes').length >= KEYSTONE_AT, scene.runState.leaderId);
+    cards.filter(c => c.runtime.suit === 'plumes').length >= KEYSTONE_AT, scene.runState.leaderId);
   return { title: 'DRAW COMPARISON', text: drawComparison(before.length, after.length, hand(before), hand(after)) };
 }
 
-export function cardPickerDeckImpact(scene: any, index: number) {
+export function cardPickerDeckImpact(scene: RouteScene, index: number) {
   const before = cardsFromSave(scene.runState.deck);
   if (!before[index] || !scene.cardPickerMode) return undefined;
   const release = scene.cardPickerMode === 'release';
@@ -461,10 +496,11 @@ export function cardPickerDeckImpact(scene: any, index: number) {
     : before.map((card, i) => i === index ? { ...card, upgraded: true } : card);
   const beforeStats = aggregateFlockStats(before);
   const afterStats = aggregateFlockStats(after);
-  const hand = (cards: Card[], stats: Record<string, number>) => flockHandTarget(
+  const hand = (cards: Card[], stats: Partial<Record<FlockStatKey, number>>) => flockHandTarget(
     stats.draw ?? 0, cards.filter(card => card.runtime.suit === 'plumes').length >= KEYSTONE_AT, scene.runState.leaderId,
   );
-  const changes = [...new Set([...Object.keys(beforeStats), ...Object.keys(afterStats)])]
+  const statKeys = [...new Set([...Object.keys(beforeStats), ...Object.keys(afterStats)])] as FlockStatKey[];
+  const changes = statKeys
     .filter(key => (beforeStats[key] ?? 0) !== (afterStats[key] ?? 0))
     .map(key => `${flockStatLabel(key)}: ${beforeStats[key] ?? 0} > ${afterStats[key] ?? 0}`);
   const cost = scene.cardPickerContext === 'market' ? scene.marketCardPickerPrice(scene.cardPickerMode, before[index]) : 0;
@@ -487,7 +523,7 @@ export function cardPickerDeckImpact(scene: any, index: number) {
   };
 }
 
-export function rewardDeckImpact(scene: any, card: Card) {
+export function rewardDeckImpact(scene: { allDeckCards: () => Card[]; mode: string; runLeaderId?: string }, card: Card) {
   const before: Card[] = scene.allDeckCards();
   const preen = scene.mode === 'upgradeReward';
   const after = preen
@@ -514,15 +550,15 @@ export function rewardDeckImpact(scene: any, card: Card) {
 // Market rules get their own reading surface; art remains on the offer shelf.
 // Pagination uses rendered height, so conditional rules are never silently lost.
 export function renderMarketCardDossier(scene: Phaser.Scene, view: CardHoverDetailView) {
-  const owner = scene as any;
-  const listing = owner.marketCardShelf?.find((offer: any) => offer.id === view.marketCardId);
+  const owner = isRouteScene(scene) ? scene : (scene as Phaser.Scene & Partial<Pick<RouteScene, 'marketCardShelf' | 'marketDecisionPreview' | 'marketBuildObservations' | 'runState'>>);
+  const listing = owner.marketCardShelf?.find((offer) => offer.id === view.marketCardId);
   const preview: string[] = owner.marketDecisionPreview ?? [];
   const build: string[] = owner.marketBuildObservations ?? [];
-  const before = cardsFromSave(owner.runState.deck);
+  const before = cardsFromSave(owner.runState?.deck ?? []);
   const offered = cardLibrary[view.marketCardId ?? ''];
   const after = offered && !before.some(card => card.id === offered.id) ? [...before, offered] : before;
   const hand = (cards: Card[]) => flockHandTarget(aggregateFlockStats(cards).draw ?? 0,
-    cards.filter(card => card.runtime.suit === 'plumes').length >= KEYSTONE_AT, owner.runState.leaderId);
+    cards.filter(card => card.runtime.suit === 'plumes').length >= KEYSTONE_AT, owner.runState?.leaderId);
   const sections = [
     { title: view.usesMolt ? 'NOW / MOLT' : 'NOW', text: view.currentText },
     { title: view.usesMolt ? 'BASE' : 'PREEN', text: view.usesMolt ? view.baseText : view.upgradedText },
@@ -542,7 +578,7 @@ export function renderMarketCardDossier(scene: Phaser.Scene, view: CardHoverDeta
     title: view.name, kicker: view.label, body: view.currentText, meta: '', price: listing?.price,
     afterPurchase: '', build, decisionPreview: preview, accent: view.accent,
     anchorX: view.anchorX, anchorY: view.anchorY,
-    enabled: Boolean(listing && !listing.sold && owner.runState.scrap >= listing.price),
+    enabled: Boolean(listing && !listing.sold && (owner.runState?.scrap ?? 0) >= listing.price),
   }, { sections, resourceLabel: `${view.cost} Wingbeat${view.cost === 1 ? '' : 's'}`,
     contextLabel: `${view.target} / ${view.role}`,
     onPage: page => { view.marketRules = page; },
@@ -577,12 +613,12 @@ export function renderFocusedBuildRead(context: Pick<RewardCeremonyRenderContext
   }), 1).setName(context.skip?.armed ? 'reward-skip-tradeoff' : card.footerUsesObservations ? 'reward-build-observation' : 'reward-card-stat')));
 }
 
-export function renderRouteSupplyRewardChoices(scene: any, x: number, y: number) {
+export function renderRouteSupplyRewardChoices(scene: RouteScene, x: number, y: number) {
   const choices = scene.routeSupplyRewardChoices.flatMap((id: string) => {
     const supply = alphaSupplyLibrary.get(id);
     return supply ? [supply] : [];
   });
-  choices.forEach((supply: any, index: number) => {
+  choices.forEach((supply, index) => {
     const cx = x + (index - (choices.length - 1) / 2) * 224;
     const focused = index === scene.routeSupplyRewardChoiceIndex;
     const armed = scene.routeSupplyRewardArmedId === supply.id;
@@ -645,7 +681,7 @@ export function renderRouteSupplyRewardChoices(scene: any, x: number, y: number)
   });
 }
 
-export function routeRewardChoiceDebugState(scene: any) {
+export function routeRewardChoiceDebugState(scene: RouteScene) {
   const supplyChoices = scene.routeSupplyRewardChoices.map((id: string) => {
     const supply = alphaSupplyLibrary.get(id);
     return supply ? {
@@ -658,7 +694,7 @@ export function routeRewardChoiceDebugState(scene: any) {
     } : { id };
   });
   const card = scene.pendingRouteReward ? scene.focusedRouteRewardCard() : undefined;
-  const cardChoices = scene.routeCardRewardChoices.map((choice: any) => choice.id);
+  const cardChoices = scene.routeCardRewardChoices.map((choice) => choice.id);
   if (cardChoices.length) {
     return {
       cardChoices,
@@ -668,11 +704,11 @@ export function routeRewardChoiceDebugState(scene: any) {
         index: scene.routeRewardChoiceIndex,
         cardId: card?.id,
         cardName: card?.name,
-        observations: scene.routeRewardCardObservations(card),
+        observations: card ? scene.routeRewardCardObservations(card) : [],
         armed: Boolean(scene.routeRewardArmedCardId),
         armedCardId: scene.routeRewardArmedCardId,
         commitBlockedUntilSelected: !scene.routeRewardArmedCardId,
-        visible: scene.children.list.some((child: any) => child.name === 'route-reward-input-focus-ring'),
+        visible: scene.children.list.some((child) => child.name === 'route-reward-input-focus-ring'),
         controls: {
           choose: 'Arrow keys / D-pad',
           claim: scene.routeRewardArmedCardId ? 'Confirm / A commits' : 'Confirm / A selects',
@@ -698,7 +734,7 @@ export function routeRewardChoiceDebugState(scene: any) {
       armed: Boolean(scene.routeSupplyRewardArmedId),
       armedSupplyId: scene.routeSupplyRewardArmedId,
       commitBlockedUntilSelected: !scene.routeSupplyRewardArmedId,
-      visible: scene.children.list.some((child: any) => child.name === 'route-supply-reward-focus-ring'),
+      visible: scene.children.list.some((child) => child.name === 'route-supply-reward-focus-ring'),
       controls: {
         choose: 'Arrow keys / D-pad',
         claim: scene.routeSupplyRewardArmedId ? 'Confirm / A commits' : 'Confirm / A selects',
@@ -709,9 +745,9 @@ export function routeRewardChoiceDebugState(scene: any) {
   };
 }
 
-export function renderRouteRewardInspection(scene: any) {
+export function renderRouteRewardInspection(scene: RouteScene) {
   if (!scene.routeRewardInspectionCardId) return;
-  const card = scene.routeCardRewardChoices.find((candidate: any) => candidate.id === scene.routeRewardInspectionCardId);
+  const card = scene.routeCardRewardChoices.find((candidate) => candidate.id === scene.routeRewardInspectionCardId);
   if (!card) {
     scene.routeRewardInspectionCardId = undefined;
     return;
@@ -738,10 +774,10 @@ export function renderRouteRewardInspection(scene: any) {
   scene.showHoverCardDetail(card, 'Route reward inspection', card.cost, GAME_WIDTH / 2, GAME_HEIGHT / 2);
 }
 
-export function renderRouteRewardBuildRead(scene: any, frame: any) {
+export function renderRouteRewardBuildRead(scene: RouteScene, frame: { left: number; bottom: number }) {
   if (!scene.routeCardRewardChoices.length) return;
   decisionText(scene, frame.left + 54, frame.bottom - 218, 'BUILD READ', 326, UI_TYPE.secondary, DECISION_UI.secondary).setName('route-reward-build-read-title');
-  scene.routeCardRewardChoices.slice(0, 2).forEach((card: any, index: number) => {
+  scene.routeCardRewardChoices.slice(0, 2).forEach((card, index) => {
     const observations = scene.routeRewardCardObservations(card).slice(0, 2);
     const rowY = frame.bottom - 162 + index * 56;
     scene.add.rectangle(frame.left + 217, rowY, 326, 56, DECISION_UI.surface, 1).setName('route-reward-build-read-row');
@@ -751,12 +787,19 @@ export function renderRouteRewardBuildRead(scene: any, frame: any) {
 }
 
 
-export function renderRouteRewardEffectShowcase(scene: any, pending: any, x: number, y: number, w: number, h: number) {
+export function renderRouteRewardEffectShowcase(
+  scene: RouteScene,
+  pending: NonNullable<RouteScene['pendingRouteReward']>,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+) {
   scene.add.rectangle(x, y, w, h + 16, DECISION_UI.surface, 1)
     .setStrokeStyle(1, DECISION_UI.border, 0.8).setName('route-reward-effect-showcase');
   const cards = (pending.previewCards ?? []).slice(0, 2);
   if (cards.length) {
-    cards.forEach((card: any, index: number) => {
+    cards.forEach((card, index) => {
       const cx = cards.length > 1 ? x - 104 + index * 208 : x;
       decisionText(scene, cx, y - 110, card.runtime.kind === 'snag' ? 'SNAG CARD' : 'CARD', 182, UI_TYPE.secondary, DECISION_UI.secondary).setOrigin(0.5, 0);
       scene.renderRouteRewardCardOption(card, cx, y - 24, 80, 120, card.runtime.kind === 'snag' ? UI_FIELD.danger : UI_FIELD.gold);
@@ -779,15 +822,43 @@ export function renderRouteRewardEffectShowcase(scene: any, pending: any, x: num
   if (tokens.length > visible.length) decisionText(scene, x, y + 102, 'Full consequences in Inspect outcome', w - 28, UI_TYPE.secondary, DECISION_UI.secondary).setOrigin(0.5, 0);
 }
 
-function cardPickerEntries(scene: any) {
+type CardPickerEntry = ReturnType<RouteScene['pickerEligibleCards']>[number];
+type MarketInputTarget = Phaser.GameObjects.GameObject
+  & Phaser.GameObjects.Components.Transform
+  & Phaser.GameObjects.Components.ComputedSize;
+
+function isMarketInputTarget(child: Phaser.GameObjects.GameObject): child is MarketInputTarget {
+  return Boolean(
+    child.input?.enabled
+    && typeof child.getData('marketFocusId') === 'string'
+    && 'x' in child
+    && 'displayWidth' in child,
+  );
+}
+
+const MARKET_UTILITY_IDS = new Set<MarketUtilityListing['id']>([
+  'preen',
+  'release',
+  'supply',
+  'boss_guard',
+  'route_scout',
+]);
+
+function isMarketUtilityListing(
+  listing: MarketUtilityListing | { id?: string; price: number; supplyId?: string },
+): listing is MarketUtilityListing {
+  return typeof listing.id === 'string' && MARKET_UTILITY_IDS.has(listing.id as MarketUtilityListing['id']);
+}
+
+function cardPickerEntries(scene: RouteScene) {
   return scene.cardPickerMode ? scene.pickerEligibleCards(scene.cardPickerMode) : [];
 }
 
-export function requestCardPick(scene: any, index: number, playConfirm: () => void) {
+export function requestCardPick(scene: RouteScene, index: number, playConfirm: () => void) {
   const mode = scene.cardPickerMode;
   if (!mode || scene.cardPickerInspectionOpen) return;
   const entries = cardPickerEntries(scene);
-  const focusIndex = entries.findIndex((entry: any) => entry.index === index);
+  const focusIndex = entries.findIndex((entry) => entry.index === index);
   const entry = entries[focusIndex];
   if (!entry || (scene.cardPickerContext === 'market' && scene.runState.scrap < entry.cost)) return;
   scene.cardPickerFocusIndex = focusIndex;
@@ -809,7 +880,7 @@ function compactCardPickerDeltaPart(text: string, max = 16) {
 }
 
 export function renderCardPickerConfirmationRail(
-  scene: any,
+  scene: RouteScene,
   frame: { left: number; bottom: number },
   view: { mode: 'preen' | 'release'; name: string; cost: number; delta: string; isMarketPicker: boolean },
 ) {
@@ -834,7 +905,7 @@ export function renderCardPickerConfirmationRail(
     scene.requestCardPick(armedIndex);
   } });
   confirm.setData({ statusLabel: 'CONFIRM', status: 'armed' });
-  confirm.getData('labelObject').setName('card-picker-confirmation-command');
+  (confirm.getData('labelObject') as Phaser.GameObjects.Text).setName('card-picker-confirmation-command');
 }
 
 function compactCardPickerDeltaPair(before: string, after: string): [string, string] {
@@ -866,8 +937,8 @@ function compactCardPickerDeltaPair(before: string, after: string): [string, str
 export function cardPickerDecisionDelta(
   deckLength: number,
   mode: string,
-  card: any,
-  statEntries: (card: any) => Array<{ key: string; value: number }>,
+  card: Card,
+  statEntries: (card: Card) => Array<{ key: string; value: number }>,
   statLabel: (key: string) => string,
 ) {
   if (mode === 'release') return `DECK ${deckLength} > ${Math.max(0, deckLength - 1)}`;
@@ -897,15 +968,12 @@ export function cardPickerDecisionDelta(
     : 'ABILITY\n> IMPROVED';
 }
 
-function marketInputTargets(scene: any) {
-  return scene.children.list.filter((child: any) => (
-    child.input?.enabled
-    && typeof child.getData?.('marketFocusId') === 'string'
-  ));
+function marketInputTargets(scene: RouteScene) {
+  return scene.children.list.filter(isMarketInputTarget);
 }
 
-export function marketWaymarkBuildObservations(scene: any, mark: any) {
-  const deck = scene.allMapDeckCards().map(({ card }: any) => card);
+export function marketWaymarkBuildObservations(scene: RouteScene, mark: RuntimeRouteMark) {
+  const deck = scene.allMapDeckCards().map(({ card }) => card);
   const familyCount = scene.runState.routeMarks.filter((id: string) => scene.marketWaymark(id)?.family === mark.family).length;
   return waymarkBuildRead(
     { trigger: mark.trigger, familyLabel: routeMarkFamilyLabel(mark.family) },
@@ -915,7 +983,7 @@ export function marketWaymarkBuildObservations(scene: any, mark: any) {
   ).notes;
 }
 
-export function marketUtilityBuildObservations(scene: any, listing: any) {
+export function marketUtilityBuildObservations(scene: RouteScene, listing: MarketUtilityListing) {
   const supply = scene.marketSupply(listing.supplyId);
   if (supply) {
     const observations: string[] = [];
@@ -954,7 +1022,7 @@ export function marketUtilityBuildObservations(scene: any, listing: any) {
   return ['+ Reduces next-fight Open Sky risk', '+ Makes the next route step safer'];
 }
 
-export function marketFocusBuildObservations(scene: any) {
+export function marketFocusBuildObservations(scene: RouteScene) {
   const [kind, rawIndex] = String(scene.marketFocusId ?? '').split(':');
   const index = Number(rawIndex);
   if (kind === 'card') {
@@ -975,36 +1043,42 @@ export function marketFocusBuildObservations(scene: any) {
     : [];
 }
 
-export function marketPreview(scene: any, listing: any, preview?: string[]) {
+export function marketPreview(
+  scene: RouteScene,
+  listing: MarketUtilityListing | { id?: string; price: number; supplyId?: string },
+  preview?: string[],
+) {
   if (scene.runState.scrap < listing.price) {
     return [`NEED ${listing.price - scene.runState.scrap} MORE SCRAP`];
   }
   if (preview) return preview;
-  if (scene.marketUtilityEnabled(listing)) return scene.marketUtilityDecisionPreview(listing);
+  if (isMarketUtilityListing(listing) && scene.marketUtilityEnabled(listing)) {
+    return scene.marketUtilityDecisionPreview(listing);
+  }
   return [listing.supplyId ? 'SUPPLY POUCH FULL' : 'NO ELIGIBLE CARD'];
 }
 
-export function marketUnavailableOffers(scene: any) {
+export function marketUnavailableOffers(scene: RouteScene) {
   if (scene.marketCategory === 'cards') {
     return scene.marketCardOffers()
-      .filter((offer: any) => offer.sold || scene.runState.scrap < offer.price)
-      .map((offer: any) => ({
+      .filter((offer) => offer.sold || scene.runState.scrap < offer.price)
+      .map((offer) => ({
         label: displayName(offer.card),
         reason: offer.sold ? 'SOLD OUT' : marketPreview(scene, offer)[0],
       }));
   }
   if (scene.marketCategory === 'waymarks') {
     return scene.marketRouteMarkOffers()
-      .filter((offer: any) => offer.sold || scene.runState.scrap < offer.price)
-      .map((offer: any) => ({
+      .filter((offer) => offer.sold || scene.runState.scrap < offer.price)
+      .map((offer) => ({
         label: offer.name,
         reason: offer.sold ? 'SOLD OUT' : marketPreview(scene, offer)[0],
       }));
   }
   const offers = scene.marketUtilityShelf
-    .filter((offer: any) => scene.marketCategory === 'supplies' ? offer.id === 'supply' : offer.id !== 'supply')
-    .filter((offer: any) => offer.sold || !scene.marketUtilityEnabled(offer))
-    .map((offer: any) => ({
+    .filter((offer) => scene.marketCategory === 'supplies' ? offer.id === 'supply' : offer.id !== 'supply')
+    .filter((offer) => offer.sold || !scene.marketUtilityEnabled(offer))
+    .map((offer) => ({
       label: scene.marketUtilityLabel(offer),
       reason: offer.sold ? 'SOLD OUT' : marketPreview(scene, offer)[0],
     }));
@@ -1017,7 +1091,7 @@ export function marketUnavailableOffers(scene: any) {
   return offers;
 }
 
-function activateMarketTarget(scene: any, target: any) {
+function activateMarketTarget(scene: RouteScene, target: MarketInputTarget | undefined) {
   if (!scene.marketOpen || scene.pauseOverlayOpen || scene.settingsOverlayOpen || scene.cardPickerMode) return false;
   if (target?.getData('marketAvailable') === false) {
     target.emit('pointerover');
@@ -1034,39 +1108,42 @@ function activateMarketTarget(scene: any, target: any) {
   return true;
 }
 
-export function resetMarketFocus(scene: any) {
+export function resetMarketFocus(scene: RouteScene) {
   scene.marketFocusId = undefined;
   scene.marketFocusArmedId = undefined;
   scene.marketBuildObservations = [];
 }
 
-export function bindMarketInputs(scene: any) {
+export function bindMarketInputs(scene: RouteScene) {
   const targets = marketInputTargets(scene);
-  if (!targets.some((target: any) => target.getData('marketFocusId') === scene.marketFocusId)) {
-    scene.marketFocusId = targets[0]?.getData('marketFocusId');
+  if (!targets.some((target) => target.getData('marketFocusId') === scene.marketFocusId)) {
+    scene.marketFocusId = targets[0]?.getData('marketFocusId') as string | undefined;
     scene.marketFocusArmedId = undefined;
   }
   scene.marketBuildObservations = marketFocusBuildObservations(scene);
-  targets.forEach((target: any) => {
-    const id = target.getData('marketFocusId');
-    const previews = target.listeners('pointerover');
+  targets.forEach((target) => {
+    const id = target.getData('marketFocusId') as string;
+    const previews = target.listeners('pointerover') as Array<() => void>;
     target.removeAllListeners('pointerover');
     // Rendering the selected reader is not input: keep its page behind Pause.
     // Actual pointer and keyboard/controller actions are guarded separately.
-    target.on('marketInspect', () => previews.forEach((preview: () => void) => preview.call(target)));
+    target.on('marketInspect', () => previews.forEach((preview) => preview.call(target)));
     target.on('pointerover', () => {
       if (scene.pauseOverlayOpen || scene.settingsOverlayOpen || scene.cardPickerMode) return;
       if (scene.marketFocusArmedId && scene.marketFocusId !== id) return;
-      previews.forEach((preview: () => void) => preview.call(target));
+      previews.forEach((preview) => preview.call(target));
       if (scene.marketFocusId === id) return;
       scene.marketFocusId = id;
       scene.marketBuildObservations = marketFocusBuildObservations(scene);
-      scene.children.list.find((child: any) => child.name === 'market-input-focus-ring')
-        ?.setPosition(target.x, target.y)
-        .setDisplaySize(target.displayWidth + 8, target.displayHeight + 8)
-        .setStrokeStyle(3, 0x8df4ff, 1);
+      const focusRing = scene.children.getByName('market-input-focus-ring');
+      if (focusRing instanceof Phaser.GameObjects.Rectangle) {
+        focusRing
+          .setPosition(target.x, target.y)
+          .setDisplaySize(target.displayWidth + 8, target.displayHeight + 8)
+          .setStrokeStyle(3, 0x8df4ff, 1);
+      }
       scene.updateTextState();
-      scene.children.list.find((child: any) => child.name === 'market-input-help-text')?.emit('refreshHint');
+      scene.children.getByName('market-input-help-text')?.emit('refreshHint');
     });
     target.on('pointerdown', (
       _pointer: Phaser.Input.Pointer,
@@ -1080,7 +1157,7 @@ export function bindMarketInputs(scene: any) {
         scene.marketFocusId = id;
         scene.marketFocusArmedId = undefined;
         scene.renderAll();
-        marketInputTargets(scene).find((candidate: any) => candidate.getData('marketFocusId') === id)?.emit('pointerover');
+        marketInputTargets(scene).find((candidate) => candidate.getData('marketFocusId') === id)?.emit('pointerover');
         return;
       }
       if (scene.marketFocusArmedId === id) {
@@ -1098,41 +1175,41 @@ export function bindMarketInputs(scene: any) {
         .setName('market-input-focus-ring');
     }
   });
-  targets.find((target: any) => target.getData('marketFocusId') === scene.marketFocusId)?.emit('marketInspect');
+  targets.find((target) => target.getData('marketFocusId') === scene.marketFocusId)?.emit('marketInspect');
 }
 
-export function cycleMarketFocus(scene: any, direction: -1 | 1) {
+export function cycleMarketFocus(scene: RouteScene, direction: -1 | 1) {
   if (!scene.marketOpen || scene.pauseOverlayOpen || scene.settingsOverlayOpen || scene.cardPickerMode) return false;
   const targets = marketInputTargets(scene);
   if (targets.length === 0) return false;
-  const current = targets.findIndex((target: any) => target.getData('marketFocusId') === scene.marketFocusId);
+  const current = targets.findIndex((target) => target.getData('marketFocusId') === scene.marketFocusId);
   const next = current < 0 ? 0 : (current + direction + targets.length) % targets.length;
-  scene.marketFocusId = targets[next].getData('marketFocusId');
+  scene.marketFocusId = targets[next].getData('marketFocusId') as string | undefined;
   scene.marketFocusArmedId = undefined;
   scene.renderAll();
-  marketInputTargets(scene).find((target: any) => target.getData('marketFocusId') === scene.marketFocusId)?.emit('pointerover');
+  marketInputTargets(scene).find((target) => target.getData('marketFocusId') === scene.marketFocusId)?.emit('pointerover');
   return true;
 }
 
-export function activateMarketFocus(scene: any) {
+export function activateMarketFocus(scene: RouteScene) {
   if (!scene.marketOpen || scene.pauseOverlayOpen || scene.settingsOverlayOpen || scene.cardPickerMode) return false;
   const target = marketInputTargets(scene)
-    .find((candidate: any) => candidate.getData('marketFocusId') === scene.marketFocusId);
+    .find((candidate) => candidate.getData('marketFocusId') === scene.marketFocusId);
   if (!target) return false;
   if (target.getData('marketAvailable') === false) return activateMarketTarget(scene, target);
   resetMarketFocus(scene);
   return activateMarketTarget(scene, target);
 }
 
-export function cycleMarketCategory(scene: any, direction: -1 | 1) {
+export function cycleMarketCategory(scene: RouteScene, direction: -1 | 1) {
   if (!scene.marketOpen || scene.pauseOverlayOpen || scene.settingsOverlayOpen || scene.cardPickerMode) return;
-  const categories = ['cards', 'waymarks', 'supplies', 'services'];
+  const categories: MarketCategory[] = ['cards', 'waymarks', 'supplies', 'services'];
   const current = Math.max(0, categories.indexOf(scene.marketCategory));
   scene.setMarketCategory(categories[(current + direction + categories.length) % categories.length]);
 }
 
-export function renderMarketInputHelp(scene: Phaser.Scene, _x: number, y: number) {
-  const owner = scene as any;
+export function renderMarketInputHelp(scene: RouteScene, _x: number, y: number) {
+  const owner = scene;
   scene.add.rectangle(640, y, 1120, 64, 0x020409, 0.98)
     .setStrokeStyle(1, 0x49606d, 0.8)
     .setDepth(23050)
@@ -1144,22 +1221,23 @@ export function renderMarketInputHelp(scene: Phaser.Scene, _x: number, y: number
   const action = quietButton(scene, { x: 1034, y, width: 296, label: 'Select offer', kind: 'primary',
     name: 'market-purchase-action', onActivate: () => {
     if (!owner.marketOpen || owner.pauseOverlayOpen || owner.settingsOverlayOpen || owner.cardPickerMode) return;
-    marketInputTargets(owner).find((target: any) => target.getData('marketFocusId') === owner.marketFocusId)?.emit('pointerdown');
+    marketInputTargets(owner).find((target) => target.getData('marketFocusId') === owner.marketFocusId)?.emit('pointerdown');
   } }).setDepth(23051);
   const label = (action.getData('labelObject') as Phaser.GameObjects.Text).setY(y - 25).setOrigin(0.5, 0)
     .setDepth(23052).setName('market-purchase-label');
   const actionHint = decisionText(scene, 1034, y + 4, '', 276, UI_TYPE.secondary).setOrigin(0.5, 0)
     .setDepth(23052).setName('market-purchase-hint');
   const format = (mode: 'pointer' | 'keyboard' | 'controller') => {
-    const target = marketInputTargets(owner).find((candidate: any) => candidate.getData('marketFocusId') === owner.marketFocusId);
+    const target = marketInputTargets(owner).find((candidate) => candidate.getData('marketFocusId') === owner.marketFocusId);
     const [kind, slot] = String(owner.marketFocusId ?? '').split(':');
+    const utilityListing = kind === 'utility' ? owner.marketUtilityShelf[Number(slot)] : undefined;
     const listing = kind === 'card' ? owner.marketCardShelf[Number(slot)]
-      : kind === 'waymark' ? owner.marketWaymarkShelf[Number(slot)] : owner.marketUtilityShelf[Number(slot)];
+      : kind === 'waymark' ? owner.marketWaymarkShelf[Number(slot)] : utilityListing;
     const price = kind === 'refresh' ? owner.marketRefreshCost() : listing?.price;
     const unavailable = !target || target.getData('marketAvailable') === false;
-    const choose = ['preen', 'release'].includes(listing?.id);
+    const choose = Boolean(utilityListing && (utilityListing.id === 'preen' || utilityListing.id === 'release'));
     const state = unavailable ? 'Unavailable' : owner.marketFocusArmedId ? 'Selected' : 'Inspecting';
-    decisionExcerpt(title.setText(`${state} · ${target?.getData('label') ?? 'No offers remaining'}`), 27);
+    decisionExcerpt(title.setText(`${state} · ${(target?.getData('label') as string | undefined) ?? 'No offers remaining'}`), 27);
     const caption = unavailable ? 'Unavailable'
       : mode === 'pointer' && !owner.marketFocusArmedId ? 'Select offer'
       : `${choose ? 'Choose card' : kind === 'refresh' ? 'Refresh' : 'Buy'}${mode === 'pointer' ? '' : ` · ${mode === 'controller' ? 'A' : controlBindingLabel('confirm')}`}`;
@@ -1176,7 +1254,7 @@ export function renderMarketInputHelp(scene: Phaser.Scene, _x: number, y: number
       : `${balance} · ${choose ? 'Exact cost after choosing a card' : projectedScrap ? `After purchase ${projectedScrap}` : 'See purchase preview'}`;
   };
   bindChoiceHint(scene, hint, format);
-  hint.on('refreshHint', () => hint.setText(format(hint.getData('inputMode'))));
+  hint.on('refreshHint', () => hint.setText(format(hint.getData('inputMode') as 'pointer' | 'keyboard' | 'controller')));
   const closeLabel = owner.marketFocusArmedId ? 'Clear' : 'Close';
   quietButton(scene, { x: 1140, y: 122, width: 120, label: closeLabel,
     name: 'market-enamel-button-hit', onActivate: () => {
@@ -1185,12 +1263,12 @@ export function renderMarketInputHelp(scene: Phaser.Scene, _x: number, y: number
 }
 
 export function renderMarketCategoryTabs(
-  scene: any,
+  scene: RouteScene,
   top: number,
   touchTarget: number,
   accents: number[],
 ) {
-  const tabs = [
+  const tabs: Array<[MarketCategory, string]> = [
     ['cards', 'Crew Cards'],
     ['waymarks', 'Waymarks'],
     ['supplies', 'Supplies'],
@@ -1221,7 +1299,7 @@ export function renderMarketCategoryTabs(
 }
 
 export function renderMarketSectionHeader(
-  scene: Phaser.Scene,
+  scene: RouteScene,
   x: number,
   y: number,
   width: number,
@@ -1230,7 +1308,7 @@ export function renderMarketSectionHeader(
   accent: number,
   _frameKey: string,
 ) {
-  const focusedSection = (scene as any).marketCategory !== 'catalog';
+  const focusedSection = scene.marketCategory !== 'catalog';
   scene.add.rectangle(x, y + 20, width, 52, 0x0b151f, 1).setName('market-section-surface');
   scene.add.rectangle(x, y + 47, width, 1, accent, 0.45);
   scene.add.text(x - width / 2 + 16, y + 8, title, {
@@ -1247,7 +1325,7 @@ export function renderMarketSectionHeader(
   }).setOrigin(focusedSection ? 1 : 0, 0).setResolution(2).setName('market-section-description');
 }
 
-export function focusedCardPickerEntry(scene: any) {
+export function focusedCardPickerEntry(scene: RouteScene) {
   const entries = cardPickerEntries(scene);
   if (entries.length === 0) return undefined;
   scene.cardPickerFocusIndex = Phaser.Math.Clamp(
@@ -1258,7 +1336,7 @@ export function focusedCardPickerEntry(scene: any) {
   return entries[scene.cardPickerFocusIndex];
 }
 
-export function cycleCardPickerFocus(scene: any, delta: number) {
+export function cycleCardPickerFocus(scene: RouteScene, delta: number) {
   const entries = cardPickerEntries(scene);
   if (scene.cardPickerInspectionOpen || entries.length === 0) return false;
   scene.cardPickerFocusIndex = (
@@ -1277,7 +1355,7 @@ export function cycleCardPickerFocus(scene: any, delta: number) {
   return true;
 }
 
-export function openCardPickerInspection(scene: any, focusIndex = scene.cardPickerFocusIndex) {
+export function openCardPickerInspection(scene: RouteScene, focusIndex = scene.cardPickerFocusIndex) {
   const entries = cardPickerEntries(scene);
   if (entries.length === 0) return undefined;
   scene.cardPickerFocusIndex = Phaser.Math.Clamp(Math.round(focusIndex ?? 0), 0, entries.length - 1);
@@ -1288,7 +1366,7 @@ export function openCardPickerInspection(scene: any, focusIndex = scene.cardPick
   return entries[scene.cardPickerFocusIndex];
 }
 
-export function closeCardPickerInspection(scene: any) {
+export function closeCardPickerInspection(scene: RouteScene) {
   if (!scene.cardPickerInspectionOpen) return false;
   scene.cardPickerInspectionOpen = false;
   inspectionReading.delete(scene);
@@ -1298,17 +1376,17 @@ export function closeCardPickerInspection(scene: any) {
 }
 
 export function renderCardPickerInput(
-  scene: Phaser.Scene,
+  scene: RouteScene,
   selection: Phaser.GameObjects.Rectangle,
-  entry: any,
-  x: number,
-  y: number,
-  cardWidth: number,
-  cardHeight: number,
+  entry: CardPickerEntry,
+  _x: number,
+  _y: number,
+  _cardWidth: number,
+  _cardHeight: number,
   accent: number,
   focusIndex: number,
 ) {
-  const owner = scene as any;
+  const owner = scene;
   const focused = (owner.cardPickerFocusIndex ?? 0) === focusIndex;
   const armed = owner.cardPickerArmedIndex === entry.index;
   const showFocus = () => {
@@ -1331,13 +1409,13 @@ export function renderCardPickerInput(
 }
 
 export function renderCardPickerInspectControl(
-  scene: Phaser.Scene,
+  scene: RouteScene,
   x: number,
   y: number,
   width: number,
-  accent: number,
+  _accent: number,
 ) {
-  const owner = scene as any;
+  const owner = scene;
   const inspect = quietButton(scene, { x, y, width, label: 'Inspect focused', name: 'card-picker-card-inspect-hit',
     onActivate: () => openCardPickerInspection(owner, owner.cardPickerFocusIndex) }).setDisplaySize(width, 64);
   inspect.setData('label', 'Inspect focused card');
@@ -1349,7 +1427,7 @@ export function renderCardPickerInspectControl(
   ) => {
     event?.stopPropagation();
   });
-  inspect.getData('labelObject').setY(y - 12).setName('card-picker-card-inspect-label');
+  (inspect.getData('labelObject') as Phaser.GameObjects.Text).setY(y - 12).setName('card-picker-card-inspect-label');
   bindChoiceHint(scene, scene.add.text(x, y + 14, '', {
     fontFamily: TOKEN_FONT,
     fontSize: '19px',
@@ -1359,13 +1437,15 @@ export function renderCardPickerInspectControl(
 }
 
 export function renderCardPickerInspection(
-  scene: any,
+  scene: RouteScene,
   width: number,
   height: number,
   backLabel: string,
 ) {
   const hint = scene.children.getByName('card-picker-input-hint');
-  if (hint) bindChoiceHint(scene, hint, mode => choiceInputHint(mode, scene.cardPickerArmedIndex !== undefined));
+  if (hint instanceof Phaser.GameObjects.Text) {
+    bindChoiceHint(scene, hint, mode => choiceInputHint(mode, scene.cardPickerArmedIndex !== undefined));
+  }
   if (!scene.cardPickerInspectionOpen) return;
   const entry = focusedCardPickerEntry(scene);
   if (!entry) {
@@ -1427,7 +1507,7 @@ export function renderCardPickerInspection(
   }
 }
 
-export function focusedRouteRewardCard(scene: any) {
+export function focusedRouteRewardCard(scene: RouteScene) {
   if (scene.routeCardRewardChoices.length === 0) return undefined;
   scene.routeRewardChoiceIndex = Phaser.Math.Clamp(
     Math.round(scene.routeRewardChoiceIndex),
@@ -1437,7 +1517,7 @@ export function focusedRouteRewardCard(scene: any) {
   return scene.routeCardRewardChoices[scene.routeRewardChoiceIndex];
 }
 
-export function cycleRouteRewardChoice(scene: any, direction: -1 | 1) {
+export function cycleRouteRewardChoice(scene: RouteScene, direction: -1 | 1) {
   if (scene.routeRewardInspectionCardId || scene.routeCardRewardChoices.length === 0) return false;
   scene.routeRewardChoiceIndex = (
     scene.routeRewardChoiceIndex + direction + scene.routeCardRewardChoices.length
@@ -1447,13 +1527,13 @@ export function cycleRouteRewardChoice(scene: any, direction: -1 | 1) {
   return true;
 }
 
-export function setRouteRewardChoice(scene: any, cardId: string) {
-  const index = scene.routeCardRewardChoices.findIndex((card: any) => card.id === cardId);
+export function setRouteRewardChoice(scene: RouteScene, cardId: string) {
+  const index = scene.routeCardRewardChoices.findIndex((card) => card.id === cardId);
   if (index >= 0 && !scene.routeRewardArmedCardId) scene.routeRewardChoiceIndex = index;
 }
 
-export function requestRouteRewardCard(scene: any, cardId: string, onArm: () => void) {
-  const index = scene.routeCardRewardChoices.findIndex((card: any) => card.id === cardId);
+export function requestRouteRewardCard(scene: RouteScene, cardId: string, onArm: () => void) {
+  const index = scene.routeCardRewardChoices.findIndex((card) => card.id === cardId);
   if (index < 0) return;
   scene.routeRewardChoiceIndex = index;
   if (scene.routeRewardArmedCardId !== cardId) {
@@ -1467,11 +1547,11 @@ export function requestRouteRewardCard(scene: any, cardId: string, onArm: () => 
   scene.chooseRouteRewardCard(cardId);
 }
 
-export function openRouteRewardInspection(scene: any, cardId: string) {
-  const index = scene.routeCardRewardChoices.findIndex((card: any) => card.id === cardId);
+export function openRouteRewardInspection(scene: RouteScene, cardId: string) {
+  const index = scene.routeCardRewardChoices.findIndex((card) => card.id === cardId);
   if (index < 0) return undefined;
   const armedReturnIndex = scene.routeRewardArmedCardId
-    ? scene.routeCardRewardChoices.findIndex((card: any) => card.id === scene.routeRewardArmedCardId)
+    ? scene.routeCardRewardChoices.findIndex((card) => card.id === scene.routeRewardArmedCardId)
     : -1;
   scene.routeRewardChoiceIndex = armedReturnIndex >= 0 ? armedReturnIndex : index;
   scene.routeRewardInspectionCardId = cardId;
@@ -1480,7 +1560,7 @@ export function openRouteRewardInspection(scene: any, cardId: string) {
   return scene.routeCardRewardChoices[index];
 }
 
-export function closeRouteRewardInspection(scene: any) {
+export function closeRouteRewardInspection(scene: RouteScene) {
   if (!scene.routeRewardInspectionCardId) return false;
   scene.routeRewardInspectionCardId = undefined;
   inspectionReading.delete(scene);
@@ -1489,21 +1569,21 @@ export function closeRouteRewardInspection(scene: any) {
   return true;
 }
 
-function activeCombatRewards(scene: any): any[] {
+function activeCombatRewards(scene: BattleScene): Array<Card | RuntimeRouteMark> {
   if (scene.mode === 'waymarkReward') return scene.waymarkChoices;
   if (scene.mode === 'cardReward') return scene.rewardChoices;
   if (scene.mode === 'upgradeReward') return scene.upgradeChoices;
   return [];
 }
 
-export function armCombatRewardAt(scene: any, index: number) {
+export function armCombatRewardAt(scene: BattleScene, index: number) {
   const reward = activeCombatRewards(scene)[index];
   if (reward) scene.rewardChoiceArmedId = reward.id;
 }
 
-export function requestCombatReward(scene: any, choiceId: string, onArm: () => void) {
+export function requestCombatReward(scene: BattleScene, choiceId: string, onArm: () => void) {
   const choices = activeCombatRewards(scene);
-  const index = choices.findIndex((choice: any) => choice.id === choiceId);
+  const index = choices.findIndex((choice) => choice.id === choiceId);
   if (index < 0) return false;
   scene.rewardSkipArmed = false;
   scene.battleInputActive = true;
@@ -1522,13 +1602,13 @@ export function requestCombatReward(scene: any, choiceId: string, onArm: () => v
   return true;
 }
 
-export function requestCombatRewardAt(scene: any, index: number, onArm: () => void) {
+export function requestCombatRewardAt(scene: BattleScene, index: number, onArm: () => void) {
   const reward = activeCombatRewards(scene)[index];
   return reward ? requestCombatReward(scene, reward.id, onArm) : false;
 }
 
-export function renderCombatRewardLoading(scene: any) {
-  const target = scene.root as Phaser.GameObjects.Container;
+export function renderCombatRewardLoading(scene: BattleScene) {
+  const target = scene.root;
   const waymark = scene.mode === 'waymarkReward';
   const cardReward = scene.mode === 'cardReward';
   const title = cardReward ? 'Add to the Flock' : scene.mode === 'upgradeReward' ? 'Preen a Card' : 'Claim a Waymark';
@@ -1568,7 +1648,7 @@ export function renderCombatRewardLoading(scene: any) {
     .setName('reward-loading-skip-slot'));
 }
 
-export function renderRewardSkipFallback(scene: any) {
+export function renderRewardSkipFallback(scene: BattleScene) {
   renderRewardSkipCommand(scene, scene.root, { scrap: scene.currentSkipScrapReward(),
     deckSize: scene.allDeckCards().length, scrapAfter: scene.scrap + scene.currentSkipScrapReward(),
     armed: Boolean(scene.rewardSkipArmed) }, () => scene.requestSkipCardReward());
@@ -1581,7 +1661,7 @@ export function renderRewardSkipCommand(scene: Phaser.Scene, target: Phaser.Game
   const label = `${armed ? 'Confirm skip' : 'Skip'}  +${scrap} Scrap`;
   const hit = quietButton(scene, { x: 982, y: 652, width: 324, label, name: 'reward-skip-hit', onActivate });
   if (armed) hit.setData({ statusLabel: label, status: 'armed' });
-  target.add([hit, hit.getData('labelObject').setY(640).setName('reward-skip-title')]);
+  target.add([hit, (hit.getData('labelObject') as Phaser.GameObjects.Text).setY(640).setName('reward-skip-title')]);
   if (armed) target.add(scene.add.rectangle(982, 652, 344, 68, 0x000000, 0)
     .setStrokeStyle(3, 0xd8a840, 1)
     .setName('reward-skip-focus-ring'));
@@ -1633,23 +1713,22 @@ export function renderWaymarkRewardChoice(context: Pick<RewardCeremonyRenderCont
       onActivate: () => inspect ? context.onWaymarkInspect(waymark.id) : context.onWaymarkSelect(waymark.id)
     }).setData('waymarkId', waymark.id);
     if (!inspect && waymark.armed) button.setData({ statusLabel: 'Confirm', status: 'armed' });
-    target.add([button, button.getData('labelObject').setName('reward-waymark-command')]);
+    target.add([button, (button.getData('labelObject') as Phaser.GameObjects.Text).setName('reward-waymark-command')]);
   }
   return 0;
 }
 
-export function renderCombatRewardFallback(scene: any) {
+export function renderCombatRewardFallback(scene: BattleScene) {
   const waymark = scene.mode === 'waymarkReward';
   const choiceY = 396;
-  const choices = waymark ? scene.waymarkChoices : scene.mode === 'cardReward' ? scene.rewardChoices : scene.upgradeChoices;
-  const target = scene.root as Phaser.GameObjects.Container;
+  const target = scene.root;
   target.add(scene.add.rectangle(640, 360, 1280, 720, 0x020409, 0.9));
   target.add(scene.add.text(640, 90, waymark ? 'Claim a Waymark' : scene.mode === 'upgradeReward' ? 'Preen a Card' : 'Add to the Flock', {
     fontFamily: TOKEN_FONT, fontSize: '34px', fontStyle: 'bold', color: '#ffe08a'
   }).setOrigin(0.5));
-  choices.forEach((choice: any, index: number) => {
-    const x = 336 + index * 304;
-    if (waymark) {
+  if (waymark) {
+    scene.waymarkChoices.forEach((choice, index) => {
+      const x = 336 + index * 304;
       renderWaymarkRewardChoice({
         scene, target, fontFamily: UI_FONT, boldFontStyle: UI_BOLD, goldColor: UI_GOLD,
         waymarkBuildCards: scene.allDeckCards(), waymarkSupplyCount: scene.runSupplies.length,
@@ -1657,8 +1736,12 @@ export function renderCombatRewardFallback(scene: any) {
         onWaymarkInspect: id => scene.openWaymarkRewardDetail(id),
         onWaymarkSelect: id => scene.requestRewardChoice(id),
       }, scene.rewardWaymarkView(choice, index), x);
-      return;
-    }
+    });
+    return;
+  }
+  const choices = scene.mode === 'cardReward' ? scene.rewardChoices : scene.upgradeChoices;
+  choices.forEach((choice, index) => {
+    const x = 336 + index * 304;
     const view = scene.rewardCardView(choice, index);
     const enabled = !(scene.mode === 'cardReward' && scene.rewardSkipArmed);
     const hit = scene.add.rectangle(x, choiceY, 264, 306, 0x07101c, 0.98)
@@ -1693,17 +1776,17 @@ export function renderCombatRewardFallback(scene: any) {
       onActivate: () => scene.requestRewardChoice(view.id) });
     take.setData('cardId', view.id).setData('disabled', !enabled);
     if (view.armed) take.setData('statusLabel', 'Confirm').setData('status', 'armed');
-    target.add([take, take.getData('labelObject').setName('reward-card-take-label')]);
+    target.add([take, (take.getData('labelObject') as Phaser.GameObjects.Text).setName('reward-card-take-label')]);
   });
   if (scene.mode === 'cardReward') renderFocusedBuildRead({
     scene, target, width: GAME_WIDTH, kind: 'card', fontFamily: UI_FONT, boldFontStyle: UI_BOLD,
-    cards: choices.map((card: any, index: number) => scene.rewardCardView(card, index)),
+    cards: choices.map((card, index) => scene.rewardCardView(card, index)),
     skip: { armed: scene.rewardSkipArmed, scrap: scene.currentSkipScrapReward(), deckSize: scene.allDeckCards().length, scrapAfter: scene.scrap + scene.currentSkipScrapReward() },
   });
 }
 
 export function updateRouteRewardGamepad(
-  scene: any,
+  scene: RouteScene,
   pad: Phaser.Input.Gamepad.Gamepad,
   buttonsDown: Set<string>,
 ) {
@@ -1778,11 +1861,11 @@ export function updateRouteRewardGamepad(
 }
 
 export function handleRouteRewardAction(
-  scene: any,
+  scene: RouteScene,
   action: 'confirm' | 'previous' | 'next' | 'inspect' | 'back',
 ) {
   if (scene.pauseOverlayOpen || scene.settingsOverlayOpen) return false;
-  if (action === 'inspect' && scene.retryRouteCardArtwork?.()) return true;
+  if (action === 'inspect' && scene.retryRouteCardArtwork()) return true;
   if (handleSupplyInspection(scene, action)) return true;
   if (scene.cardPickerMode) {
     if (action === 'back') {
@@ -1814,14 +1897,18 @@ export function handleRouteRewardAction(
   }
   if (scene.marketOpen) {
     if (action === 'inspect' && scene.marketCategory !== 'cards') {
-      scene.marketItemHover?.getData('turnRulesPage')?.(1);
+      const turnPage = scene.marketItemHover?.getData('turnRulesPage') as ((step: number) => void) | undefined;
+      turnPage?.(1);
       return true;
     }
     if (action === 'inspect' && scene.marketCategory === 'cards') {
-      const dossier = scene.hoverCardDetail?.list.find((child: any) => child.name === 'market-fixed-card-inspector');
+      const dossier = scene.hoverCardDetail?.getByName('market-fixed-card-inspector');
       if (!dossier) {
-        marketInputTargets(scene).find((target: any) => target.getData('marketFocusId') === scene.marketFocusId)?.emit('pointerover');
-      } else dossier.getData('turnRulesPage')?.(1);
+        marketInputTargets(scene).find((target) => target.getData('marketFocusId') === scene.marketFocusId)?.emit('pointerover');
+      } else {
+        const turnPage = dossier.getData('turnRulesPage') as ((step: number) => void) | undefined;
+        turnPage?.(1);
+      }
       scene.updateTextState();
       return true;
     }
@@ -1883,7 +1970,7 @@ export function handleRouteRewardAction(
   return true;
 }
 
-export function focusedRewardCard(scene: any) {
+export function focusedRewardCard(scene: BattleScene) {
   const cards = scene.mode === 'cardReward'
     ? scene.rewardChoices
     : scene.mode === 'upgradeReward'
@@ -1892,9 +1979,9 @@ export function focusedRewardCard(scene: any) {
   return cards[scene.normalizeCombatChoiceIndex()];
 }
 
-export function openRewardCardInspection(scene: any, cardId: string) {
+export function openRewardCardInspection(scene: BattleScene, cardId: string) {
   const cards = scene.mode === 'cardReward' ? scene.rewardChoices : scene.upgradeChoices;
-  const index = cards.findIndex((card: any) => card.id === cardId);
+  const index = cards.findIndex((card) => card.id === cardId);
   if (index < 0) return undefined;
   scene.controllerChoiceIndex = index;
   scene.battleInputActive = true;
@@ -1904,7 +1991,7 @@ export function openRewardCardInspection(scene: any, cardId: string) {
   return cards[index];
 }
 
-export function closeRewardCardInspection(scene: any) {
+export function closeRewardCardInspection(scene: BattleScene) {
   if (!scene.rewardInspectionCardId) return false;
   if (scene.pauseOverlayOpen || scene.settingsOverlayOpen) return false;
   scene.rewardInspectionCardId = undefined;
@@ -1937,7 +2024,7 @@ export function renderRewardInspectButton(context: {
     onActivate: context.onInspect }).setData('disabled', !enabled);
   hit.on('pointerdown', (_pointer: Phaser.Input.Pointer, _x: number, _y: number, event?: Phaser.Types.Input.EventData) => event?.stopPropagation());
   target.add(hit);
-  target.add(hit.getData('labelObject').setName('reward-card-inspect-label'));
+  target.add((hit.getData('labelObject') as Phaser.GameObjects.Text).setName('reward-card-inspect-label'));
 }
 
 export function renderRewardInspectionChrome(context: {
@@ -1975,7 +2062,7 @@ export function renderRewardInspectionChrome(context: {
   return layer;
 }
 
-export function syncRewardCardInspection(scene: any, chrome: {
+export function syncRewardCardInspection(scene: BattleScene, chrome: {
   target: Phaser.GameObjects.Container;
   width: number;
   height: number;
@@ -1989,7 +2076,7 @@ export function syncRewardCardInspection(scene: any, chrome: {
   scene.rewardInspectionLayer = undefined;
   if (!scene.rewardInspectionCardId) return;
   const cards = scene.mode === 'cardReward' ? scene.rewardChoices : scene.upgradeChoices;
-  const card = cards.find((candidate: any) => candidate.id === scene.rewardInspectionCardId);
+  const card = cards.find((candidate) => candidate.id === scene.rewardInspectionCardId);
   if (!card) {
     scene.rewardInspectionCardId = undefined;
     scene.hideCardPreview();

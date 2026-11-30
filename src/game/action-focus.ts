@@ -22,7 +22,7 @@ export function bindActionFocus(
   if (options.exclusive) actionFocusOwners.set(scene, owner);
   const ownsInput = () => {
     if (!alive || !scene.scene.isActive() || controlPanelOwnsInput(scene, options.exclusive ? owner : undefined)) return false;
-    let node: any = owner;
+    let node: (Phaser.GameObjects.GameObject & { visible?: boolean }) | undefined = owner;
     while (node) {
       if (!node.active || node.visible === false) return false;
       node = node.parentContainer;

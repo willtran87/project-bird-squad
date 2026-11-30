@@ -95,33 +95,23 @@ export function dressArrivalCard(route: Phaser.Scene) {
   let parts: ReturnType<typeof build> | undefined;
   const swallow = (event: KeyboardEvent) => {
     if (done || start === undefined) return;
-    // Only the press that first dismisses the card is held back; once the
-    // player has acknowledged it, later presses belong to the route.
     const first = skipAt === undefined;
     skip(event);
     if (!first || controlActionForCode(event.code) !== 'confirm') return;
-    // A press aimed at a page control above the canvas (a recovery dialog's
-    // button, the Strategy launcher) belongs to that control, not the route.
-    const target = event.target;
-    if (target instanceof Element && target !== document.body && target !== document.documentElement && target !== scene.game.canvas) return;
-    event.stopPropagation();
-    event.preventDefault();
+    const t = event.target;
+    if (t instanceof Element && t !== document.body && t !== document.documentElement && t !== scene.game.canvas) return;
+    event.stopPropagation(); event.preventDefault();
   };
   const skip = (event?: { repeat?: boolean }) => {
-    if (event?.repeat) return;
-    skipAt ??= sceneNow(scene);
-    if (scene.time.paused) finish();
+    if (!event?.repeat) { skipAt ??= sceneNow(scene); if (scene.time.paused) finish(); }
   };
   const finish = () => {
     if (done) return;
     done = true;
-    scene.input.keyboard?.off('keydown', skip);
-    scene.input.off('pointerdown', skip);
-    scene.events.off('spectacle-skip-arrival', skip);
-    scene.input.gamepad?.off('down', skip);
+    scene.input.keyboard?.off('keydown', skip); scene.input.off('pointerdown', skip);
+    scene.events.off('spectacle-skip-arrival', skip); scene.input.gamepad?.off('down', skip);
     window.removeEventListener('keydown', swallow, true);
-    parts?.card.destroy();
-    scene.registry.set('district-arrival-card', undefined);
+    parts?.card.destroy(); scene.registry.set('district-arrival-card', undefined);
   };
   eachFrame(scene, () => {
     if (done || !scene.routeEssentialAssetsReady) return;
@@ -159,6 +149,7 @@ export function dressArrivalCard(route: Phaser.Scene) {
     parts.bars[0].y = 42 - 84 * (1 - enter);
     parts.bars[1].y = scene.scale.gameSize.height - 42 + 84 * (1 - enter);
     parts.rule.setScale(enter, 1);
+    scene.events.emit('arrival-weather', parts.card, index, parts.rule.fillColor, now - start, enter);
     parts.lines.forEach((line, order) => {
       const rise = easeOut(clamp01((now - start! - paced(90 + order * 110)) / paced(ENTER_MS)));
       line.setAlpha(rise).setY([288, 360, 456, THREAD_Y][order] + (1 - rise) * 18);

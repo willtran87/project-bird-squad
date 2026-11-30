@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { currentFlashEffectsState, currentScreenShakeState, prefersReducedMotion } from '../../main';
+import { currentFlashEffectsState, currentScreenShakeState, prefersReducedMotion } from '../shared/runtime-bridge';
 import { animationPaceTimeScale } from '../shared/preferences';
 import { FLOCK_ART_X, FLOCK_FX_X, FLOCK_FX_Y, FLOCK_HP_BAR } from '../shared/layout-constants';
 import { birdAudio } from '../shared/bird-audio-director';
@@ -7,6 +7,8 @@ import { prefersLeanEffects } from '../graphics-quality';
 import { getLeader } from '../leaders';
 import { UI_FONT } from '../ui-tokens';
 import { ACTOR_EASE, battleActors } from './actors';
+
+const DISTRICT_TINTS = [0x111b26, 0x20160d, 0x0e1e26, 0x201a0f] as const;
 import {
   type GhostBar, type IntentIcon, type StatusBadge, type StatusIcon, comboStyle, enemyBadges, flockBadges, INTENT_COLOR,
   intentIcon, leaderAccentColor, leaderFlourish, rollPlan, rollValue, STATUS_COLOR, stepGhost, waymarkTarget,
@@ -31,11 +33,43 @@ import {
  * and Screen Shake gate glows and jitter.
  */
 
-type Host = Phaser.Scene & Record<string, any>;
+import type { BattleScene } from '../../scenes/battle-scene';
+import type { Enemy } from '../shared/runtime-types';
+
+type Host = Phaser.Scene & Partial<Pick<BattleScene,
+  | 'flock'
+  | 'spark'
+  | 'root'
+  | 'mode'
+  | 'energy'
+  | 'inspectOverlay'
+  | 'waymarkDrawerOpen'
+  | 'supplyDrawerOpen'
+  | 'pauseOverlayOpen'
+  | 'battleActors'
+  | 'enemies'
+  | 'selectedEnemyId'
+  | 'selectedInstanceId'
+  | 'hand'
+  | 'handCardRects'
+  | 'discardChoice'
+  | 'returnChoice'
+  | 'cardObjects'
+  | 'activeCardContract'
+  | 'effectiveCost'
+  | 'drawPilePos'
+  | 'discardPilePos'
+  | 'cardsPlayedThisTurn'
+  | 'leaderSignatureUsed'
+  | 'combatIntroActive'
+  | 'currentRouteIndex'
+  | 'runLeaderId'
+  | 'turn'
+>> & { combatLife?: CombatLife };
 type Piece = { name: string; start: number; duration: number; objects: Phaser.GameObjects.GameObject[];
   update: (t: number, ms: number) => void; end?: () => void };
-interface EnemyLife { node: Phaser.GameObjects.Container; intent: Phaser.GameObjects.Graphics; intentSig: string;
-  statuses: Phaser.GameObjects.Graphics[]; statusSig: string; drain: Phaser.GameObjects.Rectangle;
+interface EnemyLife { node: Phaser.GameObjects.Container; intent: Phaser.GameObjects.Image; intentSig: string;
+  statuses: Phaser.GameObjects.Image[]; statusSig: string; drain: Phaser.GameObjects.Rectangle;
   ghost: Phaser.GameObjects.Rectangle; shimmer: Phaser.GameObjects.Graphics; bar: GhostBar;
   hp: { x: number; y: number; w: number; h: number }; seen: boolean; badges: StatusBadge[]; intentKind: IntentIcon }
 interface Roll { from: number; to: number; start: number; duration: number; steps: number; step: number; overlay?: Phaser.GameObjects.Text }
@@ -43,7 +77,6 @@ interface Roll { from: number; to: number; start: number; duration: number; step
 const LIFE_DEPTH = 76;
 const COUNTERS = ['hud-value-Cover', 'hud-value-Wingbeats', 'hud-value-Scrap', 'combat-flow-value'];
 const REWARD_MODES = ['waymarkReward', 'cardReward', 'upgradeReward', 'runComplete'];
-const ENEMY_TINT = 0x111822;
 const MOLT_TINT = 0xe6c4ff;
 const ease = ACTOR_EASE;
 
@@ -52,44 +85,29 @@ function mix(from: number, to: number, t: number) {
   return c(16) | c(8) | c(0);
 }
 
-/** Procedural icon, centred on the graphics origin, `r` is its half-size. */
-export function drawLifeIcon(g: Phaser.GameObjects.Graphics, icon: StatusIcon | IntentIcon, r: number, color: number) {
-  const dark = 0x071019;
-  g.clear();
-  g.fillStyle(dark, 0.94).fillCircle(0, 0, r + 4).lineStyle(1.5, color, 0.85).strokeCircle(0, 0, r + 4);
-  g.fillStyle(color, 1).lineStyle(2, color, 1);
-  const poly = (points: number[][], fill = true) => {
-    const p = points.map(([x, y]) => new Phaser.Math.Vector2(x * r, y * r));
-    if (fill) g.fillPoints(p, true); else g.strokePoints(p, false);
-  };
-  switch (icon) {
-    case 'cover': case 'defend': case 'guard':
-      poly([[0, -1], [0.85, -0.6], [0.7, 0.35], [0, 1], [-0.7, 0.35], [-0.85, -0.6]]);
-      if (icon === 'guard') { g.fillStyle(dark, 1).fillRect(-0.12 * r, -0.5 * r, 0.24 * r, r).fillRect(-0.5 * r, -0.12 * r, r, 0.24 * r); }
-      break;
-    case 'winded':
-      for (const [y, w] of [[-0.5, 1.5], [0, 1.9], [0.5, 1.2]]) g.lineBetween(-r, y * r, (w - 1) * r, y * r);
-      g.strokeCircle(0.55 * r, -0.72 * r, 0.22 * r);
-      break;
-    case 'ruffled': poly([[-1, 0.3], [-0.6, -0.5], [-0.2, 0.4], [0.2, -0.6], [0.6, 0.3], [1, -0.4]], false); break;
-    case 'openSky':
-      g.strokeCircle(0, 0.15 * r, 0.75 * r);
-      poly([[-0.45, 0.05], [0, -0.75], [0.45, 0.05]], false);
-      break;
-    case 'resonance': poly([[0.15, -1], [-0.55, 0.15], [-0.05, 0.15], [-0.2, 1], [0.6, -0.2], [0.05, -0.2]]); break;
-    case 'molt':
-      poly([[0, -1], [0.45, -0.2], [0.25, 0.7], [0, 1], [-0.25, 0.7], [-0.45, -0.2]]);
-      g.lineStyle(1.5, dark, 1).lineBetween(0, -0.7 * r, 0, 0.95 * r);
-      break;
-    case 'fouled': g.fillCircle(0, 0.3 * r, 0.6 * r); poly([[-0.5, 0.1], [0, -1], [0.5, 0.1]]); break;
-    case 'attack': for (const dx of [-0.55, 0, 0.55]) g.lineBetween((dx - 0.35) * r, 0.8 * r, (dx + 0.35) * r, -0.8 * r); break;
-    case 'buff': poly([[0, -1], [0.85, 0], [0.35, 0], [0.35, 0.9], [-0.35, 0.9], [-0.35, 0], [-0.85, 0]]); break;
-    case 'debuff': poly([[0, 1], [0.85, 0], [0.35, 0], [0.35, -0.9], [-0.35, -0.9], [-0.35, 0], [-0.85, 0]]); break;
-    default:
-      g.beginPath().arc(0, -0.35 * r, 0.45 * r, Math.PI, Math.PI * 2.25).strokePath();
-      g.lineBetween(0.1 * r, 0.05 * r, 0, 0.4 * r).fillCircle(0, 0.8 * r, 0.16 * r);
+/** 2x supersampled icon texture, cached per (icon, r, color) for crisp AA badges. */
+export function lifeIconTexture(scene: Phaser.Scene, icon: StatusIcon | IntentIcon, r: number, color: number) {
+  const size = (r + 5) * 2, key = `life-icon-${icon}-${r}-${color}`;
+  if (scene.textures.exists(key)) return { key, size };
+  const tex = scene.textures.createCanvas(key, size * 2, size * 2), ctx = tex?.getContext();
+  if (!tex || !ctx) return { key, size };
+  ctx.scale(2, 2);
+  ctx.translate(size / 2, size / 2);
+  const hex = `#${color.toString(16).padStart(6, '0')}`;
+  const bg = ctx.createRadialGradient(0, -r * 0.3, 1, 0, 0, r + 4);
+  bg.addColorStop(0, '#122334');
+  bg.addColorStop(1, '#060e17');
+  ctx.fillStyle = bg;
+  ctx.beginPath(); ctx.arc(0, 0, r + 4, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = hex; ctx.lineWidth = 1.4; ctx.globalAlpha = 0.88; ctx.stroke(); ctx.globalAlpha = 1;
+  let painted = false;
+  scene.events.emit('paint-life-icon', ctx, icon, r, hex, () => { painted = true; });
+  if (!painted) {
+    ctx.fillStyle = hex; ctx.strokeStyle = hex; ctx.lineWidth = 1.8; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.55, 0, Math.PI * 2); ctx.stroke();
   }
-  return g;
+  tex.refresh();
+  return { key, size };
 }
 
 export class CombatLife {
@@ -101,6 +119,7 @@ export class CombatLife {
   private enemies = new Map<string, EnemyLife>();
   private flockNode?: Phaser.GameObjects.Container;
   private flockShield?: Phaser.GameObjects.Graphics;
+  private flockAura?: Phaser.GameObjects.Graphics;
   private flockBadgeSig = '';
   private flockBadges: StatusBadge[] = [];
   private flockBar: GhostBar = { shown: 1, ghost: 1, holdUntil: 0 };
@@ -126,7 +145,7 @@ export class CombatLife {
     const events = scene.events;
     const tick = () => this.tick();
     const hud = () => this.afterHud();
-    const waymark = (mark: { effect?: string; effects?: string[] }) => this.waymarkLine(mark);
+    const waymark = (mark: { effect?: string; effects?: string[] }) => { events.emit('combat-aura-haptic', 'waymarkTrigger'); this.waymarkLine(mark); };
     const skip = () => this.skip();
     events.on('postupdate', tick);
     events.on('clock-advanced', tick);
@@ -161,8 +180,9 @@ export class CombatLife {
     const scene = this.scene;
     if (!this.flockNode?.active) {
       this.flockNode = scene.add.container(0, 0).setName('combat-life-flock');
+      this.flockAura = scene.add.graphics().setName('combat-life-stance-aura').setVisible(false);
       this.flockShield = scene.add.graphics().setName('combat-life-cover-shield').setVisible(false);
-      this.flockNode.add(this.flockShield);
+      this.flockNode.add([this.flockAura, this.flockShield]);
       this.flockBadgeSig = '';
     }
     target.add(this.flockNode);
@@ -176,7 +196,8 @@ export class CombatLife {
     let x = 30;
     for (const badge of badges) {
       const color = STATUS_COLOR[badge.icon];
-      const icon = drawLifeIcon(scene.add.graphics({ x, y: 228 }), badge.icon, 8, color)
+      const { key, size } = lifeIconTexture(scene, badge.icon, 8, color);
+      const icon = scene.add.image(x, 228, key).setDisplaySize(size, size)
         .setName('combat-flock-status-badge').setData('label', badge.label).setData('icon', badge.icon);
       this.flockNode.add(icon);
       x += 15;
@@ -196,13 +217,17 @@ export class CombatLife {
     hpBar: { x: number; y: number; w: number; h: number }; intent: { kind?: string } }>) {
     const scene = this.scene;
     for (const life of this.enemies.values()) life.seen = false;
-    const find = (name: string, id: string) => target.list.find(o => o.name === name && (o as any).getData?.('enemyId') === id) as any;
+    const find = (name: string, id: string) => target.list.find(
+      (o): o is Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.GetBounds =>
+        o.name === name && o.getData('enemyId') === id && 'getBounds' in o,
+    );
     for (const view of views) {
       let life = this.enemies.get(view.id);
       if (!life?.node.active) {
         const node = scene.add.container(0, 0).setName('combat-life-enemy').setData('enemyId', view.id);
         const share = Math.max(0, Math.min(1, view.hp / Math.max(1, view.maxHp)));
-        life = { node, intent: scene.add.graphics().setName('combat-life-intent-icon'), intentSig: '', statuses: [], statusSig: '',
+        const initTex = lifeIconTexture(scene, 'unknown', 8, INTENT_COLOR.unknown);
+        life = { node, intent: scene.add.image(0, 0, initTex.key).setDisplaySize(initTex.size, initTex.size).setName('combat-life-intent-icon'), intentSig: '', statuses: [], statusSig: '',
           drain: scene.add.rectangle(0, 0, 1, 1, 0xffd0c9, 0.92).setOrigin(0, 0.5).setName('combat-life-health-drain'),
           ghost: scene.add.rectangle(0, 0, 1, 1, 0xf6e7da, 0.42).setOrigin(0, 0.5).setName('combat-life-health-ghost'),
           shimmer: scene.add.graphics().setName('combat-life-cover-shimmer'), bar: { shown: share, ghost: share, holdUntil: 0 },
@@ -219,7 +244,11 @@ export class CombatLife {
       if (label && badge) {
         const text = label.getBounds(), frame = badge.getBounds(), x = text.left - 15;
         const fits = x - 12 >= frame.left + 2;
-        if (life.intentSig !== kind) { drawLifeIcon(life.intent, kind, 8, INTENT_COLOR[kind]); life.intentSig = kind; }
+        if (life.intentSig !== kind) {
+          const { key, size } = lifeIconTexture(scene, kind, 8, INTENT_COLOR[kind]);
+          life.intent.setTexture(key).setDisplaySize(size, size).setData('baseScale', life.intent.scaleX);
+          life.intentSig = kind;
+        }
         life.intent.setPosition(x, frame.centerY).setVisible(fits).setData('icon', kind);
       } else life.intent.setVisible(false);
       // Status icons line up left of the status text they repeat, when they fit.
@@ -227,8 +256,11 @@ export class CombatLife {
       life.badges = badges;
       if (sig !== life.statusSig) {
         life.statuses.forEach(g => g.destroy());
-        life.statuses = badges.map(b => drawLifeIcon(scene.add.graphics(), b.icon, 5, STATUS_COLOR[b.icon])
-          .setName('combat-life-status-icon').setData('icon', b.icon).setData('label', b.label));
+        life.statuses = badges.map(b => {
+          const { key, size } = lifeIconTexture(scene, b.icon, 5, STATUS_COLOR[b.icon]);
+          return scene.add.image(0, 0, key).setDisplaySize(size, size)
+            .setName('combat-life-status-icon').setData('icon', b.icon).setData('label', b.label);
+        });
         life.node.add(life.statuses);
         life.statusSig = sig;
       }
@@ -336,29 +368,39 @@ export class CombatLife {
   private paint(dt: number) {
     const scene = this.scene, stage = scene.battleActors as ReturnType<typeof battleActors> | undefined, still = this.still;
     const t = this.time, flock = scene.flock, shake = currentScreenShakeState().enabled;
+    const baseTint = DISTRICT_TINTS[(scene as unknown as { runState?: { mapIndex?: number } }).runState?.mapIndex ?? 0] ?? 0x111822;
     for (const [id, life] of this.enemies) {
-      const enemy = scene.enemies?.find((e: any) => e.id === id);
+      const enemy = scene.enemies?.find((e) => e.id === id);
       if (!enemy || !life.node.active) continue;
       life.bar = stepGhost(life.bar, Math.max(0, Math.min(1, enemy.hp / Math.max(1, enemy.maxHp))), t, still ? 1e6 : dt);
       this.paintBar(life.drain, life.ghost, life.bar, life.hp.x - life.hp.w / 2, life.hp.y, life.hp.w, life.hp.h - 6);
+      if (life.intent.visible) {
+        const heavy = life.intentKind === 'attack' && !still && enemy.hp > 0;
+        const bs = (life.intent.getData('baseScale') as number | undefined) ?? 0.5;
+        life.intent.setScale(bs * (heavy ? 1 + 0.12 * (0.5 + 0.5 * Math.sin(t * 0.006)) : 1));
+      }
       const actor = stage?.actors.get(`enemy:${id}`);
       if (actor) {
         actor.life = enemy.weak > 0 && !still ? { droop: 3 * actor.scale, jitter: 0, tempo: 1.6 } : undefined;
         const selected = scene.selectedEnemyId === id && scene.mode === 'battle';
         if (actor.tint) {
-          const from = selected && !still ? mix(ENEMY_TINT, 0x3a4a66, 0.55 + 0.45 * Math.sin(t * 0.004)) : selected ? 0x2c3a52 : ENEMY_TINT;
+          const from = selected && !still ? mix(baseTint, 0x3a4a66, 0.55 + 0.45 * Math.sin(t * 0.004)) : selected ? 0x2c3a52 : baseTint;
           if (actor.tint.from !== from) { actor.tint.from = from; actor.shownFlash = Number.NaN; }
         }
       }
-      // Cover: a shield shimmer on the side facing the flock.
+      // Cover: a tapered crescent ward on the side facing the flock.
       const g = life.shimmer, point = stage?.visualPoint(`enemy:${id}`);
       g.clear();
       if (enemy.block > 0 && point && actor) {
         const s = actor.scale, pulse = still ? 0.5 : 0.5 + 0.5 * Math.sin(t * 0.005 + s);
-        const cx = point.x + 18 * s, cy = point.y - 52 * s, r = 96 * s;
-        g.lineStyle(3, 0x9fdcff, (0.28 + 0.3 * pulse) * (this.lean ? 0.7 : 1));
-        g.beginPath().arc(cx, cy, r, Math.PI * 0.78, Math.PI * 1.22).strokePath();
-        g.lineStyle(1.5, 0xe6f7ff, 0.18 + 0.3 * pulse).beginPath().arc(cx + 5, cy, r - 7, Math.PI * 0.84, Math.PI * 1.16).strokePath();
+        const cx = point.x + 18 * s, cy = point.y - 52 * s, r = 96 * s, k = this.lean ? 0.7 : 1;
+        for (let seg = -5; seg <= 5; seg++) {
+          const a0 = Math.PI + seg * 0.064, a1 = a0 + 0.06, taper = 1 - Math.abs(seg) / 6;
+          g.lineStyle((1.2 + 3.4 * taper) * s, 0x7acbff, (0.2 + 0.28 * pulse) * taper * k);
+          g.lineBetween(cx + Math.cos(a0) * r, cy + Math.sin(a0) * r, cx + Math.cos(a1) * r, cy + Math.sin(a1) * r);
+          g.lineStyle((0.8 + 1.4 * taper) * s, 0xe8f9ff, (0.24 + 0.32 * pulse) * taper * k);
+          g.lineBetween(cx + 4 * s + Math.cos(a0) * (r - 6 * s), cy + Math.sin(a0) * (r - 6 * s), cx + 4 * s + Math.cos(a1) * (r - 6 * s), cy + Math.sin(a1) * (r - 6 * s));
+        }
       }
     }
     // The flock: ghost Cohesion, Cover shield, Molt feathers, Winded droop, Ruffled jitter, Molt palette.
@@ -386,6 +428,7 @@ export class CombatLife {
         this.feathers(point.x + Phaser.Math.Between(-50, 50), point.y - 150, 1, 0xd8a4ff, 60, 900, 'molt-feather');
       }
     }
+    scene.events.emit('combat-aura-paint', this.top, this.flockAura, stage?.visualPoint('flock'), stage, this.lean, still, t, this.flashScale);
     this.paintCombo(dt);
   }
 
@@ -399,21 +442,17 @@ export class CombatLife {
 
   private targetShare(drain: Phaser.GameObjects.Rectangle, bar: GhostBar) {
     const scene = this.scene;
-    const id = drain.parentContainer?.getData('enemyId');
-    if (id) { const e = scene.enemies?.find((enemy: any) => enemy.id === id); return e ? Math.max(0, Math.min(1, e.hp / Math.max(1, e.maxHp))) : bar.shown; }
+    const id = drain.parentContainer?.getData('enemyId') as string | undefined;
+    if (id) { const e = scene.enemies?.find((enemy) => enemy.id === id); return e ? Math.max(0, Math.min(1, e.hp / Math.max(1, e.maxHp))) : bar.shown; }
     return scene.flock ? Math.max(0, Math.min(1, scene.flock.hp / Math.max(1, scene.flock.maxHp))) : bar.shown;
   }
 
   private drawShield(g: Phaser.GameObjects.Graphics, x: number, y: number, pulse: number, built: number) {
     g.clear();
-    const cx = x + 18, cy = y - 92, r = 112;
-    for (let i = 0; i < 5; i++) {
-      const k = Phaser.Math.Clamp(built * 5 - i, 0, 1);
-      if (!k) continue;
-      const a = -0.5 + i * 0.25, px = cx + Math.cos(a) * r, py = cy + Math.sin(a) * r * 1.15, size = 15 * k;
-      const hex = Array.from({ length: 6 }, (_, j) => new Phaser.Math.Vector2(px + Math.cos(j * Math.PI / 3) * size * 0.8, py + Math.sin(j * Math.PI / 3) * size));
-      g.fillStyle(0x7ab8d6, (0.12 + 0.12 * pulse) * k).fillPoints(hex, true);
-      g.lineStyle(1.5, 0xc6ecff, (0.35 + 0.35 * pulse) * k).strokePoints(hex, true);
+    let handled = false;
+    this.scene.events.emit('combat-shield', g, x, y, pulse, built, () => { handled = true; });
+    if (!handled) {
+      g.lineStyle(2.5, 0xc6ecff, 0.45 + 0.25 * pulse).beginPath().arc(x + 18, y - 92, 112 * built, -0.55, 0.55).strokePath();
     }
   }
 
@@ -453,13 +492,13 @@ export class CombatLife {
 
   /** Compare state with what was last seen and launch the matching moments. */
   private watch() {
-    const scene = this.scene, flock = scene.flock, enemies: any[] = scene.enemies ?? [];
+    const scene = this.scene, flock = scene.flock, enemies: Enemy[] = scene.enemies ?? [];
     if (!flock) return;
-    const surging = flock.flow >= flock.flowMax, mode = String(scene.mode), signatures = scene.leaderSignatureUsed?.size ?? 0;
+    const surging = flock.flow >= flock.flowMax, mode = String(scene.mode), signatures = scene.leaderSignatureUsed?.size ?? 0, turn = scene.turn ?? 1;
     const stage = scene.battleActors as ReturnType<typeof battleActors> | undefined;
     const w = this.watched;
     if (!w) {
-      this.watched = { surging, molt: Boolean(flock.molt), block: flock.block, turn: scene.turn, mode, signatures,
+      this.watched = { surging, molt: Boolean(flock.molt), block: flock.block, turn, mode, signatures,
         hp: new Map(enemies.map(e => [e.id, e.hp])), phase: new Map(enemies.map(e => [e.id, e.phase])), points: new Map() };
       return;
     }
@@ -469,7 +508,7 @@ export class CombatLife {
       if (flock.molt && !w.molt) this.molt();
       if (flock.block > w.block) this.coverForm();
       if (signatures > w.signatures && !(surging && !w.surging)) this.flourish();
-      if (scene.turn > w.turn) birdAudio.play('turn.start', {});
+      if (turn > w.turn) birdAudio.play('turn.start', {});
       const boss = enemies.find(e => e.runtime?.type === 'boss' && e.hp > 0);
       const key = boss && `${scene.currentRouteIndex}:${boss.id}`;
       if (boss && key && !this.bossIntroduced.has(key)) { this.bossIntroduced.add(key); this.bossEntrance(boss); }
@@ -486,7 +525,7 @@ export class CombatLife {
       if (REWARD_MODES.includes(mode)) this.victory();
       else if (mode === 'defeat') this.defeat();
     }
-    Object.assign(w, { surging, molt: Boolean(flock.molt), block: flock.block, turn: scene.turn, mode, signatures });
+    Object.assign(w, { surging, molt: Boolean(flock.molt), block: flock.block, turn, mode, signatures });
   }
 
   private play(name: string, duration: number, objects: Phaser.GameObjects.GameObject[], update: Piece['update'], end?: () => void) {
@@ -513,9 +552,18 @@ export class CombatLife {
 
   private edgeGlow(name: string, color: number, duration: number, peak: number) {
     const scene = this.scene, w = scene.scale.width, h = scene.scale.height, k = peak * this.flashScale;
-    const bands = [[w / 2, 8, w, 16], [w / 2, h - 8, w, 16], [8, h / 2, 16, h], [w - 8, h / 2, 16, h]]
-      .map(([x, y, bw, bh]) => scene.add.rectangle(x, y, bw, bh, color, 0).setName('combat-life-edge-glow'));
-    this.play(name, duration, bands, (t) => bands.forEach(b => b.setAlpha(k * Math.sin(Math.PI * t))));
+    const g = scene.add.graphics().setBlendMode(Phaser.BlendModes.ADD).setName('combat-life-edge-glow');
+    this.play(name, duration, [g], (t) => {
+      g.clear();
+      const a = k * Math.sin(Math.PI * t);
+      if (a <= 0.005) return;
+      if (scene.game.renderer.type === Phaser.WEBGL) {
+        g.fillGradientStyle(color, color, color, color, a, a, 0, 0).fillRect(0, 0, w, 58);
+        g.fillGradientStyle(color, color, color, color, 0, 0, a, a).fillRect(0, h - 58, w, 58);
+        g.fillGradientStyle(color, color, color, color, a * 0.85, 0, a * 0.85, 0).fillRect(0, 0, 72, h);
+        g.fillGradientStyle(color, color, color, color, 0, a * 0.85, 0, a * 0.85).fillRect(w - 72, 0, 72, h);
+      } else g.lineStyle(10, color, a).strokeRect(5, 5, w - 10, h - 10);
+    });
   }
 
   private title(name: string, text: string, color: string, x: number, y: number, size = 28) {
@@ -542,18 +590,25 @@ export class CombatLife {
   }
 
   private feathers(x: number, y: number, count: number, color: number, spread: number, duration: number, name: string, down = false) {
-    // Particles: none under Reduced Motion or Lean graphics.
     if (this.still || this.lean) return;
-    const scene = this.scene, still = this.still;
+    const scene = this.scene, still = this.still, hasTex = scene.textures.exists('spectacle-feather');
     const items = Array.from({ length: count }, (_, i) => {
-      const g = drawFeather(scene.add.graphics({ x, y }), color);
-      const a = count === 1 ? Math.PI / 2 : down ? Math.PI * (0.15 + 0.7 * i / (count - 1)) : (i / count) * Math.PI * 2 + 0.3, v = spread * (0.6 + ((i * 37) % 10) / 25);
-      return { g, dx: Math.cos(a) * v, dy: Math.sin(a) * v, spin: (i % 2 ? 1 : -1) * (90 + i * 13) };
+      const obj = (hasTex
+        ? scene.add.image(x, y, 'spectacle-feather').setTint(color).setScale(0.46)
+        : drawFeather(scene.add.graphics({ x, y }), color)).setName('combat-life-feather');
+      const a = count === 1 ? Math.PI / 2 : down ? Math.PI * (0.15 + 0.7 * i / (count - 1)) : (i / count) * Math.PI * 2 + 0.3;
+      const v = spread * (0.6 + ((i * 37) % 10) / 25);
+      return { obj, i, dx: Math.cos(a) * v, dy: Math.sin(a) * v, spin: (i % 2 ? 1 : -1) * (68 + i * 9) };
     });
-    this.play(count === 1 ? name : `${name}-burst`, duration, items.map(i => i.g), (t) => {
-      for (const { g, dx, dy, spin } of items) {
+    this.play(count === 1 ? name : `${name}-burst`, duration, items.map(i => i.obj), (t) => {
+      for (const { obj, i, dx, dy, spin } of items) {
         const k = still ? 0 : ease.cubicOut(t);
-        g.setPosition(x + dx * k, y + dy * k + (count === 1 ? 70 * t : 40 * t * t)).setAngle(spin * t).setAlpha(1 - t);
+        const sway = still ? 0 : Math.sin(t * 6.5 + i * 1.7) * 14 * t;
+        const bank = hasTex ? 0.22 + 0.26 * Math.abs(Math.cos(t * 7.5 + i)) : 0.75 + 0.25 * Math.abs(Math.cos(t * 7.5 + i));
+        obj.setPosition(x + dx * k + sway, y + dy * k + (count === 1 ? 58 * t : 32 * t * t))
+          .setAngle(spin * k + Math.cos(t * 6.5 + i) * 18)
+          .setScale(hasTex ? 0.48 : 1, bank)
+          .setAlpha(1 - t * t);
       }
     });
   }
@@ -570,59 +625,34 @@ export class CombatLife {
     const scene = this.scene, leader = getLeader(scene.runLeaderId), kind = leaderFlourish(leader.id), color = leaderAccentColor(leader.suit);
     const p = scene.battleActors?.visualPoint('flock') ?? { x: FLOCK_FX_X, y: FLOCK_FX_Y };
     const cx = p.x, cy = p.y - 110, still = this.still;
-    const g = scene.add.graphics().setName(`combat-life-flourish-${kind}`).setData('leader', leader.id);
+    const g = scene.add.graphics().setBlendMode(Phaser.BlendModes.ADD).setName(`combat-life-flourish-${kind}`).setData('leader', leader.id);
     this.play(`flourish-${kind}`, 900, [g], (t) => {
       g.clear();
-      const fade = 1 - t, k = still ? 1 : ease.cubicOut(t);
-      if (kind === 'spiral') {
-        for (let i = 0; i < 6; i++) {
-          const a = i * Math.PI / 3 + k * 4, r = 30 + 70 * k;
-          g.fillStyle(color, 0.85 * fade).fillCircle(cx + Math.cos(a) * r, cy + Math.sin(a) * r * 0.6 - 50 * k, 5);
-        }
-      } else if (kind === 'arc') {
-        g.lineStyle(3, color, 0.9 * fade * (Math.floor(t * 12) % 2 ? 0.6 : 1));
-        for (let i = 0; i < 4; i++) {
-          const a = -Math.PI / 2 + (i - 1.5) * 0.45; let x = cx, y = cy;
-          g.beginPath().moveTo(x, y);
-          for (let j = 1; j <= 4; j++) { x = cx + Math.cos(a) * 28 * j * k + (j % 2 ? 8 : -8); y = cy + Math.sin(a) * 28 * j * k; g.lineTo(x, y); }
-          g.strokePath();
-        }
-      } else if (kind === 'slash') {
-        g.lineStyle(4, color, 0.9 * fade);
-        for (let i = 0; i < 3; i++) g.lineBetween(cx - 60 + i * 26, cy + 60, cx - 60 + i * 26 + 160 * k, cy + 60 - 140 * k);
-      } else if (kind === 'ripple') {
-        for (let i = 0; i < 3; i++) {
-          const q = Phaser.Math.Clamp(t * 1.6 - i * 0.25, 0, 1);
-          if (q > 0) g.lineStyle(3, color, 0.8 * (1 - q)).strokeEllipse(cx, p.y + 72, 80 + 200 * q, 22 + 50 * q);
-        }
-      } else {
-        const r = 130 - 50 * k;
-        g.lineStyle(3, color, 0.9 * fade).strokePoints(Array.from({ length: 6 }, (_, j) =>
-          new Phaser.Math.Vector2(cx + Math.cos(j * Math.PI / 3 + Math.PI / 6) * r, cy + 20 + Math.sin(j * Math.PI / 3 + Math.PI / 6) * r)), true);
-      }
+      let handled = false;
+      scene.events.emit('combat-flourish', g, kind, color, cx, cy, p.y, t, still ? 1 : ease.cubicOut(t), () => { handled = true; });
+      if (!handled) g.lineStyle(3, color, 0.85 * (1 - t)).strokeCircle(cx, cy, 40 + 70 * t);
     });
   }
 
-  private bossEntrance(boss: any) {
+  private bossEntrance(boss: Enemy) {
     const scene = this.scene, w = scene.scale.width;
     const x = w / 2, y = 172;
-    const band = scene.add.rectangle(x, y, 480, 64, 0x070b12, 0.92).setStrokeStyle(2, 0xff6f6f, 0.8).setName('combat-boss-name-card');
+    const glow = scene.add.graphics().setBlendMode(Phaser.BlendModes.ADD).setName('combat-boss-name-glow');
+    const band = scene.add.rectangle(x, y, 512, 68, 0x070b12, 0.94).setStrokeStyle(2, 0xff7b6b, 0.88).setName('combat-boss-name-card');
+    const trim = scene.add.graphics().setName('combat-boss-name-trim');
     const name = scene.add.text(x, y - 10, String(boss.name).toUpperCase(), { fontFamily: UI_FONT, fontSize: '26px',
       fontStyle: 'bold', color: '#ffe1a3', resolution: 2 }).setOrigin(0.5).setName('combat-boss-name-card-title');
     const sub = scene.add.text(x, y + 18, 'BOSS', { fontFamily: UI_FONT, fontSize: '18px', fontStyle: 'bold',
       color: '#ff9d8d', resolution: 2 }).setOrigin(0.5).setName('combat-boss-name-card-rank');
-    if (name.width > 450) name.setScale(450 / name.width);
+    if (name.width > 460) name.setScale(460 / name.width);
     const cam = scene.cameras.main, still = this.still, nameScale = name.scaleX;
-    // The camera push is camera movement, so it also follows Screen Shake
-    // (currentScreenShakeState is already off under Reduced Motion).
     const push = !still && currentScreenShakeState().enabled;
-    this.zoomPiece = this.play('boss-entrance', 1400, [band, name, sub], (t) => {
+    this.zoomPiece = this.play('boss-entrance', 1400, [glow, band, trim, name, sub], (t) => {
       const alpha = t < 0.15 ? t / 0.15 : t > 0.8 ? (1 - t) / 0.2 : 1;
       [band, name, sub].forEach(o => o.setAlpha(alpha));
-      if (!still) {
-        const slide = (1 - ease.cubicOut(Math.min(1, t * 5))) * 60;
-        band.setX(x + slide); name.setX(x + slide * 0.8).setScale(nameScale); sub.setX(x + slide * 0.6);
-      }
+      const slide = still ? 0 : (1 - ease.cubicOut(Math.min(1, t * 5))) * 54, bx = x + slide;
+      band.setX(bx); name.setX(x + slide * 0.75).setScale(nameScale); sub.setX(x + slide * 0.55);
+      scene.events.emit('combat-setpiece', 'boss', trim, { bx, y, alpha, fs: this.flashScale, glow }, () => {});
       if (push) cam.setZoom(1 + 0.03 * Math.sin(Math.PI * t));
     }, () => { cam.setZoom(1); this.zoomPiece = undefined; });
   }
@@ -633,20 +663,17 @@ export class CombatLife {
     this.edgeGlow('boss-phase', 0xff8a4d, 900, 0.55);
     stage?.hitStop(4);
     stage?.play(`enemy:${enemyId}`, { name: 'phase-roar', channel: 'react', keys: [[160, 0, -6, 0.05, 0.05, 0, ease.quadOut], [380, 0, 0, 0, 0, 0, ease.sineInOut]] });
-    if (p) this.ring('boss-phase-ring', p.x, p.y - 70, 0xff8a4d, 220, 700);
+    if (p) this.ring('boss-phase-ring', p.x, p.y - 70, 0xff8a4d, 220, 700, 12);
   }
 
   private ring(name: string, x: number, y: number, color: number, radius: number, duration: number, shards = 0) {
-    const g = this.scene.add.graphics().setName(`combat-life-${name}`), still = this.still;
+    const g = this.scene.add.graphics().setBlendMode(Phaser.BlendModes.ADD).setName(`combat-life-${name}`), still = this.still;
     const count = this.lean ? Math.min(shards, 6) : shards;
     this.play(name, duration, [g], (t) => {
-      const k = still ? 0.7 : ease.cubicOut(t), fade = 1 - t;
-      g.clear().lineStyle(4, color, 0.85 * fade).strokeCircle(x, y, radius * k);
-      g.lineStyle(2, 0xffffff, 0.5 * fade * this.flashScale).strokeCircle(x, y, radius * 0.6 * k);
-      for (let i = 0; i < count; i++) {
-        const a = i / count * Math.PI * 2, r = radius * 1.1 * k;
-        g.fillStyle(i % 2 ? color : 0xfff1c9, fade).fillRect(x + Math.cos(a) * r - 3, y + Math.sin(a) * r - 3, 6, 6);
-      }
+      const k = still ? 0.7 : ease.cubicOut(t);
+      let ok = false;
+      this.scene.events.emit('combat-setpiece', 'ring', g, { x, y, color, radius, k, t, count, fs: this.flashScale }, () => { ok = true; });
+      if (!ok) g.clear().lineStyle(3, color, 0.8 * (1 - t)).strokeCircle(x, y, radius * k);
     });
   }
 
@@ -656,31 +683,47 @@ export class CombatLife {
     stage?.slowMo(320, 0.3);
     stage?.hitStop(4);
     if (!p) return;
-    const flash = this.scene.add.circle(p.x, p.y - 60 * p.s, 70 * p.s, 0xfff4d6, 0).setName('combat-life-finishing-flash');
-    const k = 0.6 * this.flashScale;
-    this.play('finishing-blow', 760, [flash], (t) => flash.setAlpha(k * (1 - t) * (t < 0.1 ? t / 0.1 : 1)).setScale(1 + t));
-    this.ring('finishing-ring', p.x, p.y - 60 * p.s, 0xffc46b, 120 * p.s, 760, 16);
+    const cx = p.x, cy = p.y - 60 * p.s;
+    const flash = this.scene.add.graphics().setBlendMode(Phaser.BlendModes.ADD).setName('combat-life-finishing-flash');
+    const k = 0.65 * this.flashScale;
+    this.play('finishing-blow', 760, [flash], (t) => {
+      let ok = false;
+      this.scene.events.emit('combat-setpiece', 'finishing', flash, { cx, cy, s: p.s, t, k }, () => { ok = true; });
+      if (!ok) flash.clear().fillStyle(0xffcf78, k * (1 - t)).fillCircle(cx, cy, 80 * p.s);
+    });
+    this.ring('finishing-ring', cx, cy, 0xffc46b, 120 * p.s, 760, 16);
   }
 
   private victory() {
     const scene = this.scene, w = scene.scale.width, h = scene.scale.height, still = this.still;
-    const bands = [0.12, 0.22, 0.12].map((a, i) => scene.add.rectangle(-200, h / 2, 70 + i * 30, h, 0xffe1a3, a * this.flashScale)
-      .setName('combat-life-victory-sweep').setAngle(12));
-    this.play('victory', 1200, bands, (t) => bands.forEach((b, i) => {
-      b.setX(still ? w / 2 : -200 + (w + 400) * ease.sineInOut(t) + (i - 1) * 60).setAlpha(Math.sin(Math.PI * t) * (i === 1 ? 0.26 : 0.14) * this.flashScale);
-    }));
+    const rays = scene.add.graphics().setBlendMode(Phaser.BlendModes.ADD).setName('combat-life-victory-sweep');
+    this.play('victory', 1200, [rays], (t) => {
+      const fade = Math.sin(Math.PI * t) * this.flashScale, cx = still ? w / 2 : -180 + (w + 360) * ease.sineInOut(t);
+      let ok = false;
+      scene.events.emit('combat-setpiece', 'victory', rays, { cx, h, fade }, () => { ok = true; });
+      if (!ok) rays.clear().fillStyle(0xffe4a0, 0.16 * fade).fillRect(cx - 60, 0, 120, h);
+    });
     for (const x of [w * 0.3, w * 0.5, w * 0.7]) this.feathers(x, 190, 6, 0xffd27a, 120, 1200, 'victory', true);
   }
 
   private defeat() {
     const scene = this.scene, w = scene.scale.width, h = scene.scale.height;
-    const bands = [[w / 2, 40, w, 80], [w / 2, h - 40, w, 80], [60, h / 2, 120, h], [w - 60, h / 2, 120, h]]
-      .map(([x, y, bw, bh]) => scene.add.rectangle(x, y, bw, bh, 0x05070c, 0).setName('combat-life-defeat-vignette'));
-    this.play('defeat', 1400, bands, (t) => bands.forEach(b => b.setAlpha(0.55 * Math.sin(Math.PI * Math.min(1, t * 1.2)))));
+    const vig = scene.add.graphics().setName('combat-life-defeat-vignette');
+    this.play('defeat', 1400, [vig], (t) => {
+      vig.clear();
+      const a = 0.68 * Math.sin(Math.PI * Math.min(1, t * 1.2));
+      if (a <= 0.005) return;
+      if (scene.game.renderer.type === Phaser.WEBGL) {
+        vig.fillGradientStyle(0x03060c, 0x03060c, 0x03060c, 0x03060c, a, a, 0, 0).fillRect(0, 0, w, 130);
+        vig.fillGradientStyle(0x03060c, 0x03060c, 0x03060c, 0x03060c, 0, 0, a, a).fillRect(0, h - 130, w, 130);
+        vig.fillGradientStyle(0x03060c, 0x03060c, 0x03060c, 0x03060c, a * 0.85, 0, a * 0.85, 0).fillRect(0, 0, 160, h);
+        vig.fillGradientStyle(0x03060c, 0x03060c, 0x03060c, 0x03060c, 0, a * 0.85, 0, a * 0.85).fillRect(w - 160, 0, 160, h);
+      } else vig.fillStyle(0x03060c, a * 0.5).fillRect(0, 0, w, h);
+    });
     this.feathers(FLOCK_FX_X, FLOCK_FX_Y - 120, 8, 0x9aa6b2, 90, 1400, 'defeat', true);
   }
 
-  /** A brief line from the Waymarks chip to what the Waymark changed. */
+  /** A curved arcane comet arc from the Waymarks chip to what the Waymark changed. */
   private waymarkLine(mark: { effect?: string; effects?: string[] }) {
     const scene = this.scene, root: Phaser.GameObjects.Container | undefined = scene.root;
     const chip = root?.getByName('hud-waymarks-chip') as Phaser.GameObjects.Rectangle | null;
@@ -689,23 +732,25 @@ export class CombatLife {
     const target = waymarkTarget(mark.effects ?? (mark.effect ? [mark.effect] : []));
     const stage = scene.battleActors as ReturnType<typeof battleActors> | undefined;
     let ends: Array<{ x: number; y: number }> = [];
-    if (target === 'enemies') ends = (scene.enemies ?? []).filter((e: any) => e.hp > 0).map((e: any) => {
-      const p = stage?.visualPoint(`enemy:${e.id}`); return p ? { x: p.x, y: p.y - 70 } : undefined; }).filter(Boolean);
+    if (target === 'enemies') ends = (scene.enemies ?? []).filter((e) => e.hp > 0).flatMap((e) => {
+      const p = stage?.visualPoint(`enemy:${e.id}`); return p ? [{ x: p.x, y: p.y - 70 }] : []; });
     else if (target === 'Wingbeats' || target === 'Scrap') {
       const b = (root?.getByName(`hud-value-${target}`) as Phaser.GameObjects.Text | null)?.getBounds();
       if (b) ends = [{ x: b.centerX, y: b.bottom }];
     } else if (target === 'hand') ends = [{ x: scene.scale.width / 2, y: 470 }];
     else { const p = stage?.visualPoint('flock'); ends = [{ x: p?.x ?? FLOCK_FX_X, y: (p?.y ?? FLOCK_FX_Y) - 90 }]; }
     if (!ends.length) return;
-    const g = scene.add.graphics().setName('combat-waymark-line').setData('target', target), still = this.still;
+    const curves = ends.map(end => new Phaser.Curves.QuadraticBezier(
+      new Phaser.Math.Vector2(sx, sy),
+      new Phaser.Math.Vector2((sx + end.x) / 2, Math.min(sy, end.y) - 52),
+      new Phaser.Math.Vector2(end.x, end.y),
+    ));
+    const g = scene.add.graphics().setBlendMode(Phaser.BlendModes.ADD).setName('combat-waymark-line').setData('target', target), still = this.still;
     this.play('waymark-line', 560, [g], (t) => {
-      g.clear();
-      const head = still ? 1 : ease.cubicOut(Math.min(1, t * 2)), fade = t < 0.5 ? 1 : 1 - (t - 0.5) * 2;
-      for (const end of ends) {
-        const x = sx + (end.x - sx) * head, y = sy + (end.y - sy) * head;
-        g.lineStyle(3, 0xc9a6ff, 0.75 * fade).lineBetween(sx, sy, x, y);
-        g.fillStyle(0xf1e6ff, fade).fillCircle(x, y, 5);
-      }
+      const head = still ? 1 : ease.cubicOut(Math.min(1, t * 1.65)), tail = still ? 0 : Math.max(0, head - 0.42);
+      let ok = false;
+      scene.events.emit('combat-setpiece', 'waymark', g, { sx, sy, t, head, tail, curves }, () => { ok = true; });
+      if (!ok) { g.clear().lineStyle(2.5, 0xc9a6ff, 1 - t); curves.forEach(c => c.draw(g, 12)); }
     });
   }
 
@@ -723,8 +768,8 @@ export class CombatLife {
 }
 
 function drawFeather(g: Phaser.GameObjects.Graphics, color: number) {
-  const p = [[0, -9], [4, -3], [2.5, 6], [0, 9], [-2.5, 6], [-4, -3]].map(([x, y]) => new Phaser.Math.Vector2(x, y));
-  return g.fillStyle(color, 0.95).fillPoints(p, true).lineStyle(1, 0x2a1c33, 0.8).lineBetween(0, -7, 0, 9).setName('combat-life-feather');
+  const p = [[0, -10], [3.8, -4], [2.8, 4], [0, 10], [-2.2, 5], [-3.2, -3]].map(([x, y]) => new Phaser.Math.Vector2(x, y));
+  return g.fillStyle(color, 0.94).fillPoints(p, true).lineStyle(1.2, 0xfff6e5, 0.72).lineBetween(0, -9, 0, 10);
 }
 
 /** The scene's combat life, created on first use. */

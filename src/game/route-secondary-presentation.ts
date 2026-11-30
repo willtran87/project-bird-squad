@@ -1,22 +1,25 @@
 import { setTextureFilter } from './texture-filter';
 // Optional market and card-picker presentation, loaded only when opened.
 import Phaser from 'phaser';
-import { GAME_HEIGHT, GAME_WIDTH, MARKET_KIT_ASSETS, MENU_BORDER_WIDTH, MIN_SUPPORTED_TOUCH_TARGET, TOKEN_DISPLAY_FONT, UI_BOLD, UI_CYAN, UI_FIELD, UI_FONT, UI_GOLD, addSupplyArtImage, addUiIconImage, addWaymarkArtImage, alphaRouteMarkLibrary, alphaSupplyLibrary, buttonIconForLabel, cardStatEntries, clamp, cloneCard, compactCardArtKey, controlBindingLabel, currentMap, displayName, fitTextExcerpt, flockStatLabel, playUiSound, prefersReducedMotion, quietButton, renderSnagCardBorder, suitAccentColor, supplyCompactArtAssets, uiIconAssets, waymarkCompactArtAssets, waymarkGlyph } from '../main';
+import { GAME_HEIGHT, GAME_WIDTH, MARKET_KIT_ASSETS, MENU_BORDER_WIDTH, MIN_SUPPORTED_TOUCH_TARGET, TOKEN_DISPLAY_FONT, UI_BOLD, UI_CYAN, UI_FIELD, UI_FONT, UI_GOLD, addSupplyArtImage, addUiIconImage, addWaymarkArtImage, alphaRouteMarkLibrary, alphaSupplyLibrary, buttonIconForLabel, cardStatEntries, clamp, cloneCard, compactCardArtKey, controlBindingLabel, currentMap, displayName, fitTextExcerpt, flockStatLabel, playUiSound, prefersReducedMotion, quietButton, renderSnagCardBorder, suitAccentColor, supplyCompactArtAssets, uiIconAssets, waymarkCompactArtAssets, waymarkGlyph } from './shared/runtime-bridge';
 import { panel } from './ui-panel';
-import type { UiIconId, Card, MarketCardListing, MarketWaymarkListing, MarketUtilityListing } from '../main';
+import { motion, renderPose } from './spectacle/life/kit';
+import { birdAudio } from './shared/bird-audio-director';
+import type { RouteScene } from '../scenes/route-scene';
+import type { UiIconId, Card, MarketCardListing, MarketWaymarkListing, MarketUtilityListing } from './shared/runtime-bridge';
 
-export function renderCardPickerScrollButton(this: any, x: number, y: number, direction: 'up' | 'down', enabled: boolean, onClick: () => void): any {
+export function renderCardPickerScrollButton(this: RouteScene, x: number, y: number, direction: 'up' | 'down', enabled: boolean, onClick: () => void) {
     return quietButton(this, { x, y, width: 72, label: direction === 'up' ? 'Up' : 'Down', enabled,
       name: `card-picker-scroll-${direction}-hit`, onActivate: () => { playUiSound('confirm'); onClick(); } });
   }
 
-export function renderCardPickerPageIndicatorFrame(this: any, x: number, y: number): any {
+export function renderCardPickerPageIndicatorFrame(this: RouteScene, x: number, y: number) {
     this.add.rectangle(x, y, 88, 34, 0x050b12, 0.96)
       .setStrokeStyle(1, UI_FIELD.cyan, 0.5)
       .setName('card-picker-page-indicator-frame');
   }
 
-export function renderCardPickerOverlay(this: any, ): any {
+export function renderCardPickerOverlay(this: RouteScene) {
     const mode = this.cardPickerMode;
     if (!mode) return;
     const isMarketPicker = this.cardPickerContext === 'market';
@@ -72,9 +75,10 @@ export function renderCardPickerOverlay(this: any, ): any {
       const y = frame.top + 178 + Math.floor(i / columns) * rowGap;
       const affordable = !isMarketPicker || this.runState.scrap >= entry.cost;
       const armed = this.cardPickerArmedIndex === entry.index;
-      this.add.rectangle(x, y + 19, 162, 184, 0x030b13, 0.94)
+      const plate = this.add.rectangle(x, y + 19, 162, 184, 0x030b13, 0.94)
         .setStrokeStyle(1, armed ? UI_FIELD.gold : 0x344654, armed ? 1 : 0.65)
         .setName('card-picker-choice-plate');
+      const rail = this.add.rectangle(x, y - 69, 142, 2, armed ? UI_FIELD.gold : accent, armed ? 0.96 : affordable ? 0.58 : 0.2);
       const key = compactCardArtKey(entry.card);
       if (key && this.textures.exists(key)) {
         this.add.image(x, y, key)
@@ -118,7 +122,14 @@ export function renderCardPickerOverlay(this: any, ): any {
       const button = this.add.rectangle(x, y + 19, 162, 184, 0x000000, 0.01)
         .setInteractive({ useHandCursor: affordable })
         .setName('card-picker-card-hit').setData('decisionDelta', decisionDelta);
-      if (affordable) button.on('pointerdown', () => this.requestCardPick(entry.index));
+      if (affordable) {
+        let hov = false;
+        button.on('pointerover', () => { hov = true; }).on('pointerout', () => { hov = false; });
+        for (const obj of [plate, rail, nameLabel]) {
+          renderPose(obj, () => (hov && motion() === 'full' ? { dy: -4 } : undefined), 'picker-hover');
+        }
+        button.on('pointerdown', () => this.requestCardPick(entry.index));
+      }
       this.cardHoverDetailModule?.renderCardPickerInput(
         this, button, entry, x, y, cardW, cardH, accent, firstVisible + i,
       );
@@ -157,7 +168,7 @@ export function renderCardPickerOverlay(this: any, ): any {
     );
   }
 
-export function renderMarketOverlay(this: any, ): any {
+export function renderMarketOverlay(this: RouteScene) {
     this.queueMarketShelfArtLoad();
     const node = currentMap().nodes.find((candidate) => candidate.id === this.marketNodeId);
     this.renderRouteEventBackdrop(node, 0.52);
@@ -221,7 +232,7 @@ export function renderMarketOverlay(this: any, ): any {
     }
   }
 
-export function renderMarketSectionHeader(this: any, x: number, y: number, w: number, title: string, subtitle: string, accent: number): any {
+export function renderMarketSectionHeader(this: RouteScene, x: number, y: number, w: number, title: string, subtitle: string, accent: number) {
     this.cardHoverDetailModule?.renderMarketSectionHeader(
       this,
       x,
@@ -234,7 +245,7 @@ export function renderMarketSectionHeader(this: any, x: number, y: number, w: nu
     );
   }
 
-export function renderMarketVendorTitle(this: any, frame: { cx: number; top: number }): any {
+export function renderMarketVendorTitle(this: RouteScene, frame: { cx: number; top: number }) {
     const x = this.marketCategory === 'catalog' ? frame.cx : 858;
     const y = frame.top + 38;
     const w = 408;
@@ -269,7 +280,7 @@ export function renderMarketVendorTitle(this: any, frame: { cx: number; top: num
     }).setOrigin(0.5, 0);
   }
 
-export function renderMarketSceneBackdrop(this: any, frame: { left: number; right: number; top: number; bottom: number; cx: number; w: number }): any {
+export function renderMarketSceneBackdrop(this: RouteScene, frame: { left: number; right: number; top: number; bottom: number; cx: number; w: number }) {
     const backgroundKey = MARKET_KIT_ASSETS.background.key;
     const signKey = MARKET_KIT_ASSETS.sign.key;
     const counterKey = MARKET_KIT_ASSETS.counter.key;
@@ -285,6 +296,11 @@ export function renderMarketSceneBackdrop(this: any, frame: { left: number; righ
         .setAlpha(1);
       this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x020409,
         this.marketCategory === 'catalog' ? 0.34 : 0.54).setName('market-background-scrim');
+      const glow = this.add.graphics();
+      if (typeof glow.fillGradientStyle === 'function') {
+        glow.fillGradientStyle(0xffcb7d, 0xffcb7d, 0xffcb7d, 0xffcb7d, 0.085, 0.085, 0, 0)
+          .fillRect(0, frame.top - 12, GAME_WIDTH, 190);
+      }
     } else {
       this.add.rectangle(frame.cx, frame.top + 360, frame.w - 86, 460, 0x080604, 0.28)
         .setStrokeStyle(1, UI_FIELD.gold, 0.14);
@@ -318,7 +334,7 @@ export function renderMarketSceneBackdrop(this: any, frame: { left: number; righ
 
   }
 
-export function renderMarketVendor(this: any, frame: { left: number; top: number; bottom: number }): any {
+export function renderMarketVendor(this: RouteScene, frame: { left: number; top: number; bottom: number }) {
     const catalog = this.marketCategory === 'catalog';
     const x = catalog ? frame.left + 90 : 492;
     const y = catalog ? frame.bottom : 164;
@@ -344,7 +360,7 @@ export function renderMarketVendor(this: any, frame: { left: number; top: number
     // never substitute an unrelated geometric character during load/failure.
   }
 
-export function renderMarketCategoryTabs(this: any, frame: { top: number }): any {
+export function renderMarketCategoryTabs(this: RouteScene, frame: { top: number }) {
     this.cardHoverDetailModule?.renderMarketCategoryTabs(
       this,
       frame.top,
@@ -353,7 +369,7 @@ export function renderMarketCategoryTabs(this: any, frame: { top: number }): any
     );
   }
 
-export function renderMarketCardOffers(this: any, x: number, y: number): any {
+export function renderMarketCardOffers(this: RouteScene, x: number, y: number) {
     if (this.marketCardShelf.length === 0) {
       this.add.rectangle(x, y - 6, 420, 78, 0x020409, 0.42)
         .setStrokeStyle(1, 0x6f6044, 0.34);
@@ -425,7 +441,7 @@ export function renderMarketCardOffers(this: any, x: number, y: number): any {
     });
   }
 
-export function renderMarketWaymarkOffers(this: any, x: number, rowY: number): any {
+export function renderMarketWaymarkOffers(this: RouteScene, x: number, rowY: number) {
     if (this.marketWaymarkShelf.length === 0) {
       this.add.rectangle(x, rowY + 22, 300, 72, 0x020409, 0.34)
         .setStrokeStyle(1, 0x6f6044, 0.28);
@@ -480,7 +496,7 @@ export function renderMarketWaymarkOffers(this: any, x: number, rowY: number): a
     });
   }
 
-export function renderMarketUtilityOffers(this: any, x: number, y: number, goodsRowY?: number, view: 'all' | 'supplies' | 'services' = 'all'): any {
+export function renderMarketUtilityOffers(this: RouteScene, x: number, y: number, goodsRowY?: number, view: 'all' | 'supplies' | 'services' = 'all') {
     if (view === 'services' && this.cardHoverDetailModule) {
       this.cardHoverDetailModule.renderMarketServices(this);
       return;
@@ -630,26 +646,26 @@ export function renderMarketUtilityOffers(this: any, x: number, y: number, goods
     }
   }
 
-export function renderMarketObjectBackplate(this: any, x: number, y: number, w: number, h: number, accent: number): any {
+export function renderMarketObjectBackplate(this: RouteScene, x: number, y: number, w: number, h: number, accent: number) {
     this.add.rectangle(x, y, w, h, 0x07101a, 0.96)
       .setStrokeStyle(1, accent, 0.5).setName('market-object-backplate-frame');
   }
 
-export function renderMarketOfferTray(this: any, x: number, y: number, w: number, h: number, enabled: boolean, alpha = 0.42): any {
+export function renderMarketOfferTray(this: RouteScene, x: number, y: number, w: number, h: number, enabled: boolean, alpha = 0.42) {
     this.add.rectangle(x, y, w + 12, h + 8, 0x07101a, alpha)
       .setStrokeStyle(1, enabled ? UI_FIELD.brass : 0x49606d, 0.4).setName('market-offer-tray');
   }
 
-export function renderMarketPriceChipFrame(this: any, x: number, y: number, w: number, h: number, enabled: boolean, alpha = 0.62): any {
+export function renderMarketPriceChipFrame(this: RouteScene, x: number, y: number, w: number, h: number, enabled: boolean, alpha = 0.62) {
     return this.add.rectangle(x, y, w, h, 0x07101a, alpha)
       .setStrokeStyle(1, enabled ? UI_FIELD.brass : 0x49606d, 0.4).setName('market-price-chip-frame');
   }
 
-export function renderMarketItemLabelBox(this: any, x: number, y: number, w: number, h: number, kicker: string, title: string, price: number, enabled: boolean, accent: number): any {
+export function renderMarketItemLabelBox(this: RouteScene, x: number, y: number, w: number, h: number, kicker: string, title: string, price: number, enabled: boolean, accent: number) {
     this.cardHoverDetailModule?.renderMarketCatalogLabel(this, x, y, w, h, kicker, title, price, enabled, accent);
   }
 
-export function renderMarketItemLabelFrame(this: any, x: number, y: number, w: number, h: number, enabled: boolean): any {
+export function renderMarketItemLabelFrame(this: RouteScene, x: number, y: number, w: number, h: number, enabled: boolean) {
     const key = uiIconAssets['market-item-label-frame'].key;
     if (!this.textures.exists(key)) return undefined;
     setTextureFilter(this.textures.get(key), Phaser.Textures.FilterMode.LINEAR);
@@ -661,7 +677,7 @@ export function renderMarketItemLabelFrame(this: any, x: number, y: number, w: n
     return frame;
   }
 
-export function renderMarketServiceButton(this: any, x: number, y: number, w: number, h: number, iconId: UiIconId, price: number, enabled: boolean, accent: number, label?: string): any {
+export function renderMarketServiceButton(this: RouteScene, x: number, y: number, w: number, h: number, iconId: UiIconId, price: number, enabled: boolean, accent: number, label?: string) {
     const fill = enabled ? 0x0d1420 : 0x0a0e15;
     const stroke = enabled ? accent : 0x3f4c58;
     const serviceFrame = this.renderMarketServiceButtonFrame(x, y, w, h, enabled);
@@ -696,12 +712,12 @@ export function renderMarketServiceButton(this: any, x: number, y: number, w: nu
       .setName('market-service-cost-icon');
   }
 
-export function renderMarketServiceButtonFrame(this: any, x: number, y: number, w: number, h: number, enabled: boolean): any {
+export function renderMarketServiceButtonFrame(this: RouteScene, x: number, y: number, w: number, h: number, enabled: boolean) {
     return this.add.rectangle(x, y, w, h, 0x0d1420, 0.98)
       .setStrokeStyle(1, enabled ? UI_FIELD.cyan : 0x49606d, 0.5).setName('market-service-button-frame');
   }
 
-export function renderMarketPriceTag(this: any, x: number, y: number, price: number, enabled: boolean, accent: number, verb: string): any {
+export function renderMarketPriceTag(this: RouteScene, x: number, y: number, price: number, enabled: boolean, accent: number, verb: string) {
     const fill = enabled ? 0x0d1420 : 0x0a0e15;
     const tagW = 122;
     const tagFrame = this.renderMarketCardPriceTagFrame(x, y, tagW, 26, enabled);
@@ -724,12 +740,12 @@ export function renderMarketPriceTag(this: any, x: number, y: number, price: num
     if (icon) icon.setAlpha(enabled ? 0.92 : 0.42);
   }
 
-export function renderMarketCardPriceTagFrame(this: any, x: number, y: number, w: number, h: number, enabled: boolean): any {
+export function renderMarketCardPriceTagFrame(this: RouteScene, x: number, y: number, w: number, h: number, enabled: boolean) {
     return this.add.rectangle(x, y, w, h, 0x0d1420, 0.98)
       .setStrokeStyle(1, enabled ? UI_FIELD.brass : 0x49606d, 0.5).setName('market-card-price-tag-frame');
   }
 
-export function renderMarketEnamelButton(this: any, x: number, y: number, w: number, h: number, label: string, enabled: boolean, onClick: () => void, accent = UI_FIELD.gold, fontSize = '14px', detail?: string): any {
+export function renderMarketEnamelButton(this: RouteScene, x: number, y: number, w: number, h: number, label: string, enabled: boolean, onClick: () => void, accent = UI_FIELD.gold, fontSize = '14px', detail?: string) {
     this.add.rectangle(x + 4, y + 5, w, h, 0x020409, 0.82);
     const frameKey = uiIconAssets['market-enamel-command-frame'].key;
     const hasFrame = this.textures.exists(frameKey);
@@ -808,7 +824,7 @@ export function renderMarketEnamelButton(this: any, x: number, y: number, w: num
     return panel;
   }
 
-export function renderMarketSoldSlat(this: any, x: number, y: number, w: number, _h: number): any {
+export function renderMarketSoldSlat(this: RouteScene, x: number, y: number, w: number, _h: number) {
     const slatKey = uiIconAssets['market-sold-slat-frame'].key;
     const slatWidth = Math.max(150, w + 38);
     const slatHeight = slatWidth * 192 / 640;
@@ -832,7 +848,9 @@ export function renderMarketSoldSlat(this: any, x: number, y: number, w: number,
     }).setOrigin(0.5).setAngle(-16).setResolution(2).setName('market-sold-label');
   }
 
-export function renderMarketPurchaseFeedback(this: any, x: number, y: number, accent = UI_FIELD.gold): any {
+export function renderMarketPurchaseFeedback(this: RouteScene, x: number, y: number, accent = UI_FIELD.gold) {
+    birdAudio.play('material.tap', { material: 'metal', intensity: 0.9 });
+    this.events.emit('route-haptic', 'cardPlay');
     this.renderAll();
     this.marketPurchaseFlourishReplay = { x, y, accent, expiresAt: this.time.now + 1800 };
     this.marketPurchaseFlourish(x, y, accent, true);

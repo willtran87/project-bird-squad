@@ -246,11 +246,8 @@ function addOverlayPanelFlourish(
   if (!dependencies.prefersReducedMotion()) {
     scene.tweens.add({
       targets: flourish,
-      alpha: alpha * 0.64,
-      scaleX: flourish.scaleX * 1.014,
-      scaleY: flourish.scaleY * 1.014,
-      angle: 0.55,
-      duration: 1800,
+      alpha: alpha * 0.68,
+      duration: 2100,
       yoyo: true,
       repeat: -1,
       ease: 'Sine.easeInOut',

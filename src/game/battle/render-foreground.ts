@@ -118,7 +118,7 @@ function retainedStage(context: BattleForegroundRenderContext) {
  * and are re-seated, in draw order, by the next foreground render. */
 export function parkBattleActors(target: Phaser.GameObjects.Container) {
   const stage = RETAINED.get(target);
-  ((target.scene as any)?.combatLife as ReturnType<typeof combatLife> | undefined)?.park(target);
+  ((target.scene as Phaser.Scene & { combatLife?: ReturnType<typeof combatLife> } | undefined)?.combatLife)?.park(target);
   if (!stage?.parking.active) return;
   for (const body of stage.bodies.values()) if (body.node.active) stage.parking.add(body.node);
 }
@@ -146,7 +146,10 @@ function fitSingleLine(label: Phaser.GameObjects.Text, source: string) {
   return fitTextExcerpt(label, source, 1);
 }
 
-const ENEMY_AMBIENT_TINT = 0x111822;
+function enemyAmbientTint(scene: Phaser.Scene): number {
+  const idx = (scene as unknown as { runState?: { mapIndex?: number } }).runState?.mapIndex ?? 0;
+  return [0x111b26, 0x20160d, 0x0e1e26, 0x201a0f][idx] ?? 0x111822;
+}
 
 function identifyEnemy<T extends Phaser.GameObjects.GameObject>(object: T, name: string, enemyId: string) {
   return object.setName(name).setData('enemyId', enemyId);
@@ -202,7 +205,7 @@ function renderEnemyArt(context: BattleForegroundRenderContext, enemy: BattleFor
         .setScale(enemy.artFit)
         // A restrained cool ambient fill reveals dark feather/workwear detail on
         // the night rooftops. Screen tint leaves existing highlights intact.
-        .setTint(ENEMY_AMBIENT_TINT).setTintMode(Phaser.TintModes.SCREEN)
+        .setTint(enemyAmbientTint(scene)).setTintMode(Phaser.TintModes.SCREEN)
         .setAlpha(0.99));
     } else {
       pose.add(scene.add.ellipse(0, 0, 174 * s, 136 * s, enemy.elite ? 0x5b3f6d : 0x6f4b35, 1)
@@ -279,7 +282,7 @@ function renderEnemyArt(context: BattleForegroundRenderContext, enemy: BattleFor
       period: 1500 + seed % 420, delay: seed % 420 };
   }
   battleActors(scene).bindNode(`enemy:${enemy.id}`, 'enemy', breathGroup, enemy.x, enemy.y, s, breath,
-    art ? { image: art, from: ENEMY_AMBIENT_TINT, to: 0xb8b0a8 } : undefined);
+    art ? { image: art, from: enemyAmbientTint(scene), to: 0xb8b0a8 } : undefined);
 }
 
 function renderRankBadge(context: BattleForegroundRenderContext, enemy: BattleForegroundEnemyView,

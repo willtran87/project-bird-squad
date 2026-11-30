@@ -389,9 +389,9 @@ function renderObjective(context: BattleHudRenderContext) {
   const { scene, root, fontFamily, boldFontStyle, objective } = context;
   // Reserve the quiet upper-left stage lane: the upper-right belongs to
   // enemy silhouettes. First-flight guidance temporarily owns this lane.
-  const x = 280;
-  const y = 138;
-  const panel = scene.add.rectangle(x, y, 306, 76, 0x07101a, 0.94)
+  const x = 230;
+  const y = 128;
+  const panel = scene.add.rectangle(x, y, 398, 56, 0x07101a, 0.94)
     .setStrokeStyle(1, objective.accent, 0.76)
     .setName('encounter-objective').setData('deferToCard', true);
   root.add(panel);
@@ -401,7 +401,7 @@ function renderObjective(context: BattleHudRenderContext) {
     fontSize: UI_TYPE.secondary,
     fontStyle: boldFontStyle,
     color: '#e8f1f7',
-    wordWrap: { width: 282 }, resolution: 2,
+    wordWrap: { width: 378 }, resolution: 2,
     align: 'center',
   }).setOrigin(0.5).setName('encounter-objective').setData('deferToCard', true));
 }

@@ -66,6 +66,7 @@ export function renderSceneCardComparison(scene: Phaser.Scene, view: SceneCardCo
     .setStrokeStyle(1, 0x8df4ff, 0.42).setName('deck-review-comparison-panel');
   text(826, 183, view.title ?? 'CARD COMPARISON', 19, 570).setOrigin(0.5).setColor('#ffe1a3').setFontStyle('bold');
   const divider = scene.add.rectangle(826, 374, 1, 302, 0x8df4ff, 0.2);
+  scene.events.emit('comparison-bridge', divider);
   const cards = [view.pinned, view.selected];
   const headings = [view.leftHeading ?? 'PINNED', view.rightHeading ?? 'SELECTED'];
   const columns = cards.map((card, i) => {

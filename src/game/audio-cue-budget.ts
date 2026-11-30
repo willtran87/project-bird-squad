@@ -4,12 +4,12 @@ import type { BirdAudioEvent } from './audio-events';
 export type BudgetedCue = SynthAudioCue | BirdAudioEvent;
 
 const supporting = new Set<BudgetedCue>(['draw', 'discard', 'shuffle', 'flow', 'cover', 'heal', 'bank', 'spend', 'moltPower', 'rooftopAir', 'canalAir', 'spireAir', 'roostAir',
-  'card.draw', 'card.discard', 'ui.click', 'material.tap', 'voice.suit', 'count.tick']);
+  'card.draw', 'card.hover', 'card.discard', 'ui.click', 'material.tap', 'voice.suit', 'count.tick']);
 const essential = new Set<BudgetedCue>(['attack', 'heavyAttack', 'hitConfirm', 'coverBreak', 'threat', 'enemyCommitment',
   'locked', 'victory', 'victoryFanfare', 'defeat', 'roostHandoff', 'playerTurnRally',
   'hit.impact', 'cover.break', 'stinger.play', 'voice.leader', 'battle.enter']);
 /** Cues that are meant to repeat quickly keep a shorter same-cue gap. */
-const repeatGapMs: Partial<Record<BudgetedCue, number>> = { 'count.tick': 30 };
+const repeatGapMs: Partial<Record<BudgetedCue, number>> = { 'count.tick': 30, 'card.hover': 42 };
 
 /** Coalesce bursts without queuing stale sounds or delaying tactical feedback. */
 export class AudioCueBudget {

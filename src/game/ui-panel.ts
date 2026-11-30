@@ -74,17 +74,26 @@ export function panel(scene: Phaser.Scene, spec: PanelSpec, addTo?: (object: Pha
     const scrim = add(scene.add.rectangle(W / 2, H / 2, W, H, 0x0a121c, spec.scrim).setName(`${spec.name}-scrim`));
     if (spec.modal) scrim.setInteractive();
   }
-  add(scene.add.rectangle(frame.cx + 8, frame.cy + 10, frame.width, frame.height, 0x020409, 0.42).setName(`${spec.name}-shadow`));
+  add(scene.add.rectangle(frame.cx + 8, frame.cy + 10, frame.width, frame.height, 0x020409, 0.46).setName(`${spec.name}-shadow`));
   add(scene.add.rectangle(frame.cx, frame.cy, frame.width, frame.height, spec.fill ?? UI_FIELD.panel, spec.fillAlpha ?? 0.985)
-    .setStrokeStyle(1, accent, 0.42).setName(spec.frameName ?? `${spec.name}-frame`));
+    .setStrokeStyle(1, accent, 0.46).setName(spec.frameName ?? `${spec.name}-frame`));
   if (spec.ornate !== false) {
     const ink = add(scene.add.graphics().setName(`${spec.name}-ornament`));
-    ink.fillStyle(accent, 0.72).fillRect(frame.left + 17, frame.top + 13, frame.width - 34, 2);
-    ink.fillStyle(0xffffff, 0.08).fillRect(frame.left + 17, frame.bottom - 14, frame.width - 34, 1);
+    if (typeof ink.fillGradientStyle === 'function') {
+      const topH = Math.min(130, Math.round(frame.height * 0.36)), botH = Math.min(96, Math.round(frame.height * 0.28));
+      ink.fillGradientStyle(0xdcf6ff, 0xdcf6ff, 0xdcf6ff, 0xdcf6ff, 0.055, 0.055, 0, 0)
+        .fillRect(frame.left + 2, frame.top + 2, frame.width - 4, topH);
+      ink.fillGradientStyle(0x010308, 0x010308, 0x010308, 0x010308, 0, 0, 0.2, 0.2)
+        .fillRect(frame.left + 2, frame.bottom - botH - 2, frame.width - 4, botH);
+    }
+    ink.lineStyle(1, 0xffffff, 0.065).strokeRect(frame.left + 6, frame.top + 6, frame.width - 12, frame.height - 12);
+    ink.fillStyle(accent, 0.76).fillRect(frame.left + 17, frame.top + 13, frame.width - 34, 2);
+    ink.fillStyle(0xfff4d4, 0.45).fillRect(frame.cx - 4, frame.top + 11, 8, 6);
+    ink.fillStyle(0xffffff, 0.09).fillRect(frame.left + 17, frame.bottom - 14, frame.width - 34, 1);
     const c = 28, i = 15;
     for (const [x, y, sx, sy] of [[frame.left + i, frame.top + i, 1, 1], [frame.right - i, frame.top + i, -1, 1],
       [frame.left + i, frame.bottom - i, 1, -1], [frame.right - i, frame.bottom - i, -1, -1]] as const) {
-      ink.fillStyle(accent, 0.72);
+      ink.fillStyle(accent, 0.76);
       ink.fillRect(sx > 0 ? x : x - c, sy > 0 ? y : y - 2, c, 2);
       ink.fillRect(sx > 0 ? x : x - 2, sy > 0 ? y : y - c, 2, c);
     }

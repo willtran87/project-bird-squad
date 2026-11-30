@@ -5,7 +5,7 @@ import { addTarotMark } from './world-glyphs';
 import { fitTextExcerpt } from './text-excerpt';
 import { consumeSaveRecoveryGamepad } from './save-recovery-dialog';
 import { lazyModule } from './lazy-module';
-import { sceneCanQueueRuntimeAssets } from '../main';
+import { sceneCanQueueRuntimeAssets } from './shared/runtime-bridge';
 const loadReserveEnemyArtAssetsModule = lazyModule(() => import('./reserve-enemy-art-assets'));
 
 function queueReserveEnemyArtAssets(
@@ -68,6 +68,7 @@ import {
 import { collectionMilestoneSnapshots } from './collection-milestones';
 import { unlockCollectionMilestones } from './collection-milestone-progress';
 import { retireCeremony } from './ceremony-queue';
+import { motion, renderPose } from './spectacle/life/kit';
 import {
   activateRenderedAudioToggleControl, addSupplyArtImage,
   addUiIconImage, addWaymarkArtImage,
@@ -89,7 +90,7 @@ import {
   type CodexEnemySource, type CodexGlossaryTerm, type CodexItemEntry, type CodexItemTab,
   type CodexSection, type ReserveEnemyContract, type RuntimeEnemy, type RuntimeImageAsset,
   type RuntimeRouteMark, type RuntimeSupply, type TextureVisibleBounds,
-} from '../main';
+} from './shared/runtime-bridge';
 
 type CodexFocusZone = 'sections' | 'tools' | 'search' | 'sort' | 'savedViews' | 'savedViewsOverlay' | 'primaryTabs' | 'progress' | 'secondaryTabs' | 'activeFilters' | 'newCards' | 'entries' | 'back' | 'detail' | 'progressOverlay';
 type CardCollectionLens = 'all' | 'collected' | 'new' | 'tagged' | 'uncollected' | 'seen' | 'folio';
@@ -5091,13 +5092,35 @@ export class CodexScene extends Phaser.Scene {
     if (!card) return;
     const names = new Set(['codex-card-detail-art', 'codex-card-detail-art-pending',
       'codex-detail-art-status', 'codex-detail-art-retry-hit', 'codex-detail-art-retry-label',
-      'codex-detail-art-retry-hint']);
+      'codex-detail-art-retry-hint', 'codex-card-detail-rarity-frame', 'codex-card-detail-rarity-sheen']);
     for (const node of [...this.root.list]) if (names.has(node.name)) this.root.remove(node, true);
     const index = this.root.list.indexOf(this.root.getByName('codex-card-detail-panel')) + 1;
     const before = this.root.length;
     const key = loadedCardArtKey(this, card), artX = 224, artW = 320, artH = 480;
     if (key && this.textures.exists(key)) {
-      this.root.add(this.add.image(artX, 344, key).setDisplaySize(artW, artH).setName('codex-card-detail-art'));
+      const art = this.add.image(artX, 344, key).setDisplaySize(artW, artH).setName('codex-card-detail-art');
+      const rarity = String(card.runtime?.rarity ?? 'common');
+      const rimColor = rarity === 'legendary' ? 0xf6cf6a : rarity === 'rare' ? 0xf0c050 : rarity === 'uncommon' ? 0x92decc : 0xa4b2c2;
+      const frame = this.add.graphics().setName('codex-card-detail-rarity-frame');
+      frame.lineStyle(rarity === 'legendary' ? 2.5 : rarity === 'rare' ? 2 : 1.25, rimColor, rarity === 'common' ? 0.45 : 0.88)
+        .strokeRoundedRect(artX - artW / 2 + 5, 344 - artH / 2 + 5, artW - 10, artH - 10, 8);
+      if (rarity !== 'common') {
+        const b = rarity === 'legendary' ? 26 : 18, l = artX - artW / 2 + 3, r = artX + artW / 2 - 3, t = 344 - artH / 2 + 3, bt = 344 + artH / 2 - 3;
+        frame.lineStyle(2.5, 0xfff3c9, 0.9);
+        for (const [x, y, sx, sy] of [[l, t, 1, 1], [r, t, -1, 1], [l, bt, 1, -1], [r, bt, -1, -1]]) {
+          frame.lineBetween(x, y, x + sx * b, y).lineBetween(x, y, x, y + sy * b);
+        }
+      }
+      this.root.add([art, frame]);
+      for (const obj of [art, frame]) {
+        renderPose(obj, () => {
+          if (motion() !== 'full') return undefined;
+          const ptr = this.input?.activePointer;
+          if (!ptr || (!ptr.x && !ptr.y) || Math.abs(ptr.x - artX) > artW * 0.65 || Math.abs(ptr.y - 344) > artH * 0.6) return undefined;
+          const ux = clamp((ptr.x - artX) / (artW / 2), -1, 1), uy = clamp((ptr.y - 344) / (artH / 2), -1, 1);
+          return { dx: ux * 3.5, dy: uy * 2.8, scale: 1.015 };
+        }, 'dossier-tilt');
+      }
     } else {
       this.root.add(this.add.rectangle(artX, 344, artW, artH, 0x141d2b, 0.9).setName('codex-card-detail-art-pending'));
       const failed = Boolean(key && this.failedArt.has(key));

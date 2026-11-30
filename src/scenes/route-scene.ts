@@ -50,23 +50,35 @@ import { compactEffectGrammar, compactSentenceText, formatEffects } from '../gam
 import { aggregateFlockStats, buildFlockStatRows, cardStatRows, cardStatTotalRows, getInspectedEntry, inspectedCardPayload, targetLabel } from '../game/shared/card-stats';
 import { formatWaymarkTrigger, nonCombatLesson, rewardProfileForRouteNode, routeEffectSummary, routeEffectSummaryWithPreview, routeEventAccent, routeEventLandmarkLine, routeMarkEffects, routeMarkEffectText, routeMarkFamilyLabel, routeNodeRecovery, routeNodeResolutionText, routeNodeTitle, routeNodeTypeLabel, supplyAccent, waymarkSynergyTags } from '../game/shared/route-text';
 import { getEncounterEnemiesByPayload } from '../game/shared/enemy-moves';
+import type { Capstone } from '../game/signature-capstones';
+import type { FlywayPage, FlywaySceneHost, PreenCandidateCard, WaymarkSceneHost } from '../game/shared/scene-hosts';
 
 type RouteCheckpointOutcome = 'idle' | 'saved' | 'failed';
 
 
 // Codex: a collection screen reachable from the menu. Cards stay discovery
 // gated; reserve enemy concepts are browsable as a design/bestiary section.
-export class RouteScene extends Phaser.Scene {
-  private runState!: RunState;
-  private selectableNodeIds = new Set<string>();
-  private selectedNodeId: string | undefined;
-  private districtContractFocusIndex = 0;
-  private nodeChoiceOpen = false;
-  private nodeChoiceNodeId: string | undefined;
+export class RouteScene extends Phaser.Scene implements FlywaySceneHost, WaymarkSceneHost {
+  flywayBookOpen?: boolean;
+  flywayPreenRequest?: (card: PreenCandidateCard, accept: (branch: PreenBranch) => void, isCurrent?: () => boolean) => boolean;
+  flywayCancelPreen?: () => void;
+  openFlyway?: (page?: FlywayPage, force?: boolean) => void;
+  previewCapstone?: (choice: Capstone) => void;
+  canalMarkets?: FlywaySceneHost['canalMarkets'];
+  signalSpires?: FlywaySceneHost['signalSpires'];
+  highRoost?: FlywaySceneHost['highRoost'];
+  openingDistrict?: FlywaySceneHost['openingDistrict'];
+  openingReaction?: FlywaySceneHost['openingReaction'];
+  runState!: RunState;
+  selectableNodeIds = new Set<string>();
+  selectedNodeId: string | undefined;
+  districtContractFocusIndex = 0;
+  nodeChoiceOpen = false;
+  nodeChoiceNodeId: string | undefined;
   private routeCardPickerRestoreState: RunState | undefined;
-  private routeCardRewardChoices: Card[] = [];
-  private routeRewardChoiceIndex = 0;
-  private routeRewardInspectionCardId: string | undefined;
+  routeCardRewardChoices: Card[] = [];
+  routeRewardChoiceIndex = 0;
+  routeRewardInspectionCardId: string | undefined;
   routeRewardArmedCardId: string | undefined;
   routeSupplyRewardChoices: string[] = [];
   routeSupplyRewardChoiceIndex = 0;
@@ -75,64 +87,64 @@ export class RouteScene extends Phaser.Scene {
   private routeStaticSupplyRewardChoiceIds = new Map<string, string[]>();
   private routeStaticItemRewardChoices = new Map<string, PendingRouteRewardItem>();
   private routeStaticCacheRewardEffects = new Map<string, string[]>();
-  private pendingRouteReward: PendingRouteReward | undefined;
-  private cardPickerMode: CardPickerMode | undefined;
-  private cardPickerContext: 'route' | 'market' | 'districtPreen' | undefined;
-  private cardPickerRemainingPicks = 0;
+  pendingRouteReward: PendingRouteReward | undefined;
+  cardPickerMode: CardPickerMode | undefined;
+  cardPickerContext: 'route' | 'market' | 'districtPreen' | undefined;
+  cardPickerRemainingPicks = 0;
   cardPickerFocusIndex = 0;
   cardPickerInspectionOpen = false;
   cardPickerArmedIndex: number | undefined;
   private marketPickerUtilitySlot: number | undefined;
-  private deckOverlayOpen = false;
-  private flockOverlayOpen = false;
-  private flockOverlayMode: 'stats' | 'boss' | 'map' = 'stats';
+  deckOverlayOpen = false;
+  flockOverlayOpen = false;
+  flockOverlayMode: 'stats' | 'boss' | 'map' = 'stats';
   private mapInspectionNodeId?: string;
   private mapInspectionPage = 0;
   private mapInspectionModule?: typeof import('../game/route-map-inspection');
-  private mapInspectionLoading = false;
-  private mapInspectionFailed = false;
+  mapInspectionLoading = false;
+  mapInspectionFailed = false;
   private bossPrepPage = 0;
-  private waymarkDrawerOpen = false;
-  private supplyDrawerOpen = false;
-  private supplyDrawerFocusIndex = 0;
-  private supplyDrawerArmedIndex: number | undefined;
-  private supplyDrawerInputActive = false;
-  private marketOpen = false;
-  private marketCategory: MarketCategory = 'cards';
+  waymarkDrawerOpen = false;
+  supplyDrawerOpen = false;
+  supplyDrawerFocusIndex = 0;
+  supplyDrawerArmedIndex: number | undefined;
+  supplyDrawerInputActive = false;
+  marketOpen = false;
+  marketCategory: MarketCategory = 'cards';
   private routeCardArtRequested = new Set<string>();
   private routeCardArtFailed = new Set<string>();
-  private confirmExitOpen = false;
-  private pauseOverlayOpen = false;
-  private settingsOverlayOpen = false;
-  private marketNodeId: string | undefined;
+  confirmExitOpen = false;
+  pauseOverlayOpen = false;
+  settingsOverlayOpen = false;
+  marketNodeId: string | undefined;
   marketMessage = '';
-  private marketRefreshCount = 0;
-  private marketCardShelf: MarketCardListing[] = [];
-  private marketWaymarkShelf: MarketWaymarkListing[] = [];
-  private marketUtilityShelf: MarketUtilityListing[] = [];
-  private inspectedCardId: string | undefined;
-  private hoverCardDetail?: Phaser.GameObjects.Container;
-  private marketItemHover?: Phaser.GameObjects.Container;
+  marketRefreshCount = 0;
+  marketCardShelf: MarketCardListing[] = [];
+  marketWaymarkShelf: MarketWaymarkListing[] = [];
+  marketUtilityShelf: MarketUtilityListing[] = [];
+  inspectedCardId: string | undefined;
+  hoverCardDetail?: Phaser.GameObjects.Container;
+  marketItemHover?: Phaser.GameObjects.Container;
   marketFocusId?: string;
   marketFocusArmedId?: string;
   marketDecisionPreview: MarketDecisionPreview = [];
   marketBuildObservations: string[] = [];
   private routeChoiceHover?: Phaser.GameObjects.Container;
-  private cardReviewScroll = 0;
-  private deckReviewFilter: DeckReviewFilter = 'all';
-  private deckReviewSort: DeckReviewSort = 'run';
-  private deckReviewQuery = '';
-  private deckReviewSearchActive = false;
+  cardReviewScroll = 0;
+  deckReviewFilter: DeckReviewFilter = 'all';
+  deckReviewSort: DeckReviewSort = 'run';
+  deckReviewQuery = '';
+  deckReviewSearchActive = false;
   private deckReviewCompareCardId: string | undefined;
   private deckSaveStatus: 'idle' | 'loading' | 'saved' | 'full' | 'failed' = 'idle';
   private deckSaveRequestId = 0;
   private deckSaveTimer?: ReturnType<typeof globalThis.setTimeout>;
-  private cardPickerScroll = 0;
-  private routeWaymarkScroll = 0;
+  cardPickerScroll = 0;
+  routeWaymarkScroll = 0;
   private routeWaymarkSelectedId: string | undefined;
   private routeWaymarkPinnedId: string | undefined;
   private routeEventArtRequested = new Set<RouteNode['type']>();
-  private routeEssentialAssetsReady = false;
+  routeEssentialAssetsReady = false;
   private routeArtworkRefreshPending = false;
   private resumeRouteArtwork = () => {
     this.routeArtworkRefreshPending = false;
@@ -177,48 +189,48 @@ export class RouteScene extends Phaser.Scene {
       } else this.leaveMarket();
     }).setName('route-secondary-pending').setDepth(300);
   }
-  private routeAssetReadiness = new SceneAssetReadinessTracker();
-  private routeMapBackdrop?: RuntimeImageAsset;
-  private supplyFeedback: SupplyFeedback[] = [];
+  routeAssetReadiness = new SceneAssetReadinessTracker();
+  routeMapBackdrop?: RuntimeImageAsset;
+  supplyFeedback: SupplyFeedback[] = [];
   private marketPurchaseFlourishBursts = 0;
-  private marketPurchaseFlourishReplay?: { x: number; y: number; accent: number; expiresAt: number };
-  private districtAdvanceNotice?: RunState['districtAdvanceNotice'];
-  private districtAdvanceFlourishBursts = 0;
-  private districtAdvanceFlourishShown = false;
-  private districtContractCelebration?: { id: DistrictContractId; name: string; rewardScrap: number; expiresAt: number };
-  private routeCommitStreakBursts = 0;
-  private routeCommitPending = false;
+  marketPurchaseFlourishReplay?: { x: number; y: number; accent: number; expiresAt: number };
+  districtAdvanceNotice?: RunState['districtAdvanceNotice'];
+  districtAdvanceFlourishBursts = 0;
+  districtAdvanceFlourishShown = false;
+  districtContractCelebration?: { id: DistrictContractId; name: string; rewardScrap: number; expiresAt: number };
+  routeCommitStreakBursts = 0;
+  routeCommitPending = false;
   private routeDecisionStartedAtMs = 0;
   private systemOverlayRefreshQueued = false;
   private flockStatsOverlayModule?: FlockStatsOverlayModule;
   private flockStatsOverlayLoading = false;
   private flockStatsOverlayFailed = false;
-  private cardHoverDetailModule?: CardHoverDetailModule;
+  cardHoverDetailModule?: CardHoverDetailModule;
   private cardHoverDetailLoading = false;
-  private cardHoverDetailRequest?: CardHoverDetailView;
-  private cardComparisonModule?: CardComparisonModule;
-  private cardComparisonLoading = false;
-  private cardComparisonFailed = false;
-  private routeDeckBrowserModule?: RouteDeckBrowserModule;
-  private routeDeckBrowserLoading = false;
-  private routeDeckBrowserFailed = false;
-  private routeSupplyDrawerModule?: RouteSupplyDrawerModule;
-  private routeSupplyDrawerLoading = false;
-  private routeSupplyDrawerFailed = false;
-  private routeRewardOverlayModule?: RouteRewardOverlayModule;
-  private routeRewardOverlayLoading = false;
-  private routeRewardOverlayFailed = false;
-  private waymarkReviewModule?: WaymarkReviewModule;
-  private waymarkReviewLoading = false;
-  private waymarkReviewFailed = false;
+  cardHoverDetailRequest?: CardHoverDetailView;
+  cardComparisonModule?: CardComparisonModule;
+  cardComparisonLoading = false;
+  cardComparisonFailed = false;
+  routeDeckBrowserModule?: RouteDeckBrowserModule;
+  routeDeckBrowserLoading = false;
+  routeDeckBrowserFailed = false;
+  routeSupplyDrawerModule?: RouteSupplyDrawerModule;
+  routeSupplyDrawerLoading = false;
+  routeSupplyDrawerFailed = false;
+  routeRewardOverlayModule?: RouteRewardOverlayModule;
+  routeRewardOverlayLoading = false;
+  routeRewardOverlayFailed = false;
+  waymarkReviewModule?: WaymarkReviewModule;
+  waymarkReviewLoading = false;
+  waymarkReviewFailed = false;
   private routeDebugStateModule?: RouteDebugStateModule;
   private savedDeckModule?: SavedDeckModule;
-  private controllerButtonsDown = new Set<string>();
+  controllerButtonsDown = new Set<string>();
   private routeCheckpointAttempt?: string;
-  private routeCheckpointIndicator?: Phaser.GameObjects.Container;
+  routeCheckpointIndicator?: Phaser.GameObjects.Container;
   private routeCheckpointTimer?: Phaser.Time.TimerEvent;
-  private routeCodexOpening = false;
-  private routeCheckpointState: {
+  routeCodexOpening = false;
+  routeCheckpointState: {
     outcome: RouteCheckpointOutcome;
     label: string;
     visible: boolean;
@@ -768,7 +780,7 @@ export class RouteScene extends Phaser.Scene {
     });
   }
 
-  private renderAll() {
+  renderAll() {
     // Runtime asset callbacks can settle during the short route-travel beat.
     // Preserve its transient streak/tweens until commitment hands off; the
     // destination path performs the next stable render or scene transition.
@@ -951,7 +963,7 @@ export class RouteScene extends Phaser.Scene {
     }).setOrigin(0, 0.5).setName('flyway-restoration');
   }
 
-  private flywayRestorationProgress() {
+  flywayRestorationProgress() {
     const mapIndices = runMapIndices(this.runState.runMode ?? 'full');
     const clearedDistricts = mapIndices.filter((mapIndex) => mapIndex < activeMapIndex).length;
     const completedContracts = (this.runState.districtContracts ?? []).filter((contract) => contract.completed).length;
@@ -1157,7 +1169,7 @@ export class RouteScene extends Phaser.Scene {
     ]);
   }
 
-  private queueMarketShelfArtLoad() {
+  queueMarketShelfArtLoad() {
     this.queueRouteCardArtwork(
       uniqueImageAssets([
         ...this.marketCardShelf.map((offer) => cardThumbArtAssets[offer.id] ?? cardArtAssets[offer.id]),
@@ -1194,7 +1206,7 @@ export class RouteScene extends Phaser.Scene {
     return true;
   }
 
-  private renderRouteCardArtRetry(x: number, y: number) {
+  renderRouteCardArtRetry(x: number, y: number) {
     if (!this.routeCardArtFailed.size) return;
     quietButton(this, { x, y, width: 160, label: `Retry art · ${controlBindingLabel('roost')}`,
       name: 'route-art-retry-hit', onActivate: () => { this.retryRouteCardArtwork(); } });
@@ -1235,7 +1247,7 @@ export class RouteScene extends Phaser.Scene {
     );
   }
 
-  private queueRouteRewardCardArtLoad() {
+  queueRouteRewardCardArtLoad() {
     const cards = [
       ...this.routeCardRewardChoices,
       ...(this.pendingRouteReward?.previewCards ?? [])
@@ -1249,7 +1261,7 @@ export class RouteScene extends Phaser.Scene {
     );
   }
 
-  private queueCardPickerArtLoad(entries: Array<{ card: Card }>) {
+  queueCardPickerArtLoad(entries: Array<{ card: Card }>) {
     if (!entries.length) return;
     this.queueRouteCardArtwork(
       uniqueImageAssets(entries.map((entry) => cardCompactArtAsset(entry.card))),
@@ -1257,7 +1269,7 @@ export class RouteScene extends Phaser.Scene {
     );
   }
 
-  private queueRouteRewardItemArtLoad() {
+  queueRouteRewardItemArtLoad() {
     const item = this.pendingRouteReward?.previewItem;
     const supplyChoices = this.routeSupplyRewardChoices
       .map((id) => supplyCompactArtAssets[id])
@@ -1284,7 +1296,7 @@ export class RouteScene extends Phaser.Scene {
     queueUiIconAssets(this, ['reward-reveal-halo'], 'Reward UI', () => this.refreshRouteArtwork());
   }
 
-  private routeEventBackdropAsset(node?: RouteNode) {
+  routeEventBackdropAsset(node?: RouteNode) {
     return node ? ROUTE_EVENT_BACKDROP_ASSETS[node.type] : undefined;
   }
 
@@ -1318,7 +1330,7 @@ export class RouteScene extends Phaser.Scene {
     );
   }
 
-  private renderRouteEventBackdrop(
+  renderRouteEventBackdrop(
     node?: RouteNode,
     opacity = 0.74,
     options: { showBottomBand?: boolean } = {}
@@ -1588,7 +1600,7 @@ export class RouteScene extends Phaser.Scene {
       `District ${runDistrictOrdinal(runMode, activeMapIndex)} / ${runMapIndices(runMode).length} · ${currentMap().name}`);
   }
 
-  private shouldShowDistrictAdvanceFlourish() {
+  shouldShowDistrictAdvanceFlourish() {
     return !!this.districtAdvanceNotice
       && (this.runState.mapIndex ?? 0) > 0
       && !this.runState.currentRouteNodeId;
@@ -1596,8 +1608,8 @@ export class RouteScene extends Phaser.Scene {
 
   districtAdvanceFlourishState() {
     const key = uiIconAssets['district-advance-flourish'].key;
-    const count = this.children.list.filter((child: any) => (
-      child.texture?.key === key || child.name === 'district-advance-flourish'
+    const count = this.children.list.filter((child) => (
+      ('texture' in child && (child as Phaser.GameObjects.Image).texture?.key === key) || child.name === 'district-advance-flourish'
     )).length;
     return {
       loaded: this.textures.exists(key),
@@ -1677,7 +1689,7 @@ export class RouteScene extends Phaser.Scene {
     return true;
   }
 
-  private routeLayout() {
+  routeLayout() {
     return {
       top: { y: 124 },
       map: { x: 32, y: 112, w: 1208, h: 590, cx: 636, cy: 407 },
@@ -1691,7 +1703,7 @@ export class RouteScene extends Phaser.Scene {
     };
   }
 
-  private routeStatusSummary() {
+  routeStatusSummary() {
     return {
       cohesion: `${this.runState.currentHp}/${this.runMaxHp()}`,
       scrap: this.runState.scrap,
@@ -1820,7 +1832,7 @@ export class RouteScene extends Phaser.Scene {
     });
   }
 
-  private isFirstRouteDecision() {
+  isFirstRouteDecision() {
     return activeMapIndex === 0
       && this.runState.completedRouteNodeIds.length === 0
       && !this.runState.currentRouteNodeId;
@@ -1874,20 +1886,20 @@ export class RouteScene extends Phaser.Scene {
     return this.runState.districtContracts?.find((contract) => contract.mapIndex === activeMapIndex);
   }
 
-  private shouldChooseDistrictContract() {
+  shouldChooseDistrictContract() {
     const contract = this.activeDistrictContract();
     if (!contract || contract.confirmed !== false) return false;
     if (activeMapIndex === 0 && (this.runState.combatResults?.length ?? 0) === 0) return false;
     return !this.pauseOverlayOpen && !this.settingsOverlayOpen && !this.confirmExitOpen;
   }
 
-  private districtContractChoices() {
+  districtContractChoices() {
     const definitions = this.districtContractDefinitions();
     const start = hashSeed(`${activeSeed}:${activeMapIndex}:contract-offer`, activeMapIndex) % definitions.length;
     return [0, 1, 2].map((offset) => definitions[(start + offset) % definitions.length]);
   }
 
-  private chooseDistrictContract(id: DistrictContractId) {
+  chooseDistrictContract(id: DistrictContractId) {
     const contract = this.activeDistrictContract();
     if (!contract || contract.confirmed !== false || !this.districtContractChoices().some((choice) => choice.id === id)) return;
     contract.id = id;
@@ -1904,13 +1916,15 @@ export class RouteScene extends Phaser.Scene {
     const choice = this.districtContractChoices()[index];
     if (!this.shouldChooseDistrictContract() || !choice) return;
     this.districtContractFocusIndex = index;
-    this.children.list.forEach((child: any) => {
-      if (child.name === 'district-contract-option') {
+    this.children.list.forEach((child) => {
+      if (child.name === 'district-contract-option' && child instanceof Phaser.GameObjects.Rectangle) {
         const focused = child.getData('index') === index;
         child.setStrokeStyle(focused ? 3 : 1, focused ? DECISION_UI.accent : DECISION_UI.border, 1);
         child.setData('focused', focused);
       }
-      if (child.name === 'district-contract-focus-label') child.setVisible(child.getData('index') === index);
+      if (child.name === 'district-contract-focus-label' && 'setVisible' in child) {
+        (child as Phaser.GameObjects.Text).setVisible(child.getData('index') === index);
+      }
     });
     announceScreenReader(`${choice.name}. ${index + 1} of ${this.districtContractChoices().length}. ${choice.goal}. On completion: ${choice.rewardScrap} Scrap and a record badge. Confirm to accept.`);
     this.updateTextState();
@@ -1965,7 +1979,7 @@ export class RouteScene extends Phaser.Scene {
       }).setOrigin(0.5).setDepth(24003).setName('district-contract-input-hint');
   }
 
-  private districtContractProgress(contract = this.activeDistrictContract()) {
+  districtContractProgress(contract = this.activeDistrictContract()) {
     if (!contract || contract.confirmed === false) return undefined;
     const definition = this.districtContractDefinitions().find((candidate) => candidate.id === contract.id)!;
     const current = districtContractProgressValue(
@@ -2072,7 +2086,7 @@ export class RouteScene extends Phaser.Scene {
 
 
 
-  private nodeDetail(node: RouteNode) {
+  nodeDetail(node: RouteNode) {
     const encounter = alphaEncounterLibrary.get(node.payloadId);
     const profile = node.type === 'boss' ? alphaMapProfileLibrary.get(currentMap().id) : undefined;
     return {
@@ -2087,7 +2101,7 @@ export class RouteScene extends Phaser.Scene {
     };
   }
 
-  private nodeDecisionSummary(node: RouteNode) {
+  nodeDecisionSummary(node: RouteNode) {
     const encounter = alphaEncounterLibrary.get(node.payloadId);
     const choiceNodes = node.type === 'cache' || node.type === 'signal';
     const choices = choiceNodes ? this.nodeChoiceList(node).filter((choice) => choice.key !== 'decline') : [];
@@ -2216,7 +2230,7 @@ export class RouteScene extends Phaser.Scene {
     return marker;
   }
 
-  private routeRewardBadges(node: RouteNode): Array<{ id: string; icon: string; color: number; text: string; label: string }> {
+  routeRewardBadges(node: RouteNode): Array<{ id: string; icon: string; color: number; text: string; label: string }> {
     const addUnique = (badges: Array<{ id: string; icon: string; color: number; text: string; label: string }>, badge: { id: string; icon: string; color: number; text: string; label: string }) => {
       if (!badges.some((entry) => entry.id === badge.id)) badges.push(badge);
     };
@@ -2311,7 +2325,7 @@ export class RouteScene extends Phaser.Scene {
     return container;
   }
 
-  private nodePosition(node: RouteNode) {
+  nodePosition(node: RouteNode) {
     const columns = currentMap().columns;
     const columnNodes = columns[node.column] ?? [node.id];
     const laneIndex = Math.max(0, columnNodes.indexOf(node.id));
@@ -2385,7 +2399,7 @@ export class RouteScene extends Phaser.Scene {
     this.renderAll();
   }
 
-  private routeCommitDelayMs() {
+  routeCommitDelayMs() {
     return prefersReducedMotion() ? 0 : Math.round(ROUTE_COMMIT_STREAK_DELAY_MS / animationPaceTimeScale());
   }
 
@@ -2467,7 +2481,7 @@ export class RouteScene extends Phaser.Scene {
     this.renderAll();
   }
 
-  private nodeChoiceList(node: RouteNode): NodeChoiceOption[] {
+  nodeChoiceList(node: RouteNode): NodeChoiceOption[] {
     const lockFor = (effects: string[], explicitCost?: number, requirements?: string[], lockedText?: string) => {
       const scrapCost = explicitCost ?? this.scrapCostOfEffects(effects);
       const lacksScrap = scrapCost > 0 && this.runState.scrap < scrapCost;
@@ -2587,7 +2601,7 @@ export class RouteScene extends Phaser.Scene {
     this.scene.restart({ runState: cloneRunState(this.runState) });
   }
 
-  private chooseNodeOption(key: string) {
+  chooseNodeOption(key: string) {
     if (!this.nodeChoiceOpen || this.pauseOverlayOpen || this.settingsOverlayOpen || eventChoiceState(this).open) return;
     const node = currentMap().nodes.find((candidate) => candidate.id === this.nodeChoiceNodeId);
     if (!node) return;
@@ -3286,7 +3300,7 @@ export class RouteScene extends Phaser.Scene {
     this.renderAll();
   }
 
-  private pickerEligibleCards(mode: CardPickerMode, context = this.cardPickerContext) {
+  pickerEligibleCards(mode: CardPickerMode, context = this.cardPickerContext) {
     return this.runState.deck
       .map((saved, index) => ({ saved, index }))
       .filter(({ saved }) => {
@@ -3333,7 +3347,7 @@ export class RouteScene extends Phaser.Scene {
     const saved = this.runState.deck[index];
     if (!saved || !mode) return;
     const context = this.cardPickerContext;
-    if (interactive && mode === 'preen' && (this as any).flywayPreenRequest?.(saved, (branch: PreenBranch) => { saved.preenBranch = branch; this.applyCardPick(index); }, () => this.cardPickerMode === mode && this.cardPickerContext === context && this.runState.deck[index] === saved && !saved.upgraded)) return;
+    if (interactive && mode === 'preen' && this.flywayPreenRequest?.(saved, (branch: PreenBranch) => { saved.preenBranch = branch; this.applyCardPick(index); }, () => this.cardPickerMode === mode && this.cardPickerContext === context && this.runState.deck[index] === saved && !saved.upgraded)) return;
     const name = cardLibrary[saved.id]?.name ?? saved.id;
     if (mode === 'preen') {
       saved.upgraded = true;
@@ -3373,12 +3387,12 @@ export class RouteScene extends Phaser.Scene {
     this.scene.restart({ runState: cloneRunState(this.runState) });
   }
 
-  private marketCardPickerPrice(mode: CardPickerMode, card?: Card) {
+  marketCardPickerPrice(mode: CardPickerMode, card?: Card) {
     return mode === 'preen' ? this.marketPreenPrice(card) : this.marketReleasePrice();
   }
 
-  private cancelMarketCardPicker() {
-    (this as any).flywayCancelPreen?.();
+  cancelMarketCardPicker() {
+    this.flywayCancelPreen?.();
     this.cardPickerMode = undefined;
     this.cardPickerContext = undefined;
     this.cardPickerRemainingPicks = 0;
@@ -3390,8 +3404,8 @@ export class RouteScene extends Phaser.Scene {
     this.renderAll();
   }
 
-  private cancelRouteCardPicker() {
-    (this as any).flywayCancelPreen?.();
+  cancelRouteCardPicker() {
+    this.flywayCancelPreen?.();
     const isDistrictPreen = this.cardPickerContext === 'districtPreen';
     const skippedDistrictPreens = Math.max(1, this.cardPickerRemainingPicks || 1);
     const nodeId = this.nodeChoiceNodeId;
@@ -3426,7 +3440,7 @@ export class RouteScene extends Phaser.Scene {
     const entry = this.pickerEligibleCards(mode, 'market').find((candidate) => candidate.index === index);
     const saved = this.runState.deck[index];
     if (!entry || !saved || this.runState.scrap < entry.cost) return;
-    if (interactive && mode === 'preen' && (this as any).flywayPreenRequest?.(saved, (branch: PreenBranch) => { saved.preenBranch = branch; this.applyMarketCardPick(index); }, () => this.cardPickerMode === mode && this.cardPickerContext === 'market' && this.marketPickerUtilitySlot === slot && this.marketUtilityShelf[slot] === listing && !listing.sold && this.runState.deck[index] === saved && !saved.upgraded && this.runState.scrap >= entry.cost)) return;
+    if (interactive && mode === 'preen' && this.flywayPreenRequest?.(saved, (branch: PreenBranch) => { saved.preenBranch = branch; this.applyMarketCardPick(index); }, () => this.cardPickerMode === mode && this.cardPickerContext === 'market' && this.marketPickerUtilitySlot === slot && this.marketUtilityShelf[slot] === listing && !listing.sold && this.runState.deck[index] === saved && !saved.upgraded && this.runState.scrap >= entry.cost)) return;
     const name = cardLibrary[saved.id]?.name ?? saved.id;
     this.spendRouteScrap(entry.cost);
     listing.price = entry.cost;
@@ -3452,11 +3466,11 @@ export class RouteScene extends Phaser.Scene {
     this.renderMarketPurchaseFeedback(anchor.x, anchor.y, mode === 'preen' ? UI_FIELD.cyan : UI_FIELD.danger);
   }
 
-  private cardPickerMaxScroll(totalCards: number) {
+  cardPickerMaxScroll(totalCards: number) {
     return Math.max(0, Math.ceil(totalCards / 5) - 2);
   }
 
-  private scrollCardPicker(deltaRows: number) {
+  scrollCardPicker(deltaRows: number) {
     if (!this.cardPickerMode) return;
     const totalCards = this.pickerEligibleCards(this.cardPickerMode).length;
     const next = clamp(this.cardPickerScroll + deltaRows, 0, this.cardPickerMaxScroll(totalCards));
@@ -3467,11 +3481,11 @@ export class RouteScene extends Phaser.Scene {
     this.renderAll();
   }
 
-  private renderCardPickerScrollButton(x: number, y: number, direction: 'up' | 'down', enabled: boolean, onClick: () => void) {
+  renderCardPickerScrollButton(x: number, y: number, direction: 'up' | 'down', enabled: boolean, onClick: () => void) {
     return this.routeSecondaryPresentationModule?.renderCardPickerScrollButton.call(this, x, y, direction, enabled, onClick);
   }
 
-  private renderCardPickerPageIndicatorFrame(x: number, y: number) {
+  renderCardPickerPageIndicatorFrame(x: number, y: number) {
     return this.routeSecondaryPresentationModule?.renderCardPickerPageIndicatorFrame.call(this, x, y);
   }
 
@@ -3480,7 +3494,7 @@ export class RouteScene extends Phaser.Scene {
     return this.routeSecondaryPresentationModule?.renderCardPickerOverlay.call(this, );
   }
 
-  private renderRouteRewardCardOption(card: Card, x: number, y: number, cardW: number, cardH: number, accent: number) {
+  renderRouteRewardCardOption(card: Card, x: number, y: number, cardW: number, cardH: number, accent: number) {
     this.add.rectangle(x + 6, y + 8, cardW, cardH, 0x020409, 0.72).setData('cardId', card.id);
     const key = compactCardArtKey(card);
     if (key && this.textures.exists(key)) {
@@ -3589,7 +3603,7 @@ export class RouteScene extends Phaser.Scene {
     return rows.slice(0, 6);
   }
 
-  private marketCardDecisionPreview(listing: MarketCardListing): MarketDecisionPreview {
+  marketCardDecisionPreview(listing: MarketCardListing): MarketDecisionPreview {
     if (listing.sold) return ['SOLD OUT'];
     if (this.runState.scrap < listing.price) return [`NEED ${listing.price - this.runState.scrap} MORE SCRAP`];
     const projected = cloneRunState(this.runState);
@@ -3650,7 +3664,7 @@ export class RouteScene extends Phaser.Scene {
     return [`STOCK ROUND ${this.marketRefreshCount} > ${this.marketRefreshCount + 1}`, ...this.marketProjectionRows(projected)];
   }
 
-  private showHoverCardDetail(
+  showHoverCardDetail(
     card: Card,
     zone: string,
     cost: number,
@@ -3713,7 +3727,7 @@ export class RouteScene extends Phaser.Scene {
     });
   }
 
-  private hideHoverCardDetail() {
+  hideHoverCardDetail() {
     this.hoverCardDetail?.destroy(true);
     this.hoverCardDetail = undefined;
     this.cardHoverDetailRequest = undefined;
@@ -3737,7 +3751,7 @@ export class RouteScene extends Phaser.Scene {
       });
   }
 
-  private renderHoverCardDetailRequest() {
+  renderHoverCardDetailRequest() {
     const view = this.cardHoverDetailRequest;
     if (!view) return;
     if (view.marketCardId) {
@@ -3787,7 +3801,7 @@ export class RouteScene extends Phaser.Scene {
     ]).setDepth(23040);
   }
 
-  private showMarketWaymarkDetail(mark: RuntimeRouteMark, price: number, anchorX: number, anchorY: number) {
+  showMarketWaymarkDetail(mark: RuntimeRouteMark, price: number, anchorX: number, anchorY: number) {
     const listing = this.marketWaymarkShelf.find((candidate) => candidate.id === mark.id && !candidate.sold);
     this.showMarketItemDetail({
       title: mark.name,
@@ -3805,7 +3819,7 @@ export class RouteScene extends Phaser.Scene {
     });
   }
 
-  private showMarketUtilityDetail(listing: MarketUtilityListing, anchorX: number, anchorY: number) {
+  showMarketUtilityDetail(listing: MarketUtilityListing, anchorX: number, anchorY: number) {
     const supply = listing.supplyId ? alphaSupplyLibrary.get(listing.supplyId) : undefined;
     this.showMarketItemDetail({
       title: supply?.name ?? this.marketUtilityLabel(listing),
@@ -3849,7 +3863,7 @@ export class RouteScene extends Phaser.Scene {
     });
   }
 
-  private showMarketRefreshDetail(price: number, anchorX: number, anchorY: number) {
+  showMarketRefreshDetail(price: number, anchorX: number, anchorY: number) {
     this.showMarketItemDetail({
       title: 'New Stock',
       kicker: 'Market service',
@@ -3895,7 +3909,7 @@ export class RouteScene extends Phaser.Scene {
     if (!this.cardHoverDetailModule) this.preloadCardHoverDetail();
   }
 
-  private hideMarketItemDetail() {
+  hideMarketItemDetail() {
     this.marketItemHover?.destroy(true);
     this.marketItemHover = undefined;
     this.marketDecisionPreview = [];
@@ -3954,7 +3968,7 @@ export class RouteScene extends Phaser.Scene {
     if (id && alphaSupplyLibrary.has(id)) this.runState.supplies.push(id);
   }
 
-  private supplyGlyph(supply: RuntimeSupply) {
+  supplyGlyph(supply: RuntimeSupply) {
     switch (supply.category) {
       case 'snack': return '+';
       case 'flare': return '!';
@@ -4149,24 +4163,24 @@ export class RouteScene extends Phaser.Scene {
     return this.routeSecondaryPresentationModule?.renderMarketOverlay.call(this, );
   }
 
-  private renderMarketSectionHeader(x: number, y: number, w: number, title: string, subtitle: string, accent: number) {
+  renderMarketSectionHeader(x: number, y: number, w: number, title: string, subtitle: string, accent: number) {
     return this.routeSecondaryPresentationModule?.renderMarketSectionHeader.call(this, x, y, w, title, subtitle, accent);
   }
 
-  private renderMarketVendorTitle(frame: { cx: number; top: number }) {
+  renderMarketVendorTitle(frame: { cx: number; top: number }) {
     return this.routeSecondaryPresentationModule?.renderMarketVendorTitle.call(this, frame);
   }
 
 
-  private renderMarketSceneBackdrop(frame: { left: number; right: number; top: number; bottom: number; cx: number; w: number }) {
+  renderMarketSceneBackdrop(frame: { left: number; right: number; top: number; bottom: number; cx: number; w: number }) {
     return this.routeSecondaryPresentationModule?.renderMarketSceneBackdrop.call(this, frame);
   }
 
-  private renderMarketVendor(frame: { left: number; top: number; bottom: number }) {
+  renderMarketVendor(frame: { left: number; top: number; bottom: number }) {
     return this.routeSecondaryPresentationModule?.renderMarketVendor.call(this, frame);
   }
 
-  private animateMarketVendorIdle(vendor: Phaser.GameObjects.Image) {
+  animateMarketVendorIdle(vendor: Phaser.GameObjects.Image) {
     const baseScaleX = vendor.scaleX;
     const baseScaleY = vendor.scaleY;
     this.tweens.add({
@@ -4180,7 +4194,7 @@ export class RouteScene extends Phaser.Scene {
     });
   }
 
-  private fitImageInside(image: Phaser.GameObjects.Image, maxWidth: number, maxHeight: number) {
+  fitImageInside(image: Phaser.GameObjects.Image, maxWidth: number, maxHeight: number) {
     const sourceWidth = image.width || image.frame.width || maxWidth;
     const sourceHeight = image.height || image.frame.height || maxHeight;
     const scale = Math.min(maxWidth / sourceWidth, maxHeight / sourceHeight);
@@ -4436,11 +4450,11 @@ export class RouteScene extends Phaser.Scene {
     ].join('\n\n') }];
   }
 
-  private renderMarketCategoryTabs(frame: { top: number }) {
+  renderMarketCategoryTabs(frame: { top: number }) {
     return this.routeSecondaryPresentationModule?.renderMarketCategoryTabs.call(this, frame);
   }
 
-  private setMarketCategory(category: MarketCategory) {
+  setMarketCategory(category: MarketCategory) {
     if (this.pauseOverlayOpen || this.settingsOverlayOpen || this.cardPickerMode) return;
     if (this.marketCategory === category) {
       if (!this.marketFocusArmedId) return;
@@ -4457,7 +4471,7 @@ export class RouteScene extends Phaser.Scene {
     this.renderAll();
   }
 
-  private routeRewardInteractionModule() {
+  routeRewardInteractionModule() {
     return this.routeRewardOverlayModule ?? this.cardHoverDetailModule;
   }
 
@@ -4701,8 +4715,8 @@ export class RouteScene extends Phaser.Scene {
 
   routeChoiceDecisionFrameState() {
     const key = uiIconAssets['route-choice-decision-frame'].key;
-    const count = this.children.list.filter((child: any) => (
-      child.texture?.key === key || child.name === 'route-choice-decision-frame'
+    const count = this.children.list.filter((child) => (
+      ('texture' in child && (child as Phaser.GameObjects.Image).texture?.key === key) || child.name === 'route-choice-decision-frame'
     )).length;
     return {
       loaded: this.textures.exists(key),
@@ -4833,31 +4847,31 @@ export class RouteScene extends Phaser.Scene {
     });
   }
 
-  private renderMarketCardOffers(x: number, y: number) {
+  renderMarketCardOffers(x: number, y: number) {
     return this.routeSecondaryPresentationModule?.renderMarketCardOffers.call(this, x, y);
   }
 
-  private renderMarketWaymarkOffers(x: number, rowY: number) {
+  renderMarketWaymarkOffers(x: number, rowY: number) {
     return this.routeSecondaryPresentationModule?.renderMarketWaymarkOffers.call(this, x, rowY);
   }
 
-  private renderMarketUtilityOffers(x: number, y: number, goodsRowY?: number, view: 'all' | 'supplies' | 'services' = 'all') {
+  renderMarketUtilityOffers(x: number, y: number, goodsRowY?: number, view: 'all' | 'supplies' | 'services' = 'all') {
     return this.routeSecondaryPresentationModule?.renderMarketUtilityOffers.call(this, x, y, goodsRowY, view);
   }
 
-  private renderMarketObjectBackplate(x: number, y: number, w: number, h: number, accent: number) {
+  renderMarketObjectBackplate(x: number, y: number, w: number, h: number, accent: number) {
     return this.routeSecondaryPresentationModule?.renderMarketObjectBackplate.call(this, x, y, w, h, accent);
   }
 
-  private renderMarketOfferTray(x: number, y: number, w: number, h: number, enabled: boolean, alpha = 0.42) {
+  renderMarketOfferTray(x: number, y: number, w: number, h: number, enabled: boolean, alpha = 0.42) {
     return this.routeSecondaryPresentationModule?.renderMarketOfferTray.call(this, x, y, w, h, enabled, alpha);
   }
 
-  private renderMarketPriceChipFrame(x: number, y: number, w: number, h: number, enabled: boolean, alpha = 0.62) {
+  renderMarketPriceChipFrame(x: number, y: number, w: number, h: number, enabled: boolean, alpha = 0.62) {
     return this.routeSecondaryPresentationModule?.renderMarketPriceChipFrame.call(this, x, y, w, h, enabled, alpha);
   }
 
-  private renderMarketItemLabelBox(
+  renderMarketItemLabelBox(
     x: number,
     y: number,
     w: number,
@@ -4871,11 +4885,11 @@ export class RouteScene extends Phaser.Scene {
     return this.routeSecondaryPresentationModule?.renderMarketItemLabelBox.call(this, x, y, w, h, kicker, title, price, enabled, accent);
   }
 
-  private renderMarketItemLabelFrame(x: number, y: number, w: number, h: number, enabled: boolean) {
+  renderMarketItemLabelFrame(x: number, y: number, w: number, h: number, enabled: boolean) {
     return this.routeSecondaryPresentationModule?.renderMarketItemLabelFrame.call(this, x, y, w, h, enabled);
   }
 
-  private renderMarketServiceButton(
+  renderMarketServiceButton(
     x: number,
     y: number,
     w: number,
@@ -4889,15 +4903,15 @@ export class RouteScene extends Phaser.Scene {
     return this.routeSecondaryPresentationModule?.renderMarketServiceButton.call(this, x, y, w, h, iconId, price, enabled, accent, label);
   }
 
-  private renderMarketServiceButtonFrame(x: number, y: number, w: number, h: number, enabled: boolean) {
+  renderMarketServiceButtonFrame(x: number, y: number, w: number, h: number, enabled: boolean) {
     return this.routeSecondaryPresentationModule?.renderMarketServiceButtonFrame.call(this, x, y, w, h, enabled);
   }
 
-  private renderMarketPriceTag(x: number, y: number, price: number, enabled: boolean, accent: number, verb: string) {
+  renderMarketPriceTag(x: number, y: number, price: number, enabled: boolean, accent: number, verb: string) {
     return this.routeSecondaryPresentationModule?.renderMarketPriceTag.call(this, x, y, price, enabled, accent, verb);
   }
 
-  private renderMarketCardPriceTagFrame(x: number, y: number, w: number, h: number, enabled: boolean) {
+  renderMarketCardPriceTagFrame(x: number, y: number, w: number, h: number, enabled: boolean) {
     return this.routeSecondaryPresentationModule?.renderMarketCardPriceTagFrame.call(this, x, y, w, h, enabled);
   }
 
@@ -4916,7 +4930,7 @@ export class RouteScene extends Phaser.Scene {
     return this.routeSecondaryPresentationModule?.renderMarketEnamelButton.call(this, x, y, w, h, label, enabled, onClick, accent, fontSize, detail);
   }
 
-  private renderMarketSoldSlat(x: number, y: number, w: number, _h: number) {
+  renderMarketSoldSlat(x: number, y: number, w: number, _h: number) {
     return this.routeSecondaryPresentationModule?.renderMarketSoldSlat.call(this, x, y, w, _h);
   }
 
@@ -4987,7 +5001,7 @@ export class RouteScene extends Phaser.Scene {
 
   marketPurchaseFlourishState() {
     const key = uiIconAssets['market-purchase-flourish'].key;
-    const count = this.children.list.filter((child: any) => child.texture?.key === key || child.name === 'market-purchase-flourish').length;
+    const count = this.children.list.filter((child) => ('texture' in child && (child as Phaser.GameObjects.Image).texture?.key === key) || child.name === 'market-purchase-flourish').length;
     return {
       loaded: this.textures.exists(key),
       rendered: count > 0,
@@ -5094,7 +5108,7 @@ export class RouteScene extends Phaser.Scene {
     );
   }
 
-  private marketPurchaseFlourish(x: number, y: number, accent = UI_FIELD.gold, countBurst = true) {
+  marketPurchaseFlourish(x: number, y: number, accent = UI_FIELD.gold, countBurst = true) {
     const key = uiIconAssets['market-purchase-flourish'].key;
     if (!this.textures.exists(key)) return;
     setTextureFilter(this.textures.get(key), Phaser.Textures.FilterMode.LINEAR);
@@ -5102,79 +5116,55 @@ export class RouteScene extends Phaser.Scene {
       this.marketPurchaseFlourishBursts += 1;
       birdAudio.play('marketPurchase', 1);
     }
+    const reduced = prefersReducedMotion();
     const leanEffects = prefersLeanEffects();
-    const glow = this.add.circle(x, y, 76, accent, 0.2)
+    const glow = this.add.circle(x, y, 76, accent, 0.22)
       .setBlendMode(Phaser.BlendModes.ADD)
       .setDepth(22990)
       .setName('market-purchase-flourish');
     const burst = this.add.image(x, y, key)
-      .setDisplaySize(174, 174)
-      .setAlpha(0.96)
+      .setDisplaySize(164, 164)
+      .setAlpha(0.88)
+      .setBlendMode(Phaser.BlendModes.ADD)
       .setDepth(23000)
       .setName('market-purchase-flourish');
     const glint = this.add.image(x, y, key)
-      .setDisplaySize(184, 184)
+      .setDisplaySize(144, 144)
       .setAlpha(0.46)
       .setBlendMode(Phaser.BlendModes.ADD)
       .setDepth(23001)
       .setName('market-purchase-flourish');
-    const particleBurst = this.add.particles(x, y, key, {
-      lifespan: 360,
-      speed: { min: 52, max: 132 },
-      scale: { start: 0.035, end: 0 },
-      alpha: { start: 0.38, end: 0 },
-      rotate: { min: -80, max: 80 },
-      blendMode: Phaser.BlendModes.ADD,
-      emitting: false
-    }).setDepth(22999).setName('market-purchase-flourish');
-    particleBurst.explode(leanEffects ? 5 : 10);
-    const motes: Phaser.GameObjects.GameObject[] = [];
-    const moteCount = leanEffects ? 6 : 12;
-    for (let i = 0; i < moteCount; i += 1) {
-      const angle = Phaser.Math.DegToRad(i * (360 / moteCount) + Phaser.Math.Between(-9, 9));
-      const radius = 18 + Phaser.Math.Between(8, 46);
-      const color = i % 3 === 0 ? 0x8df4ff : i % 3 === 1 ? 0xf0c36f : 0xc98bff;
-      const mote = this.add.rectangle(x + Math.cos(angle) * 16, y + Math.sin(angle) * 12, 18, 3, color, 0.78)
-        .setAngle(Phaser.Math.RadToDeg(angle))
-        .setBlendMode(Phaser.BlendModes.ADD)
-        .setDepth(23002)
-        .setName('market-purchase-flourish');
-      motes.push(mote);
-      this.tweens.add({
-        targets: mote,
-        x: x + Math.cos(angle) * radius,
-        y: y + Math.sin(angle) * radius,
-        alpha: 0,
-        scaleX: 0.45,
-        duration: 420,
-        ease: 'Cubic.easeOut',
-        onComplete: () => mote.destroy()
-      });
-    }
-    if (prefersReducedMotion()) {
-      this.time.delayedCall(1400, () => {
+    this.events.emit('market-purchase-choreo', x, y, accent, reduced, leanEffects);
+    if (reduced) {
+      this.time.delayedCall(650, () => {
         glow.destroy();
         burst.destroy();
         glint.destroy();
-        particleBurst.destroy();
-        motes.forEach((mote) => mote.destroy());
       });
       return;
     }
     this.tweens.add({
-      targets: [glow, burst, glint],
-      scaleX: '+=0.18',
-      scaleY: '+=0.18',
-      angle: 10,
-      alpha: { value: 0, duration: 520, delay: 900 },
-      duration: 1400,
+      targets: [glow, burst],
+      scaleX: '+=0.22',
+      scaleY: '+=0.22',
+      angle: 22,
+      alpha: { value: 0, duration: 420, delay: 240 },
+      duration: 680,
       ease: 'Cubic.easeOut',
       onComplete: () => {
         glow.destroy();
         burst.destroy();
-        glint.destroy();
-        particleBurst.destroy();
       }
+    });
+    this.tweens.add({
+      targets: glint,
+      scaleX: '+=0.34',
+      scaleY: '+=0.34',
+      angle: -20,
+      alpha: { value: 0, duration: 420, delay: 240 },
+      duration: 680,
+      ease: 'Cubic.easeOut',
+      onComplete: () => glint.destroy()
     });
   }
 
@@ -5268,7 +5258,7 @@ export class RouteScene extends Phaser.Scene {
     this.renderAll();
   }
 
-  private marketRefreshCost() {
+  marketRefreshCost() {
     return MARKET_REFRESH_BASE_PRICE + this.marketRefreshCount * 20 + activeMapIndex * 8;
   }
 
@@ -5390,7 +5380,7 @@ export class RouteScene extends Phaser.Scene {
     return items[items.length - 1];
   }
 
-  private marketUtilityLabel(listing: MarketUtilityListing) {
+  marketUtilityLabel(listing: MarketUtilityListing) {
     if (listing.id === 'preen') return 'Preen a Card';
     if (listing.id === 'release') return 'Release a Card';
     if (listing.id === MARKET_BOSS_GUARD) return 'Boss Rigging';
@@ -5399,7 +5389,7 @@ export class RouteScene extends Phaser.Scene {
     return supply?.name ?? 'Supply Crate';
   }
 
-  private marketUtilityProxyArtAsset(listing: MarketUtilityListing) {
+  marketUtilityProxyArtAsset(listing: MarketUtilityListing) {
     if (!listing.supplyId) return undefined;
     const supplyArt = supplyCompactArtAssets[listing.supplyId];
     if (supplyArt) return supplyArt;
@@ -5416,7 +5406,7 @@ export class RouteScene extends Phaser.Scene {
     return this.marketUtilityProxyArtAsset(listing);
   }
 
-  private marketUtilityServiceIcon(listing: MarketUtilityListing): UiIconId {
+  marketUtilityServiceIcon(listing: MarketUtilityListing): UiIconId {
     if (listing.id === 'preen') return 'market-preen-service';
     if (listing.id === 'release') return 'market-remove-service';
     if (listing.id === MARKET_BOSS_GUARD) return 'market-boss-rigging-service';
@@ -5441,7 +5431,7 @@ export class RouteScene extends Phaser.Scene {
     return 'Pack';
   }
 
-  private marketUtilityEnabled(listing: MarketUtilityListing) {
+  marketUtilityEnabled(listing: MarketUtilityListing) {
     if (listing.id === 'preen') return this.pickerEligibleCards('preen', 'market').some((entry) => this.runState.scrap >= entry.cost);
     if (listing.id === 'release') return this.pickerEligibleCards('release', 'market').some((entry) => this.runState.scrap >= entry.cost);
     if (listing.id === MARKET_BOSS_GUARD || listing.id === MARKET_ROUTE_SCOUT) return this.runState.scrap >= listing.price;
@@ -5449,7 +5439,7 @@ export class RouteScene extends Phaser.Scene {
     return !!listing.supplyId && (this.runState.supplies ?? []).length < runSupplyCapacity(this.runState);
   }
 
-  private leaveMarket() {
+  leaveMarket() {
     if (this.marketFocusArmedId) {
       this.marketFocusArmedId = undefined;
       this.renderAll();
@@ -5860,7 +5850,7 @@ export class RouteScene extends Phaser.Scene {
     this.useRouteSupply(index);
   }
 
-  private ownedRouteMarkDefs() {
+  ownedRouteMarkDefs() {
     return this.runState.routeMarks
       .map((id) => alphaRouteMarkLibrary.get(id))
       .filter((mark): mark is RuntimeRouteMark => Boolean(mark));
@@ -5883,12 +5873,12 @@ export class RouteScene extends Phaser.Scene {
       });
   }
 
-  private selectedRouteWaymark() {
+  selectedRouteWaymark() {
     const marks = this.ownedRouteMarkDefs();
     return marks.find((mark) => mark.id === this.routeWaymarkSelectedId) ?? marks[0];
   }
 
-  private pinnedRouteWaymark() {
+  pinnedRouteWaymark() {
     return this.ownedRouteMarkDefs().find((mark) => mark.id === this.routeWaymarkPinnedId);
   }
 
@@ -6184,7 +6174,7 @@ export class RouteScene extends Phaser.Scene {
       });
   }
 
-  private deckReviewComparison(selected: Card | undefined) {
+  deckReviewComparison(selected: Card | undefined) {
     const pinned = this.allMapDeckCards().find(({ card }) => card.id === this.deckReviewCompareCardId)?.card;
     if (!pinned || !selected) return undefined;
     const mode: 'preen' | 'cards' = pinned.id === selected.id ? 'preen' : 'cards';
@@ -6222,23 +6212,23 @@ export class RouteScene extends Phaser.Scene {
     };
   }
 
-  private allMapDeckCards() {
+  allMapDeckCards() {
     return cardsFromSave(this.runState.deck).map((card) => ({ card, zone: 'Flock' }));
   }
 
-  private deckReviewFilterLabel(filter = this.deckReviewFilter) {
+  deckReviewFilterLabel(filter = this.deckReviewFilter) {
     if (filter === 'all') return 'ALL';
     if (filter === 'special') return 'SPECIAL';
     if (filter === 'preened') return 'PREENED';
     return filter.toUpperCase();
   }
 
-  private deckReviewSortLabel(sort = this.deckReviewSort) {
+  deckReviewSortLabel(sort = this.deckReviewSort) {
     if (sort === 'run') return 'RUN';
     return sort.toUpperCase();
   }
 
-  private mapDeckCards() {
+  mapDeckCards() {
     const query = this.deckReviewQuery.trim().toLocaleLowerCase();
     const cards = this.allMapDeckCards().filter(({ card }) => {
       const filterMatches = this.deckReviewFilter === 'all'
@@ -6494,7 +6484,7 @@ export class RouteScene extends Phaser.Scene {
     });
   }
 
-  private updateTextState() {
+  updateTextState() {
     window.advanceTime = (ms: number) => advanceGameTime(this.game, ms);
     if (!this.routeDebugStateModule) {
       window.render_game_to_text = () => JSON.stringify({
@@ -6515,12 +6505,12 @@ export class RouteScene extends Phaser.Scene {
     });
   }
 
-  private runMaxHp() {
+  runMaxHp() {
     return BASE_COHESION + (aggregateFlockStats(cardsFromSave(this.runState.deck)).cohesion ?? 0);
   }
 
 
-  private bossPrepReadiness() {
+  bossPrepReadiness() {
     const bossNode = currentMap().nodes.find((node) => node.id === currentMap().bossNodeId);
     const encounter = bossNode ? alphaEncounterLibrary.get(bossNode.payloadId) : undefined;
     const profile = alphaMapProfileLibrary.get(currentMap().id);

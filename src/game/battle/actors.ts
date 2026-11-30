@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { currentFlashEffectsState, currentScreenShakeState, prefersReducedMotion } from '../../main';
+import { currentFlashEffectsState, currentScreenShakeState, prefersReducedMotion } from '../shared/runtime-bridge';
 import { animationPaceTimeScale } from '../shared/preferences';
 
 /**
@@ -117,7 +117,9 @@ function mixColor(from: number, to: number, t: number) {
   return channel(16) | channel(8) | channel(0);
 }
 
-type Host = Phaser.Scene & Record<string, any>;
+import type { BattleScene } from '../../scenes/battle-scene';
+
+type Host = Phaser.Scene & Partial<Pick<BattleScene, 'battleActors' | 'combatEnemyTurnBeatDurationMs' | 'enemies' | 'flock'>>;
 
 export class BattleActorStage {
   readonly actors = new Map<string, BattleActor>();
@@ -259,7 +261,7 @@ export class BattleActorStage {
       this.play(actor.id, { name: 'lunge', channel: 'action',
         keys: [key, [Math.max(60, detail), key[1], key[2], key[3], key[4], key[5], linear], [Math.max(180, out * 0.8), 0, 0, 0, 0, 0, cubicOut]] });
     } else if (cue === 'hit') {
-      const maxHp = this.scene.enemies?.find((enemy: any) => enemy.id === enemyId)?.maxHp ?? 1;
+      const maxHp = this.scene.enemies?.find((enemy) => enemy.id === enemyId)?.maxHp ?? 1;
       this.react(actor, detail, maxHp, away);
     }
   }
@@ -412,14 +414,19 @@ export class BattleActorStage {
   private layoutHand() {
     const { order, hovered, selected, dragged } = this.hand, middle = (order.length - 1) / 2;
     const focus = hovered && !dragged ? order.indexOf(hovered) : -1;
+    const ptr = focus >= 0 && !this.still ? this.scene.input?.activePointer : undefined;
     order.forEach((id, index) => {
-      const rest = this.actors.get(`card:${id}`)?.rest;
-      if (!rest) return;
+      const actor = this.actors.get(`card:${id}`), rest = actor?.rest;
+      if (!actor || !rest) return;
       const u = index - middle;
       rest.x = 0; rest.y = u * u * FAN_DROP; rest.angle = u * FAN_TILT; rest.scale = 1;
       if (id === selected) { rest.y = -8; rest.angle = 0; }
       if (id === dragged?.id) { rest.x = dragged.x; rest.y = dragged.y; rest.angle = dragged.tilt; rest.scale = 0.6; }
-      else if (index === focus) { rest.y = -14; rest.angle = 0; rest.scale = 1.04; }
+      else if (index === focus) {
+        const ux = ptr && (ptr.x || ptr.y) ? Phaser.Math.Clamp((ptr.x - actor.slot.x) / 80, -1, 1) : 0;
+        const uy = ptr && (ptr.x || ptr.y) ? Phaser.Math.Clamp((ptr.y - (actor.slot.y - 14)) / 118, -1, 1) : 0;
+        rest.x = ux * 2.4; rest.y = -14 + uy * 2; rest.angle = ux * 2.2; rest.scale = 1.04;
+      }
       else if (focus >= 0) {
         const gap = index - focus;
         rest.x = (Math.sign(gap) * 9) / Math.abs(gap);
@@ -469,6 +476,21 @@ function poseMatrix(actor: BattleActor, parent?: Phaser.GameObjects.Components.T
   return composed;
 }
 
+type CardBodyRenderStep = (
+  this: unknown,
+  renderer: unknown,
+  self: unknown,
+  context: unknown,
+  parent?: Phaser.GameObjects.Components.TransformMatrix,
+  ...rest: unknown[]
+) => unknown;
+
+type CardBodyObject = Phaser.GameObjects.GameObject & {
+  [BODY]?: BattleActor;
+  renderWebGLStep?: CardBodyRenderStep;
+  renderCanvas?: CardBodyRenderStep;
+};
+
 /**
  * Make a hand card's flat objects one retained body. Each object keeps its
  * logical transform, so bounds, hit areas and layout assertions are untouched;
@@ -481,7 +503,7 @@ export function attachCardBody(stage: BattleActorStage, id: string, objects: Pha
   actor.alive = alive;
   // A card that joins the hand settles into its slot instead of appearing in it.
   if (!known && !prefersReducedMotion()) actor.settle.y = 22;
-  for (const object of objects as Array<Phaser.GameObjects.GameObject & Record<string, any>>) {
+  for (const object of objects as CardBodyObject[]) {
     const wrapped = object[BODY] !== undefined;
     object[BODY] = actor;
     if (wrapped) continue;
@@ -490,7 +512,7 @@ export function attachCardBody(stage: BattleActorStage, id: string, objects: Pha
       if (typeof draw !== 'function') continue;
       object[method] = function (this: unknown, renderer: unknown, self: unknown, context: unknown,
         parent?: Phaser.GameObjects.Components.TransformMatrix, ...rest: unknown[]) {
-        return draw.call(this, renderer, self, context, poseMatrix(object[BODY], parent), ...rest);
+        return draw.call(this, renderer, self, context, poseMatrix(object[BODY] ?? DETACHED, parent), ...rest);
       };
     }
   }
@@ -502,6 +524,6 @@ const DETACHED = { pose: identity(), slot: { x: 0, y: 0 } } as BattleActor;
  * travels in its own container. Returns the pose it was last drawn with. */
 export function releaseCardBody(stage: BattleActorStage, id: string, objects: Phaser.GameObjects.GameObject[]) {
   const actor = stage.actors.get(`card:${id}`);
-  for (const object of objects as Array<Phaser.GameObjects.GameObject & Record<string, any>>) if (object[BODY]) object[BODY] = DETACHED;
+  for (const object of objects as CardBodyObject[]) if (object[BODY]) object[BODY] = DETACHED;
   return actor ? { ...actor.pose } : identity();
 }

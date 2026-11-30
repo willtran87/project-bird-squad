@@ -1,9 +1,8 @@
 import { setTextureFilter } from './texture-filter';
 import Phaser from 'phaser';
-import { uiIconAssets } from '../main';
+import { uiIconAssets } from './shared/runtime-bridge';
 function addDeckReviewCostBadge(
   scene: Phaser.Scene,
-  addTo: (object: Phaser.GameObjects.GameObject) => void,
   cx: number,
   cy: number,
   size: number,
@@ -11,12 +10,9 @@ function addDeckReviewCostBadge(
 ) {
   const key = uiIconAssets['deck-review-cost-badge'].key;
   if (!scene.textures.exists(key)) {
-    const accent = opts.zero ? 0x24d0d6 : 0xd8a840;
-    const fallback = scene.add.circle(cx, cy, size / 2, 0x141b22, opts.alpha ?? 1)
-      .setStrokeStyle(2, accent, opts.selected ? 1 : 0.82)
+    return scene.add.circle(cx, cy, size / 2, 0x141b22, opts.alpha ?? 1)
+      .setStrokeStyle(2, opts.zero ? 0x24d0d6 : 0xd8a840, opts.selected ? 1 : 0.82)
       .setName('deck-review-cost-badge-fallback');
-    addTo(fallback);
-    return fallback;
   }
   setTextureFilter(scene.textures.get(key), Phaser.Textures.FilterMode.LINEAR);
   const badge = scene.add.image(cx, cy, key)
@@ -24,7 +20,6 @@ function addDeckReviewCostBadge(
     .setAlpha(opts.alpha ?? (opts.selected ? 0.98 : 0.9))
     .setName('deck-review-cost-badge');
   if (opts.zero) badge.setTint(0xd9fdff);
-  addTo(badge);
   return badge;
 }
 import { MIN_SUPPORTED_TOUCH_TARGET, UI_BOLD, READER_UI, UI_TYPE, ROUTE_DECK_VISIBLE_ROWS } from './theme';
@@ -39,7 +34,7 @@ import {
   UI_FIELD,
   UI_FONT,
   UI_GOLD,
-} from '../main';
+} from './shared/runtime-bridge';
 
 const UI_SOFT = READER_UI.soft;
 const UI_MUTED = READER_UI.muted;
@@ -160,12 +155,19 @@ function renderCardColumn(scene: Phaser.Scene, view: RouteDeckBrowserView) {
   const scroll = Phaser.Math.Clamp(Math.round(view.scroll), 0, scrollMax);
   const visible = view.cards.slice(scroll, scroll + VISIBLE_ROWS);
 
+  const suitPalette: Record<string, number> = { wands: 0xff9d4d, cups: 0x7ab8d6, swords: 0xd8e0ea, pentacles: 0x8fd6a0, major: 0xf0c36f };
+  const spines = scene.add.graphics().setName('deck-review-row-spines');
   visible.forEach((card, index) => {
     const x = 140;
     const y = 199 + index * ROW_HEIGHT;
-    const frame = scene.add.rectangle(264, y + 15, 262, 58, 0x1d2224, card.selected ? 0.96 : 0)
-      .setStrokeStyle(card.selected ? 1.5 : 0, 0xd8a840, 0.95);
-    addDeckReviewCostBadge(scene, () => {}, x + 14, y + 15, 34, { zero: card.cost === 0, selected: card.selected });
+    const suitColor = suitPalette[card.id.split('_')[0]] ?? 0xc9a6ff;
+    const frame = scene.add.rectangle(264, y + 15, 262, 58, card.selected ? 0x1d2933 : index % 2 === 0 ? 0x0d1722 : 0x0a121b, card.selected ? 0.96 : 0.62)
+      .setStrokeStyle(card.selected ? 1.5 : 1, card.selected ? 0xd8a840 : 0x263a49, card.selected ? 0.95 : 0.45);
+    spines.fillStyle(suitColor, card.selected ? 0.95 : 0.68).fillRect(134, y - 12, 3, 54);
+    if (card.upgraded) {
+      spines.fillStyle(0xffe1a3, 0.95).fillTriangle(168, y - 5, 172, y - 1, 168, y + 3).fillTriangle(168, y - 5, 164, y - 1, 168, y + 3);
+    }
+    addDeckReviewCostBadge(scene, x + 14, y + 15, 34, { zero: card.cost === 0, selected: card.selected });
     scene.add.text(x + 14, y + 15, `${card.cost}`, {
       fontFamily: UI_FONT,
       fontSize: `${UI_TYPE.primary}px`,
@@ -189,7 +191,7 @@ function renderCardColumn(scene: Phaser.Scene, view: RouteDeckBrowserView) {
       .setName('deck-review-row-hit')
       .setData('cardId', card.id).setData('selected', card.selected)
       .on('pointerover', () => frame.setStrokeStyle(2, 0x8df4ff, 1))
-      .on('pointerout', () => frame.setStrokeStyle(card.selected ? 1.5 : 0, 0xd8a840, 0.95))
+      .on('pointerout', () => frame.setStrokeStyle(card.selected ? 1.5 : 1, card.selected ? 0xd8a840 : 0x263a49, card.selected ? 0.95 : 0.45))
       .on('pointerdown', () => view.onInspect(card.id));
     quietButton(scene, { x: 449, y: y + 15, width: 88, label: card.pinned ? 'Unpin' : 'Pin',
       name: `deck-review-compare-hit-${card.id}`, kind: 'utility', selected: card.pinned,
@@ -198,6 +200,9 @@ function renderCardColumn(scene: Phaser.Scene, view: RouteDeckBrowserView) {
       .setData('pinned', card.pinned);
   });
 
+  scene.children.bringToTop(spines);
+  if (scroll > 0) spines.fillStyle(0x040910, 0.65).fillRect(133, 174, 263, 10);
+  if (scroll < scrollMax) spines.fillStyle(0x040910, 0.65).fillRect(133, 576, 263, 10);
   renderScrollButton(scene, 178, 614, 'Up', scroll > 0 && !view.searchActive, () => view.onScroll(-1));
   renderScrollButton(scene, 448, 614, 'Down', scroll < scrollMax && !view.searchActive, () => view.onScroll(1));
   const pageLabel = view.cards.length === 0 ? '0 / 0' : `${scroll + 1}-${scroll + visible.length} / ${view.cards.length}`;
@@ -256,15 +261,18 @@ export function renderRouteDeckBrowser(scene: Phaser.Scene, view: RouteDeckBrows
     ? `Find ${view.query}${view.searchActive ? '_' : ''}`
     : view.searchActive ? 'Find: type…' : 'Find /';
   renderModeControl(scene, 861, 126, 150, searchLabel, 'deck-review-search-hit', view.onToggleSearch, view.searchActive);
-  const full = view.savedDecks.count >= view.savedDecks.capacity;
-  const saveLabel = view.savedDecks.status === 'loading' ? 'Saving…'
-    : view.savedDecks.status === 'saved'
-    ? `Saved ${view.savedDecks.count}/${view.savedDecks.capacity}`
-    : view.savedDecks.status === 'full' || full
-      ? `Folios full ${view.savedDecks.count}/${view.savedDecks.capacity}`
-      : view.savedDecks.status === 'failed'
-        ? 'Retry save'
-        : `Save flight ${view.savedDecks.count}/${view.savedDecks.capacity}`;
+  if (view.searchActive) {
+    const glow = scene.add.rectangle(861, 126, 156, MIN_SUPPORTED_TOUCH_TARGET + 6).setStrokeStyle(1.8, 0x8df4ff, 0.85);
+    scene.tweens.add({ targets: glow, alpha: 0.3, duration: 540, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+  }
+  const { count, capacity, status } = view.savedDecks;
+  const full = count >= capacity;
+  const cap = `${count}/${capacity}`;
+  const saveLabel = status === 'loading' ? 'Saving…'
+    : status === 'saved' ? `Saved ${cap}`
+    : status === 'full' || full ? `Folios full ${cap}`
+    : status === 'failed' ? 'Retry save'
+    : `Save flight ${cap}`;
   const save = renderModeControl(
     scene,
     1019,
@@ -273,11 +281,11 @@ export function renderRouteDeckBrowser(scene: Phaser.Scene, view: RouteDeckBrows
     saveLabel,
     'deck-review-save-folio-hit',
     view.onSaveDeck,
-    view.savedDecks.status === 'saved',
-    !view.searchActive && view.savedDecks.status !== 'loading' && !full && view.totalCards > 0,
+    status === 'saved',
+    !view.searchActive && status !== 'loading' && !full && view.totalCards > 0,
   );
-  if (view.savedDecks.status === 'loading' || view.savedDecks.status === 'failed') {
-    save.setData({statusLabel: saveLabel, status: view.savedDecks.status === 'loading' ? 'loading' : 'error'});
+  if (status === 'loading' || status === 'failed') {
+    save.setData({ statusLabel: saveLabel, status: status === 'loading' ? 'loading' : 'error' });
   }
   // Keep the input guide below both the single-card and comparison readers.
   scene.add.text(640, 672, '', {
@@ -290,7 +298,7 @@ export function renderRouteDeckBrowser(scene: Phaser.Scene, view: RouteDeckBrows
     align: 'center',
   }).setOrigin(0.5).setResolution(2).setName('deck-review-control-guide')
     .setData('searchActive', view.searchActive).setData('query', view.query)
-    .setData('saveStatus', full ? 'full' : view.savedDecks.status);
+    .setData('saveStatus', full ? 'full' : status);
   refreshReviewHints(scene);
 
   renderCardColumn(scene, view);

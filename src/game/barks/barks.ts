@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import content from '../../../data/game/barks.json';
 import { getLeader } from '../leaders';
 import { prefersLeanEffects } from '../graphics-quality';
+import { birdAudio } from '../shared/bird-audio-director';
 import { prefersReducedMotion, textPacePreference, textPaceScale } from '../shared/preferences';
 import { SUIT_COLORS, UI_FONT } from '../theme';
 import {
@@ -158,16 +159,20 @@ function show(scene: Host, state: State, line: Line) {
   const tag = scene.add.container(rect.x + width / 2, rect.y + TAG_HEIGHT / 2).setDepth(DEPTH).setName('combat-bark')
     .setData({ trigger: line.trigger, speaker: line.speaker, who: line.who, text: line.text, rect });
   const frame = scene.add.graphics();
-  frame.fillStyle(0x020409, 0.45).fillRoundedRect(-width / 2 + 3, -TAG_HEIGHT / 2 + 4, width, TAG_HEIGHT, 9);
-  frame.fillStyle(0x07101a, 0.95).fillRoundedRect(-width / 2, -TAG_HEIGHT / 2, width, TAG_HEIGHT, 9);
+  frame.fillStyle(0x020409, 0.48).fillRoundedRect(-width / 2 + 3, -TAG_HEIGHT / 2 + 4, width, TAG_HEIGHT, 9);
+  frame.fillStyle(0x07101a, 0.96).fillRoundedRect(-width / 2, -TAG_HEIGHT / 2, width, TAG_HEIGHT, 9);
   frame.lineStyle(2, accent, 0.95).strokeRoundedRect(-width / 2, -TAG_HEIGHT / 2, width, TAG_HEIGHT, 9);
+  frame.lineStyle(1, 0xffffff, 0.16).lineBetween(-width / 2 + 9, -TAG_HEIGHT / 2 + 2, width / 2 - 9, -TAG_HEIGHT / 2 + 2);
   // A short tail toward the speaker, inside the tag's own clearance.
   const toward = Phaser.Math.Clamp(anchor.x - (rect.x + width / 2), -width / 2 + 14, width / 2 - 14);
   const below = anchor.y > rect.y + TAG_HEIGHT;
   const edge = below ? TAG_HEIGHT / 2 : -TAG_HEIGHT / 2, tip = below ? 6 : -6;
-  frame.fillStyle(0x07101a, 0.95).fillTriangle(toward - 7, edge - Math.sign(tip), toward + 7, edge - Math.sign(tip), toward, edge + tip - Math.sign(tip));
+  frame.fillStyle(0x07101a, 0.96).fillTriangle(toward - 7, edge - Math.sign(tip), toward + 7, edge - Math.sign(tip), toward, edge + tip - Math.sign(tip));
   frame.lineStyle(2, accent, 0.95).lineBetween(toward - 7, edge, toward, edge + tip).lineBetween(toward, edge + tip, toward + 7, edge);
   tag.add([frame, label]);
+  const pan = Phaser.Math.Clamp((anchor.x - W / 2) / (W / 2) * 0.34, -0.35, 0.35);
+  if (line.speaker === 'leader') birdAudio.play('voice.leader', { leader: line.who, intensity: 0.42, pan });
+  else birdAudio.play('ui.click', { intensity: 0.55 });
   const at = now(scene);
   state.shown.push({ tag, line, born: at, until: at + BARK_HOLD_MS * textPaceScale(), rect });
 }

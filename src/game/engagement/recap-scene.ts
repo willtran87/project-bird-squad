@@ -13,7 +13,7 @@ import { syncSceneAnimationPace } from '../shared/preferences';
 import { loadRunHistory } from '../shared/run-state';
 import type { RunSummary } from '../shared/runtime-types';
 import { playUiSound } from '../shared/ui-helpers';
-import { clamp01, eachFrame, easeOut, motion, paced, sceneNow } from '../spectacle/life/kit';
+import { birdTexture, clamp01, eachFrame, easeOut, hash01, motion, paced, sceneNow } from '../spectacle/life/kit';
 import { dailyDateFromSeed } from './daily-flight';
 import { flightScore, formatDuration, type RunFacts } from './run-facts';
 import { C, H, LINE, PLATE, W, backdrop, cardName, display, districtName, districtPainting, enter, factsFor, fit, label, leaderAccent, leaderPortrait, thousands, whenLoaded } from './ui';
@@ -250,6 +250,49 @@ export class RecapScene extends Phaser.Scene {
     const scoreText = display(this, colX + 86, 196, thousands(score), 36, C.gold).setName('recap-score');
     card.add([label(this, colX, 210, 'SCORE', 19, C.muted, 'bold').setLetterSpacing(2), scoreText]);
     counters.push({ text: scoreText, value: score, format: thousands });
+
+    // Embossed wax/brass outcome seal + stop-by-stop flight sparkline (pure Graphics, zero text box collisions).
+    const seal = this.add.graphics().setName('recap-outcome-seal');
+    const sx = 432, sy = -156;
+    seal.fillStyle(0x050b12, 0.92).fillCircle(sx, sy, 32);
+    seal.lineStyle(2.2, accent, 0.92).strokeCircle(sx, sy, 32);
+    seal.lineStyle(1, accent, 0.48).strokeCircle(sx, sy, 26);
+    if (win) {
+      for (let i = 0; i < 8; i += 1) {
+        const a = (i / 8) * Math.PI * 2;
+        seal.lineStyle(1.4, 0xffe6a3, 0.55)
+          .lineBetween(sx + Math.cos(a) * 27, sy + Math.sin(a) * 27, sx + Math.cos(a) * 31, sy + Math.sin(a) * 31);
+      }
+      const bird = birdTexture(this);
+      card.add([seal,
+        this.add.image(sx, sy - 4, bird).setScale(0.68).setTint(0xffe6a3),
+        this.add.image(sx - 10, sy + 7, bird).setScale(0.46).setTint(0xf2c96b),
+        this.add.image(sx + 10, sy + 7, bird).setScale(0.46).setTint(0xf2c96b),
+      ]);
+    } else {
+      seal.lineStyle(2.2, 0xff9a86, 0.85)
+        .lineBetween(sx - 14, sy - 11, sx + 14, sy + 11)
+        .lineBetween(sx - 9, sy + 13, sx + 11, sy - 13);
+      card.add(seal);
+    }
+
+    const spark = this.add.graphics().setName('recap-sparkline');
+    const stops = Math.max(4, Math.min(14, (summary.path?.length ?? 0) + 1));
+    const endShare = Math.max(0, Math.min(1, (summary.currentCohesion ?? (win ? 56 : 0)) / Math.max(1, summary.maxCohesion || 70)));
+    const x0 = 112, x1 = 264, yBase = 226, spanH = 26;
+    spark.lineStyle(1, LINE, 0.65).lineBetween(x0, yBase, x1, yBase);
+    const pts: Array<[number, number]> = [];
+    for (let i = 0; i < stops; i += 1) {
+      const u = i / (stops - 1);
+      const jitter = i === 0 ? 0 : i === stops - 1 ? 0 : (hash01(i * 31 + summary.seed.length) - 0.45) * 0.22;
+      const share = clamp01((1 - u) * 0.94 + u * endShare + jitter);
+      pts.push([x0 + (x1 - x0) * u, yBase - share * spanH]);
+    }
+    spark.lineStyle(2, win ? 0x7ee2a8 : 0xff9a86, 0.88);
+    pts.slice(1).forEach(([px, py], idx) => spark.lineBetween(pts[idx][0], pts[idx][1], px, py));
+    const lastPt = pts[pts.length - 1];
+    spark.fillStyle(win ? 0xffe6a3 : 0xff9a86, 1).fillCircle(lastPt[0], lastPt[1], 3.2);
+    card.add(spark);
 
     // The wordmark makes the saved picture stand on its own.
     if (this.textures.exists('title-bird') && this.textures.exists('title-squad')) {

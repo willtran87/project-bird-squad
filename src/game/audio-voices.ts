@@ -16,6 +16,8 @@ export type SynthContext = {
   master: GainNode;
   /** Lane volume (effects or voices) already multiplied by the cue intensity. */
   sfxVolume: number;
+  /** Spatial stereo pan bias (-1..1) inherited by voices that do not set an explicit pan. */
+  defaultPan?: number;
 };
 
 export function tone(
@@ -31,16 +33,17 @@ export function tone(
   const { ctx, master, sfxVolume } = audio;
   const osc = ctx.createOscillator();
   const gain = ctx.createGain();
-  const panner = 'StereoPannerNode' in window ? ctx.createStereoPanner() : undefined;
+  const panner = typeof window !== 'undefined' && 'StereoPannerNode' in window && typeof ctx.createStereoPanner === 'function' ? ctx.createStereoPanner() : undefined;
   const now = ctx.currentTime + at;
+  const stereo = clamp(pan + (audio.defaultPan ?? 0), -1, 1);
   osc.type = type;
   osc.frequency.setValueAtTime(Math.max(1, startFreq), now);
   osc.frequency.exponentialRampToValueAtTime(Math.max(1, endFreq), now + duration);
   gain.gain.setValueAtTime(0.0001, now);
   gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, volume * sfxVolume), now + Math.min(0.012, duration / 3));
   gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-  if (panner) {
-    panner.pan.setValueAtTime(clamp(pan, -1, 1), now);
+  if (panner && stereo) {
+    panner.pan.setValueAtTime(stereo, now);
     osc.connect(gain);
     gain.connect(panner);
     panner.connect(master);
@@ -67,6 +70,7 @@ export function noise(
   at = 0,
   q = 1.8,
   filterType: BiquadFilterType = 'bandpass',
+  pan = 0,
 ) {
   const { ctx, master, sfxVolume } = audio;
   const sampleCount = Math.max(1, Math.floor(ctx.sampleRate * duration));
@@ -77,6 +81,8 @@ export function noise(
   source.buffer = buffer;
   const filter = ctx.createBiquadFilter();
   const now = ctx.currentTime + at;
+  const stereo = clamp(pan + (audio.defaultPan ?? 0), -1, 1);
+  const panner = stereo && typeof window !== 'undefined' && 'StereoPannerNode' in window && typeof ctx.createStereoPanner === 'function' ? ctx.createStereoPanner() : undefined;
   filter.type = filterType;
   filter.frequency.setValueAtTime(filterFreq, now);
   filter.Q.setValueAtTime(q, now);
@@ -85,10 +91,16 @@ export function noise(
   gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
   source.connect(filter);
   filter.connect(gain);
-  gain.connect(master);
+  if (panner) {
+    panner.pan.setValueAtTime(stereo, now);
+    gain.connect(panner);
+    panner.connect(master);
+  } else {
+    gain.connect(master);
+  }
   source.start(now);
   source.stop(now + duration + 0.02);
-  source.onended = () => { source.disconnect(); filter.disconnect(); gain.disconnect(); };
+  source.onended = () => { source.disconnect(); filter.disconnect(); gain.disconnect(); panner?.disconnect(); };
 }
 
 // ------------------------------------------------------------------- interface
@@ -290,6 +302,12 @@ export interface AudioEventVolumes {
   voice: number;
 }
 
+/** Whisper-soft tarot cardstock brush as the pointer fans across hand slots. */
+export function paperBrush(a: SynthContext, pitch = 1) {
+  noise(a, 0.022, 3400 * pitch, 0.0065, 0, 2.2);
+  tone(a, 740 * pitch, 920 * pitch, 0.024, 'sine', 0.0038);
+}
+
 /** Plays one typed event. Returns false when the budget drops it or the event is silent. */
 export function playAudioEvent<E extends BirdAudioEvent>(
   ctx: AudioContext,
@@ -301,7 +319,7 @@ export function playAudioEvent<E extends BirdAudioEvent>(
   const data = (detail ?? {}) as Partial<
     BirdAudioEventMap['card.play'] & BirdAudioEventMap['hit.impact'] & BirdAudioEventMap['count.tick']
     & BirdAudioEventMap['material.tap'] & BirdAudioEventMap['voice.leader'] & BirdAudioEventMap['stinger.play']
-    & BirdAudioEventMap['battle.enter'] & BirdAudioEventMap['card.draw']
+    & BirdAudioEventMap['battle.enter'] & BirdAudioEventMap['card.draw'] & BirdAudioEventMap['card.hover']
   >;
   const state = voiceState(ctx);
   const nowMs = ctx.currentTime * 1000;
@@ -313,13 +331,23 @@ export function playAudioEvent<E extends BirdAudioEvent>(
   }
   if (!budgetFor(ctx).accepts(event, nowMs)) return false;
   const level = clamp(data.intensity ?? (data.count ? 0.72 + data.count * 0.08 : 1), 0.45, 1.8);
-  const sfx: SynthContext = { ctx, master, sfxVolume: volumes.sfx * level };
-  const voice: SynthContext = { ctx, master, sfxVolume: volumes.voice * level };
+  const autoPan = data.pan ?? (event === 'card.play' ? -0.18
+    : event === 'hit.impact' ? (data.target === 'flock' ? -0.24 : 0.24)
+      : event === 'card.draw' ? -0.32 : event === 'card.discard' ? 0.32 : 0);
+  const sfx: SynthContext = { ctx, master, sfxVolume: volumes.sfx * level, defaultPan: autoPan };
+  const voice: SynthContext = { ctx, master, sfxVolume: volumes.voice * level, defaultPan: autoPan };
   switch (event) {
     case 'ui.click': uiClick(sfx); break;
     case 'ui.confirm': uiConfirm(sfx); break;
     case 'ui.cancel': uiCancel(sfx); break;
     case 'card.draw': paperDraw(sfx); break;
+    case 'card.hover': {
+      const idx = Math.max(0, data.index ?? 0), total = Math.max(1, data.total ?? 5);
+      const pitch = Math.pow(2, ((idx / Math.max(1, total - 1)) * 5 - 2) / 12);
+      sfx.defaultPan = data.pan ?? ((idx / Math.max(1, total - 1)) - 0.5) * 0.36;
+      paperBrush(sfx, pitch);
+      break;
+    }
     case 'card.discard': paperDiscard(sfx); break;
     case 'card.play': {
       const pitch = pitchLadderRatio(state.ladder.next(nowMs));
@@ -335,11 +363,17 @@ export function playAudioEvent<E extends BirdAudioEvent>(
     case 'material.tap': materialTap(sfx, data.material ?? 'paper'); break;
     case 'voice.suit': if (data.suit) birdCall(voice, SUIT_CALLS[data.suit]); break;
     case 'voice.leader': birdCall(voice, leaderCall(data.leader ?? '')); break;
-    case 'hit.impact':
+    case 'hit.impact': {
+      const rapid = nowMs > 0 && nowMs - state.impactAtMs > 8 && nowMs - state.impactAtMs < 290;
+      const streak = rapid ? Math.min(4, ((state as { rapidHits?: number }).rapidHits ?? 0) + 1) : 0;
+      (state as { rapidHits?: number }).rapidHits = streak;
       state.impactAtMs = nowMs;
-      impact(sfx, impactScale(data.damage ?? 0, data.maxHp ?? 0, data.lethal), data.lethal);
+      const baseScale = impactScale(data.damage ?? 0, data.maxHp ?? 0, data.lethal);
+      const scale = streak > 0 ? { ...baseScale, bodyHz: baseScale.bodyHz * Math.pow(2, (streak * 1.5) / 12) } : baseScale;
+      impact(sfx, scale, data.lethal);
       if (data.coverBroke) coverBreak(sfx);
       break;
+    }
     case 'cover.absorb': coverAbsorb(sfx); break;
     case 'cover.break': coverBreak(sfx); break;
     case 'count.tick': {

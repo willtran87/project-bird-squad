@@ -6,6 +6,7 @@ import { UI_TYPE } from '../theme';
 import { renderFocusedBuildRead, renderRewardInspectButton, renderRewardSkipCommand, renderWaymarkRewardChoice as renderWaymark } from '../reward-card-inspection';
 import { boundedRewardText, renderRewardCardFace, rewardDecisionPreviewLabel } from './reward-card-face';
 import { addRarityFrame, rarityOfCard } from './card-objects';
+import type { Card } from '../shared/runtime-types';
 
 export type RewardCeremonyKind = 'card' | 'upgrade' | 'waymark';
 export type RewardNeedRank = 'low' | 'steady' | 'strong';
@@ -97,7 +98,7 @@ export interface RewardCeremonyRenderContext {
   deckNeeds?: RewardDeckNeedView;
   cards?: RewardCardView[];
   waymarks?: RewardWaymarkView[];
-  waymarkBuildCards?: any[];
+  waymarkBuildCards?: Card[];
   waymarkSupplyCount?: number;
   skip?: {
     scrap: number;
@@ -121,77 +122,30 @@ function addSpotlight(context: RewardCeremonyRenderContext, x: number, y: number
   const { scene, textures, reducedMotion, leanEffects } = context;
   if (!scene.textures.exists(textures.choiceSpotlight)) return undefined;
   setTextureFilter(scene.textures.get(textures.choiceSpotlight), Phaser.Textures.FilterMode.LINEAR);
-  const spotlight = scene.add.image(x, y, textures.choiceSpotlight)
-    .setDisplaySize(width, height)
-    .setAlpha(reducedMotion ? Math.min(alpha, 0.14) : alpha)
-    .setDepth(-8);
+  const s = scene.add.image(x, y, textures.choiceSpotlight).setDisplaySize(width, height).setAlpha(reducedMotion ? Math.min(alpha, 0.14) : alpha).setDepth(-8);
   if (!reducedMotion && !leanEffects) {
-    scene.tweens.add({
-      targets: spotlight,
-      alpha: alpha * 0.58,
-      scaleX: spotlight.scaleX * 1.015,
-      scaleY: spotlight.scaleY * 1.015,
-      y: y - 3,
-      duration: 1480,
-      yoyo: true,
-      repeat: -1,
-      ease: 'Sine.easeInOut'
-    });
+    scene.tweens.add({ targets: s, alpha: alpha * 0.58, scaleX: s.scaleX * 1.015, scaleY: s.scaleY * 1.015, y: y - 3, duration: 1480, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
   }
-  return spotlight;
+  return s;
 }
 
-function addGlowBurst(
-  context: RewardCeremonyRenderContext,
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-  alphaValue: number,
-  particleBurst: boolean
-) {
+function addGlowBurst(context: RewardCeremonyRenderContext, x: number, y: number, width: number, height: number, alphaValue: number, particleBurst: boolean) {
   const { scene, textures, reducedMotion, leanEffects } = context;
   if (!scene.textures.exists(textures.choiceGlowBurst)) return { objects: [] as Phaser.GameObjects.GameObject[], burst: 0 };
   setTextureFilter(scene.textures.get(textures.choiceGlowBurst), Phaser.Textures.FilterMode.LINEAR);
-  const animateDecor = !reducedMotion && !leanEffects;
   const alpha = reducedMotion ? Math.min(alphaValue, 0.16) : alphaValue;
-  const objects: Phaser.GameObjects.GameObject[] = [];
-  const glow = scene.add.image(x, y, textures.choiceGlowBurst)
-    .setDisplaySize(width, height)
-    .setAlpha(alpha)
-    .setBlendMode(Phaser.BlendModes.ADD)
-    .setName('reward-choice-glow-burst');
-  objects.push(glow);
-  if (!animateDecor) return { objects, burst: 0 };
-  scene.tweens.add({
-    targets: glow,
-    alpha: alpha * 0.54,
-    scaleX: glow.scaleX * 1.035,
-    scaleY: glow.scaleY * 1.035,
-    angle: 6,
-    duration: 1420,
-    yoyo: true,
-    repeat: -1,
-    ease: 'Sine.easeInOut'
-  });
+  const glow = scene.add.image(x, y, textures.choiceGlowBurst).setDisplaySize(width, height).setAlpha(alpha).setBlendMode(Phaser.BlendModes.ADD).setName('reward-choice-glow-burst');
+  const objects: Phaser.GameObjects.GameObject[] = [glow];
+  if (reducedMotion || leanEffects) return { objects, burst: 0 };
+  scene.tweens.add({ targets: glow, alpha: alpha * 0.54, scaleX: glow.scaleX * 1.035, scaleY: glow.scaleY * 1.035, angle: 6, duration: 1420, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
   if (!particleBurst) return { objects, burst: 0 };
   const emitter = scene.add.particles(x, y, textures.choiceGlowBurst, {
-    emitting: false,
-    frequency: -1,
-    lifespan: { min: 460, max: 820 },
-    speed: { min: 10, max: 42 },
-    angle: { min: 0, max: 360 },
-    scale: { start: 0.055, end: 0.01, ease: 'Cubic.easeOut' },
-    alpha: { start: 0.34, end: 0, ease: 'Cubic.easeIn' },
-    rotate: { min: -34, max: 34 },
-    blendMode: Phaser.BlendModes.ADD,
-    maxParticles: 6,
-    reserve: 6
+    emitting: false, lifespan: { min: 460, max: 820 }, speed: { min: 10, max: 42 }, angle: { min: 0, max: 360 },
+    scale: { start: 0.055, end: 0.01, ease: 'Cubic.easeOut' }, alpha: { start: 0.34, end: 0, ease: 'Cubic.easeIn' },
+    rotate: { min: -34, max: 34 }, blendMode: Phaser.BlendModes.ADD, maxParticles: 6, reserve: 6,
   });
   emitter.explode(6);
-  scene.time.delayedCall(900, () => {
-    if (emitter.active) emitter.destroy();
-  });
+  scene.time.delayedCall(900, () => { if (emitter.active) emitter.destroy(); });
   objects.push(emitter);
   return { objects, burst: 1 };
 }

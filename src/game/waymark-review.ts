@@ -1,9 +1,10 @@
 import { setTextureFilter } from './texture-filter';
 import Phaser from 'phaser';
-import { addRouteWaymarkScrollRailFrame, controlBindingLabel, playUiSound } from '../main';
+import { addRouteWaymarkScrollRailFrame, controlBindingLabel, playUiSound } from './shared/runtime-bridge';
 import { decisionButton, decisionExcerpt, decisionText } from './decision-surface';
 import { bindChoiceHint } from './choice-input-hints';
 import { itemKeywordSections } from './keyword-definitions';
+import type { BattleWaymarkSceneHost, WaymarkSceneHost } from './shared/scene-hosts';
 
 export interface SceneWaymarkReviewEntry {
   id: string; name: string; meta: string; trigger: string; description: string;
@@ -21,25 +22,26 @@ export interface SceneWaymarkDrawerView extends Omit<SceneWaymarkReviewView, 'se
 
 type Reading = { page: number; total: number; headings: string[]; bodies: string[] };
 const positions = new WeakMap<Phaser.Scene, { key: string; page: number }>();
-const blocked = (scene: any) => !scene.waymarkDrawerOpen || scene.pauseOverlayOpen || scene.settingsOverlayOpen;
-const readerPanel = (scene: any) => scene.root?.getByName('route-waymark-review-panel')
+const blocked = (scene: WaymarkSceneHost) => !scene.waymarkDrawerOpen || Boolean(scene.pauseOverlayOpen) || Boolean(scene.settingsOverlayOpen);
+const readerPanel = (scene: WaymarkSceneHost) => scene.root?.getByName('route-waymark-review-panel')
   ?? scene.children.getByName('route-waymark-review-panel');
 const text = (scene: Phaser.Scene, x: number, y: number, value: string, width: number, size = 18, color = '#dce8f2') =>
   decisionText(scene, x, y, value, width, size, color);
 
 function art(scene: Phaser.Scene, entry: SceneWaymarkReviewEntry, x: number, y: number, size: number) {
+  scene.events.emit('waymark-curio', entry.accent, x, y, size);
   if (entry.artKey && scene.textures.exists(entry.artKey)) {
     setTextureFilter(scene.textures.get(entry.artKey), Phaser.Textures.FilterMode.LINEAR);
     scene.add.image(x, y, entry.artKey).setDisplaySize(size, size).setName('route-waymark-review-art');
   } else text(scene, x, y, entry.glyph, size, 22, '#ffe1a3').setOrigin(0.5);
 }
 
-export function changeWaymarkPage(scene: Phaser.Scene, delta: number) {
+export function changeWaymarkPage(scene: WaymarkSceneHost, delta: number) {
   if (blocked(scene)) return;
   readerPanel(scene)?.getData('turnRulesPage')?.(delta);
 }
 
-export function handleWaymarkWheel(scene: Phaser.Scene, pointer: Phaser.Input.Pointer, delta: number) {
+export function handleWaymarkWheel(scene: WaymarkSceneHost, pointer: Phaser.Input.Pointer, delta: number) {
   const panel = readerPanel(scene) as Phaser.GameObjects.Rectangle | null;
   const world = document.documentElement.dataset.layout === 'compact';
   if (!panel?.getBounds().contains(world ? pointer.worldX : pointer.x, world ? pointer.worldY : pointer.y)) return false;
@@ -47,11 +49,12 @@ export function handleWaymarkWheel(scene: Phaser.Scene, pointer: Phaser.Input.Po
   return true;
 }
 
-export function renderSceneWaymarkReview(scene: Phaser.Scene, view: SceneWaymarkReviewView) {
+export function renderSceneWaymarkReview(scene: WaymarkSceneHost, view: SceneWaymarkReviewView) {
   const comparing = Boolean(view.pinned && view.pinned.id !== view.selected.id);
   const entries = comparing ? [view.pinned!, view.selected] : [view.selected];
   const panel = scene.add.rectangle(640, 511, 1008, 256, 0x070d15, 0.98)
     .setStrokeStyle(1, 0xc9a6ff, 0.4).setName('route-waymark-review-panel');
+  if (comparing) scene.add.rectangle(636, 488, 1, 184, 0xc9a6ff, 0.28).setName('route-waymark-compare-divider');
   const key = entries.map(e => e.id).join('|');
   let position = positions.get(scene);
   if (!position || position.key !== key) { position = { key, page: 0 }; positions.set(scene, position); }
@@ -113,21 +116,21 @@ export function renderSceneWaymarkReview(scene: Phaser.Scene, view: SceneWaymark
     label.setText(`${position!.page + 1} / ${pages.length}`);
     panel.setData('reading', { page: position!.page + 1, total: pages.length,
       headings: entries.map(e => `${e.name} · ${page.heading}`), bodies: page.bodies } satisfies Reading);
-    if (delta) (scene as any).updateTextState?.();
+    if (delta) scene.updateTextState?.();
   };
   decisionButton(scene, 392, 601, 230, '← Previous', 'route-waymark-reader-previous', () => show(-1));
   decisionButton(scene, 880, 601, 230, 'Next →', 'route-waymark-reader-next', () => show(1));
   panel.setData('turnRulesPage', show); show(0);
 }
 
-export function renderSceneWaymarkDrawer(scene: Phaser.Scene, view: SceneWaymarkDrawerView, target?: Phaser.GameObjects.Container) {
+export function renderSceneWaymarkDrawer(scene: WaymarkSceneHost, view: SceneWaymarkDrawerView, target?: Phaser.GameObjects.Container) {
   const previous = target ? new Set(scene.children.list) : undefined;
   renderDrawer(scene, view);
   // Combat owns all drawer objects through its root; route owns its display list.
   if (target) target.add(scene.children.list.filter(object => !previous!.has(object)));
 }
 
-function renderDrawer(scene: Phaser.Scene, view: SceneWaymarkDrawerView) {
+function renderDrawer(scene: WaymarkSceneHost, view: SceneWaymarkDrawerView) {
   scene.add.rectangle(640, 360, 1280, 720, 0x020409, 0.88).setInteractive();
   scene.add.rectangle(640, 384, 1060, 618, 0x0b121d, 1)
     .setStrokeStyle(1, 0x8874a9, 0.7).setName('route-waymark-drawer-panel');
@@ -187,7 +190,7 @@ const battles = new WeakMap<Phaser.Scene, BattleReading>();
 
 export function resetBattleWaymarks(scene: Phaser.Scene) { battles.delete(scene); positions.delete(scene); }
 
-export function battleWaymarkAction(scene: any, action: 'choose' | 'pin' | 'page', delta = 1) {
+export function battleWaymarkAction(scene: BattleWaymarkSceneHost, action: 'choose' | 'pin' | 'page', delta = 1) {
   if (blocked(scene)) return;
   if (action === 'page') { changeWaymarkPage(scene, delta); return; }
   const state = battles.get(scene);
@@ -202,7 +205,7 @@ export function battleWaymarkAction(scene: any, action: 'choose' | 'pin' | 'page
   playUiSound('confirm'); scene.requestBattleRender();
 }
 
-export function battleWaymarkReading(scene: any) {
+export function battleWaymarkReading(scene: WaymarkSceneHost & { waymarkDrawerScroll: number }) {
   const state = battles.get(scene);
   if (!scene.waymarkDrawerOpen || !state) return undefined;
   const entry = (id?: string) => {
@@ -221,7 +224,7 @@ export function battleWaymarkReading(scene: any) {
     controls: { select: 'Arrow keys / Tab / pointer', pin: controlBindingLabel('roost'), pinController: 'X', close: controlBindingLabel('back') } };
 }
 
-export function renderBattleWaymarks(scene: any, entries: SceneWaymarkReviewEntry[], onClose: () => void) {
+export function renderBattleWaymarks(scene: BattleWaymarkSceneHost, entries: SceneWaymarkReviewEntry[], onClose: () => void) {
   let state = battles.get(scene);
   if (!state) { state = { entries }; battles.set(scene, state); }
   state.entries = entries;

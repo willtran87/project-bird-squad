@@ -5,6 +5,11 @@ import { fitTextExcerpt } from '../text-excerpt';
 import { addRarityFrame, handFaceInfo } from './card-objects';
 import { bindChoiceHint } from '../choice-input-hints';
 import { controlBindingLabel } from '../input-bindings';
+import { prefersReducedMotion, birdAudio } from '../shared/runtime-bridge';
+import { addSuitWatermark } from '../world-glyphs';
+
+const prevZoneTabX = new WeakMap<Phaser.Scene, number>();
+const lastInspectSoundAt = new WeakMap<Phaser.Scene, number>();
 
 export type BattleInspectMode = 'deck' | 'draw' | 'discard' | 'cleared';
 
@@ -100,7 +105,16 @@ function renderZoneCount(
     fontStyle: context.boldFontStyle,
     color: '#ffffff',
   }).setOrigin(0.5).setName(`combat-pile-zone-${mode}-label`));
-  if (active) context.target.add(context.scene.add.rectangle(x, y + 26, 212, 3, 0x8df4ff, 1));
+  if (active) {
+    const bar = context.scene.add.rectangle(x, y + 26, 212, 3, 0x8df4ff, 1);
+    const prev = prevZoneTabX.get(context.scene);
+    prevZoneTabX.set(context.scene, x);
+    if (prev !== undefined && prev !== x && !prefersReducedMotion()) {
+      bar.setX(prev);
+      context.scene.tweens.add({ targets: bar, x, duration: 115, ease: 'Cubic.easeOut' });
+    }
+    context.target.add(bar);
+  }
   const hit = context.scene.add.rectangle(x, y, 236, MIN_SUPPORTED_TOUCH_TARGET, 0x020409, 0.001)
     .setInteractive({ useHandCursor: true })
     .setName(`combat-pile-zone-${mode}-hit`)
@@ -205,11 +219,43 @@ function renderRow(context: BattleInspectRenderContext, card: BattleInspectCardV
 }
 
 
+function attachTilt(scene: Phaser.Scene, obj: Phaser.GameObjects.GameObject & { x: number; y: number; scaleX: number; scaleY: number; rotation: number }) {
+  const g = obj as unknown as Record<string, unknown>;
+  for (const m of ['renderWebGLStep', 'renderCanvas'] as const) {
+    const base = g[m] as ((...args: unknown[]) => unknown) | undefined;
+    if (typeof base !== 'function') continue;
+    g[m] = function (this: unknown, ...args: unknown[]) {
+      if (prefersReducedMotion()) return base.apply(this, args);
+      const p = scene.input?.activePointer;
+      if (!p || Math.abs(p.worldX - DETAIL.artX) > DETAIL.artW * 0.56 || Math.abs(p.worldY - DETAIL.artY) > DETAIL.artH * 0.54) {
+        return base.apply(this, args);
+      }
+      const nx = (p.worldX - DETAIL.artX) / (DETAIL.artW * 0.5), ny = (p.worldY - DETAIL.artY) / (DETAIL.artH * 0.5);
+      const ox = obj.x, oy = obj.y, sx = obj.scaleX, sy = obj.scaleY, or = obj.rotation;
+      obj.x = ox - nx * 2; obj.y = oy - 3 - ny * 1.5;
+      obj.scaleX = sx * (1.02 - Math.abs(nx) * 0.014); obj.scaleY = sy * (1.02 - Math.abs(ny) * 0.01);
+      obj.rotation = or + nx * 0.026;
+      try { return base.apply(this, args); } finally { obj.x = ox; obj.y = oy; obj.scaleX = sx; obj.scaleY = sy; obj.rotation = or; }
+    };
+  }
+}
+
 function renderCardArt(context: BattleInspectRenderContext, card: BattleInspectCardView) {
+  if (context.mode === 'cleared' && !prefersReducedMotion()) {
+    const ash = context.scene.add.graphics().setName('combat-pile-cleared-embers').setBlendMode(Phaser.BlendModes.ADD);
+    for (let i = 0; i < 7; i += 1) {
+      ash.fillStyle(i % 2 ? 0xc98bff : 0xffb8e0, 0.34).fillCircle(DETAIL.artX - 88 + i * 29, DETAIL.artY - 140 + (i * 47) % 260, 2.6);
+    }
+    context.target.add(ash);
+  }
   paintCardArt(context, card);
   // Pile cards wear the same rarity frame as the hand and reward faces.
-  context.target.add(addRarityFrame(context.scene, DETAIL.artX, DETAIL.artY, DETAIL.artW + 12, DETAIL.artH + 12,
-    handFaceInfo(context.scene, card.id).rarity, { name: 'combat-pile-card-rarity' }));
+  const frame = addRarityFrame(context.scene, DETAIL.artX, DETAIL.artY, DETAIL.artW + 12, DETAIL.artH + 12,
+    handFaceInfo(context.scene, card.id).rarity, { name: 'combat-pile-card-rarity' });
+  context.target.add(frame);
+  frame.forEach(part => attachTilt(context.scene, part as Phaser.GameObjects.GameObject & { x: number; y: number; scaleX: number; scaleY: number; rotation: number }));
+  const art = context.target.getByName('combat-pile-card-art') as (Phaser.GameObjects.Image & { x: number; y: number; scaleX: number; scaleY: number; rotation: number }) | null;
+  if (art) attachTilt(context.scene, art);
 }
 
 function paintCardArt(context: BattleInspectRenderContext, card: BattleInspectCardView) {
@@ -238,6 +284,8 @@ function paintCardArt(context: BattleInspectRenderContext, card: BattleInspectCa
 function renderDetail(context: BattleInspectRenderContext, card: BattleInspectCardView) {
   // The canonical card frame belongs to the artwork, not a second UI frame.
   renderCardArt(context, card);
+  const wm = addSuitWatermark(context.scene, card.id, DETAIL.textX + DETAIL.textW / 2, 412, 136, 0.06);
+  if (wm) context.target.add(wm);
   const text = (y: number, value: string, size: number, color = '#dce8f2', name = '') => {
     const object = context.scene.add.text(DETAIL.textX, y, value, {
       fontFamily: context.fontFamily, fontSize: size + 'px', resolution: 2, color,
@@ -276,6 +324,11 @@ function renderDetail(context: BattleInspectRenderContext, card: BattleInspectCa
 
 
 export function renderBattleInspect(context: BattleInspectRenderContext) {
+  const now = context.scene.time.now;
+  if (now - (lastInspectSoundAt.get(context.scene) ?? -1e6) > 650) {
+    lastInspectSoundAt.set(context.scene, now);
+    birdAudio.play('folioFan');
+  }
   context.target.add(context.scene.add.rectangle(context.width / 2, context.height / 2, context.width, context.height, 0x020409, 0.76)
     .setInteractive({ useHandCursor: false }));
   context.target.add(context.scene.add.rectangle(640, 360, 1060, 640, 0x070d15, 1)
@@ -290,6 +343,8 @@ export function renderBattleInspect(context: BattleInspectRenderContext) {
   const scroll = Phaser.Math.Clamp(context.scroll, 0, maxScroll);
   const selected = cards.find((card) => card.id === context.selectedCardId) ?? cards[0];
   cards.slice(scroll, scroll + context.visibleRows).forEach((card, index) => renderRow(context, card, index, selected?.id === card.id));
+  if (scroll > 0) context.target.add(context.scene.add.rectangle(290, 184, 312, 10, 0x03070e, 0.72));
+  if (scroll < maxScroll) context.target.add(context.scene.add.rectangle(290, 604, 312, 10, 0x03070e, 0.72));
   renderScrollButton(context, 486, 214, 'up', scroll > 0);
   renderScrollButton(context, 486, 610, 'down', scroll < maxScroll);
   const pageText = cards.length === 0

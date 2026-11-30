@@ -12,9 +12,12 @@ import { birdTexture, eachFrame, easeOut, motion, sceneNow } from './kit';
  */
 
 type Curve = Phaser.Curves.QuadraticBezier;
+interface SlipEdge { curve: Curve; kind: 'primary' | 'available' | 'secondary' }
 interface RouteLifeState {
   pulses: Phaser.GameObjects.Arc[];
   motes: Array<{ dot: Phaser.GameObjects.Arc; curve: Curve }>;
+  slipstream?: Phaser.GameObjects.Graphics;
+  slips: SlipEdge[];
   marker?: Phaser.GameObjects.Container;
   home: { x: number; y: number };
   curves: Map<string, Curve>;
@@ -44,7 +47,7 @@ function rim(node: Pick<RouteMapNodeView, 'x' | 'y' | 'radius'>, outside = 0) {
 function stateFor(scene: Phaser.Scene) {
   let state = states.get(scene);
   if (state) return state;
-  const created: RouteLifeState = { pulses: [], motes: [], home: { x: 0, y: 0 }, curves: new Map(), arrived: false, flying: false };
+  const created: RouteLifeState = { pulses: [], motes: [], slips: [], home: { x: 0, y: 0 }, curves: new Map(), arrived: false, flying: false };
   states.set(scene, created);
   eachFrame(scene, () => animate(scene, created), () => states.delete(scene));
   return created;
@@ -64,6 +67,7 @@ function animate(scene: Phaser.Scene, state: RouteLifeState) {
     const point = curve.getPoint(phase);
     dot.setPosition(point.x, point.y).setAlpha(Math.sin(Math.PI * phase) * 0.85);
   });
+  if (state.slipstream?.active) scene.events.emit('route-slipstream', state.slipstream, state.slips, now);
   const marker = state.marker;
   if (!marker?.active || state.flying) return;
   let { x, y } = state.home;
@@ -75,16 +79,21 @@ function animate(scene: Phaser.Scene, state: RouteLifeState) {
   }
   marker.setPosition(x, y + Math.sin(now / 520) * 3);
   const flap = 1 + 0.3 * Math.sin(now / 130);
-  marker.list.forEach((child, index) => {
-    if (index > 0) (child as Phaser.GameObjects.Image).scaleY = (child.getData('scale') as number) * flap;
+  marker.list.forEach((child) => {
+    const base = child.getData('scale') as number | undefined;
+    if (base) (child as Phaser.GameObjects.Image).scaleY = base * flap;
   });
 }
 
 function buildMarker(scene: Phaser.Scene, x: number, y: number) {
   const bird = birdTexture(scene);
   const marker = scene.add.container(x, y).setName('route-flock-marker');
-  marker.add(scene.add.circle(0, 0, 22, 0x06111a, 0.86).setStrokeStyle(2, 0xffe1a3, 0.9));
-  ([[6, 0, 0.82], [-11, -10, 0.6], [-11, 10, 0.6]] as const).forEach(([dx, dy, scale]) => {
+  marker.add([
+    scene.add.circle(0, 0, 27, 0xffe1a3, 0.14).setBlendMode(Phaser.BlendModes.ADD),
+    scene.add.circle(0, 0, 22, 0x06111a, 0.92).setStrokeStyle(2, 0xffe1a3, 0.92),
+    scene.add.circle(0, 0, 18, 0x000000, 0).setStrokeStyle(1, 0x8df4ff, 0.42),
+  ]);
+  ([[6, 0, 0.76], [-10, -9, 0.54], [-10, 9, 0.54]] as const).forEach(([dx, dy, scale]) => {
     marker.add(scene.add.image(dx, dy, bird).setScale(scale).setTint(0xfff3d0).setData('scale', scale));
   });
   return marker;
@@ -99,10 +108,11 @@ function renderLegend(context: RouteMapRendererContext) {
   const present = new Set(context.nodes.map(node => node.type));
   const rows = LEGEND.filter(([type]) => present.has(type));
   if (!rows.length) return;
-  const rowHeight = 40, left = 40, width = 122;
-  const top = Math.round(407 - (rows.length * rowHeight) / 2);
-  scene.add.rectangle(left + width / 2, top + (rows.length * rowHeight) / 2, width, rows.length * rowHeight + 16, 0x06111a, 0.78)
-    .setStrokeStyle(1, 0x49606d, 0.7).setName('route-legend');
+  const rowHeight = 40, left = 40, width = 122, h = rows.length * rowHeight;
+  const top = Math.round(407 - h / 2);
+  scene.add.rectangle(left + width / 2, top + h / 2, width, h + 16, 0x071420, 0.84)
+    .setStrokeStyle(1, 0x617d8e, 0.78).setName('route-legend');
+  scene.add.rectangle(left + width / 2, top - 6, width - 16, 1.5, 0xd8bc77, 0.62);
   rows.forEach(([type, label], index) => {
     const y = top + rowHeight * (index + 0.5);
     // The legend uses the crisp world signs: the painted medallions blur at this size.
@@ -122,8 +132,15 @@ export function renderRouteLifeUnder(context: RouteMapRendererContext, curves: M
   state.curves = curves;
   state.pulses = [];
   state.motes = [];
+  state.slips = [];
   renderLegend(context);
   if (mode !== 'full') return;
+  state.slipstream = scene.add.graphics().setName('route-slipstream').setBlendMode(Phaser.BlendModes.ADD);
+  context.edges.forEach((edge) => {
+    const kind = edge.primaryPreview ? 'primary' : edge.available ? 'available' : edge.secondaryPreview ? 'secondary' : undefined;
+    const curve = kind && curves.get(edgeCurveKey(edge.from, edge.to));
+    if (kind && curve) state.slips.push({ curve, kind });
+  });
   context.edges.filter(edge => edge.lit).slice(-8).forEach((edge) => {
     const curve = curves.get(edgeCurveKey(edge.from, edge.to));
     if (!curve) return;
@@ -141,6 +158,7 @@ export function renderRouteLifeUnder(context: RouteMapRendererContext, curves: M
 export function renderRouteLifeOver(context: RouteMapRendererContext) {
   const { scene } = context;
   const state = stateFor(scene);
+  if (motion() === 'full') scene.events.emit('route-medallions');
   const current = context.nodes.find(node => node.current);
   const entry = current ?? context.nodes.find(node => node.selectable) ?? context.nodes[0];
   if (!entry) return;
@@ -206,12 +224,15 @@ export function flyFlockMarker(scene: Phaser.Scene, to: Pick<RouteMapNodeView, '
       path.getPoint(t, point);
       marker.setPosition(point.x, point.y).setScale(1 + 0.3 * Math.sin(Math.PI * t));
       wake.clear();
-      for (let step = 0; step < 10; step += 1) {
-        const back = t - step * 0.035;
-        if (back <= 0) break;
-        path.getPoint(back, point);
-        wake.fillStyle(0xfff3d0, 0.5 * (1 - step / 10));
-        wake.fillCircle(point.x, point.y, 4 * (1 - step / 12));
+      let handled = false;
+      scene.events.emit('route-wake', wake, path, t, () => { handled = true; });
+      if (!handled) {
+        for (let step = 0; step < 8; step += 1) {
+          const back = t - step * 0.04;
+          if (back <= 0) break;
+          path.getPoint(back, point);
+          wake.fillStyle(0xfff3d0, 0.45 * (1 - step / 8)).fillCircle(point.x, point.y, 3.6 * (1 - step / 10));
+        }
       }
     },
     onComplete: () => { if (marker.active) marker.setData({ routeNodeId: to.id, perched: false }); },

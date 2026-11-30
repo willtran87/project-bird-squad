@@ -157,21 +157,27 @@ export function hash01(seed: number) {
 
 const BIRD = 'life-bird';
 
-/** A small gliding bird silhouette, drawn once: a shallow double-arc "M". */
+/** A sculpted gliding bird silhouette: swept tapered wings, head contour and forked tail. */
 export function birdTexture(scene: Phaser.Scene) {
   if (!scene.textures.exists(BIRD)) {
-    const canvas = scene.textures.createCanvas(BIRD, 40, 20);
-    const context = canvas?.getContext();
-    if (canvas && context) {
-      context.strokeStyle = '#ffffff';
-      context.lineWidth = 3;
-      context.lineCap = 'round';
-      context.lineJoin = 'round';
-      context.beginPath();
-      context.moveTo(3, 12);
-      context.quadraticCurveTo(11, 1, 20, 12);
-      context.quadraticCurveTo(29, 1, 37, 12);
-      context.stroke();
+    const canvas = scene.textures.createCanvas(BIRD, 40, 22);
+    const ctx = canvas?.getContext();
+    if (canvas && ctx) {
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(20, 10);
+      ctx.quadraticCurveTo(22, 11, 22.2, 13);
+      ctx.quadraticCurveTo(30, 2.5, 39.2, 9.5);
+      ctx.quadraticCurveTo(30.5, 6.8, 22, 15.6);
+      ctx.lineTo(22.4, 19.4);
+      ctx.lineTo(20, 17.6);
+      ctx.lineTo(17.6, 19.4);
+      ctx.lineTo(18, 15.6);
+      ctx.quadraticCurveTo(9.5, 6.8, 0.8, 9.5);
+      ctx.quadraticCurveTo(10, 2.5, 17.8, 13);
+      ctx.quadraticCurveTo(18, 11, 20, 10);
+      ctx.closePath();
+      ctx.fill();
       canvas.refresh();
     }
   }

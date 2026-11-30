@@ -49,6 +49,8 @@ export class CeremonyScene extends Phaser.Scene {
   private back?: Phaser.GameObjects.Container;
   private face?: Phaser.GameObjects.Container;
   private glow?: Phaser.GameObjects.Rectangle;
+  private halo?: Phaser.GameObjects.Graphics;
+  private veil?: [Phaser.GameObjects.Rectangle, Phaser.GameObjects.Rectangle];
 
   constructor() {
     super('CeremonyScene');
@@ -132,6 +134,12 @@ export class CeremonyScene extends Phaser.Scene {
     const last = this.index === this.reveals.length - 1;
 
     const kicker = label(this, W / 2, 44, reveal.kicker, 21, C.gold, 'bold').setOrigin(0.5, 0).setLetterSpacing(5).setName('ceremony-kicker');
+    const g = this.halo = this.add.graphics({ x: CARD_X, y: CARD_Y }).setBlendMode(Phaser.BlendModes.ADD).setName('ceremony-sigil-halo');
+    g.lineStyle(1.4, accent, 0.26).strokeCircle(0, 0, 232).strokeCircle(0, 0, 198);
+    for (let i = 0; i < 8; i += 1) {
+      const a = i * 0.7854, r1 = i % 2 ? 222 : 244;
+      g.lineBetween(Math.cos(a) * 198, Math.sin(a) * 198, Math.cos(a) * r1, Math.sin(a) * r1);
+    }
     this.glow = this.add.rectangle(CARD_X, CARD_Y, CARD_W + 36, CARD_H + 36, accent, 0).setBlendMode(Phaser.BlendModes.ADD);
     this.back = this.add.container(CARD_X, CARD_Y, [
       this.add.rectangle(0, 0, CARD_W, CARD_H, 0x101c28).setStrokeStyle(2, 0xd6b66f, 0.7),
@@ -140,12 +148,14 @@ export class CeremonyScene extends Phaser.Scene {
     ]).setName('ceremony-card-back');
     this.face = this.add.container(CARD_X, CARD_Y).setName('ceremony-card-face').setData('kind', reveal.kind).setData('id', reveal.id);
     this.buildFace(this.face, reveal, accent);
+    const curtain = (x: number) => this.add.rectangle(x, H / 2, W * 0.52, H, 0x030710, 0.55).setName('ceremony-curtain');
+    this.veil = [curtain(W * 0.25), curtain(W * 0.75)];
     const title = display(this, W / 2, 522, reveal.title, 40).setOrigin(0.5, 0).setName('ceremony-title');
     const why = label(this, W / 2, 582, reveal.why, 21, C.soft).setOrigin(0.5, 0).setAlign('center')
       .setWordWrapWidth(1040, true).setLineSpacing(4).setName('ceremony-why');
     const hint = label(this, W / 2, 676, `${this.index + 1} of ${this.reveals.length}   ·   Any key or click: ${last ? 'done' : 'next'}`
       + `${last ? '' : '   ·   Esc: skip all'}`, 20, C.muted).setOrigin(0.5).setName('ceremony-hint');
-    this.parts = [kicker, this.glow, this.back, this.face, title, why, hint];
+    this.parts = [g, this.glow, this.back, this.face, ...this.veil, kicker, title, why, hint];
 
     announceScreenReader(`${reveal.kicker}: ${reveal.title}. ${reveal.why} ${this.index + 1} of ${this.reveals.length}. Any key continues.`);
     this.shownAt = sceneNow(this);
@@ -162,10 +172,11 @@ export class CeremonyScene extends Phaser.Scene {
     if (reveal.kind === 'achievement') {
       face.add([
         this.add.rectangle(0, 0, CARD_W - 28, CARD_H - 28, accent, 0.08).setStrokeStyle(1, accent, 0.4),
-        this.add.circle(0, -36, 94, 0x101c28).setStrokeStyle(3, accent, 0.9),
-        this.add.star(0, -36, 5, 30, 68, accent, 0.95),
+        this.add.circle(0, -36, 94, 0x101c28).setStrokeStyle(2.5, accent, 0.9),
+        this.add.star(0, -36, 8, 22, 72, accent, 0.95),
         label(this, 0, 104, 'Earned', 20, C.gold, 'bold').setOrigin(0.5).setLetterSpacing(3),
       ]);
+      this.events.emit('ceremony-face', face, accent);
       return;
     }
     const asset = reveal.kind === 'leader' ? leaderPortrait(reveal.id) : cardArt(reveal.id);
@@ -194,10 +205,18 @@ export class CeremonyScene extends Phaser.Scene {
     const t = motion() === 'full' ? clamp01((sceneNow(this) - this.shownAt) / paced(FLIP_MS)) : 1;
     const turn = easeOut(t);
     this.flipped = turn >= 0.5;
-    this.back.setVisible(turn < 0.5).setScale(Math.max(0.02, 1 - turn * 2), 1);
+    const arcY = CARD_Y - 10 * Math.sin(Math.PI * turn);
+    this.back.setVisible(turn < 0.5).setY(arcY).setScale(Math.max(0.02, 1 - turn * 2), 1);
     // A small lift as the face lands.
     const lift = 1 + 0.06 * Math.sin(Math.PI * clamp01((turn - 0.5) * 2));
-    this.face.setVisible(turn >= 0.5).setScale(Math.max(0.02, turn * 2 - 1) * lift, lift);
-    this.glow?.setAlpha(motion() === 'full' ? 0.22 * Math.sin(Math.PI * clamp01((sceneNow(this) - this.shownAt) / paced(FLIP_MS * 2.2))) : 0);
+    this.face.setVisible(turn >= 0.5).setY(arcY).setScale(Math.max(0.02, turn * 2 - 1) * lift, lift);
+    const dt = sceneNow(this) - this.shownAt, full = motion() === 'full';
+    this.glow?.setAlpha(full ? 0.22 * Math.sin(Math.PI * clamp01(dt / paced(FLIP_MS * 2.2))) : 0);
+    if (this.halo?.active) this.halo.setRotation(full ? dt * 0.00022 : 0).setAlpha(0.35 + 0.45 * turn);
+    if (this.veil) {
+      const p = full ? easeOut(clamp01(dt / paced(360))) : 1;
+      this.veil[0].setX(W * (0.25 - p * 0.54)).setAlpha(0.55 * (1 - p));
+      this.veil[1].setX(W * (0.75 + p * 0.54)).setAlpha(0.55 * (1 - p));
+    }
   }
 }

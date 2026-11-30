@@ -46,9 +46,19 @@ function renderStats(context: RouteFlockStatsContext, battleRows?: Array<[string
   ['Stat', 'Base', 'Bonus', 'Total'].forEach((value, i) =>
     text(columns[i], 194, value, i ? 96 : 240, 18, '#abc4d4').setOrigin(i ? 1 : 0, 0));
   panel.add(scene.add.rectangle(tableLeft + tableWidth / 2, 220, tableWidth, 1, 0x536574, 0.7));
+  const bars = scene.add.graphics().setName('flock-stats-bars');
+  panel.add(bars);
   rows.forEach((row, index) => {
     const y = 230 + index * 36;
     if (index % 2 === 0) panel.add(scene.add.rectangle(tableLeft + tableWidth / 2, y + 12, tableWidth, 34, 0x14232e, 0.42));
+    const cap = Math.max(1, row.total, row.base + Math.abs(row.bonus), row.label === 'Cohesion' ? 100 : 10);
+    const barW = Math.min(180, tableWidth - 350), baseW = Math.max(4, Math.min(barW, (row.base / cap) * barW));
+    bars.fillStyle(0x0c1824, 0.85).fillRect(tableLeft, y + 26, barW, 3);
+    bars.fillStyle(0x52829e, 0.72).fillRect(tableLeft, y + 26, baseW, 3);
+    if (row.bonus > 0) {
+      const bonW = Math.min(barW - baseW, (row.bonus / cap) * barW);
+      bars.fillStyle(0x8df4ff, 0.92).fillRect(tableLeft + baseW, y + 26, Math.max(3, bonW), 3);
+    }
     const name = rowName(row.label);
     const values = [name, String(row.base), row.bonus > 0 ? '+' + row.bonus : String(row.bonus), String(row.total)];
     values.forEach((value, i) => text(columns[i], y, value, i ? 100 : tableWidth - 330, 22,
@@ -117,6 +127,8 @@ export function renderBossPrep(context: {
   const names = ['Threat', 'Strategy', 'Readiness'];
   const tabs = names.map((name, index) => button(340 + index * 300, 172, 280, name,
     'boss-prep-tab-' + index, () => show(index)));
+  const tabBar = scene.add.rectangle(340 + page * 300, 198, 240, 3, UI_FIELD.cyan, 0.95);
+  root.add(tabBar);
   const navigation = text(root, 156, 634, '', 940, UI_TYPE.secondary, UI_SOFT);
   bindChoiceHint(scene, navigation, mode => mode === 'controller'
     ? 'D-pad / LB / RB: section · B: back · Reading does not start the fight.'
@@ -127,6 +139,8 @@ export function renderBossPrep(context: {
     root.setData('page', page);
     body.removeAll(true);
     tabs.forEach((tab, i) => tab.setData('selected', i === page));
+    scene.tweens.killTweensOf(tabBar);
+    scene.tweens.add({ targets: tabBar, x: 340 + page * 300, duration: 115, ease: 'Cubic.easeOut' });
     const lines: string[] = [];
     let y = 226;
     const paragraph = (label: string, value: string) => {
@@ -152,8 +166,19 @@ export function renderBossPrep(context: {
         ['Recovery', prep.readiness.recovery], ['Molt / Open Sky', prep.readiness.moltSafety],
         ['Packed supplies', String(prep.readiness.supplies)],
       ];
-      values.forEach(([label, value]) => {
-        text(body, 156, y, label, 520);
+      const pips = scene.add.graphics().setName('boss-prep-readiness-pips');
+      body.add(pips);
+      values.forEach(([label, value], rIdx) => {
+        text(body, 156, y, label, 420);
+        if (rIdx < 4) {
+          const tier = value === 'strong' ? 3 : value === 'steady' ? 2 : 1;
+          const color = tier === 3 ? 0x8fd6a0 : tier === 2 ? 0xf2c97d : 0xff8f78;
+          for (let p = 0; p < 3; p += 1) {
+            const px = 610 + p * 18, py = y + 12;
+            if (p < tier) pips.fillStyle(color, 0.92).fillRoundedRect(px, py - 5, 13, 10, 3);
+            else pips.lineStyle(1.2, 0x4d6475, 0.6).strokeRoundedRect(px, py - 5, 13, 10, 3);
+          }
+        }
         text(body, 700, y, value, 380, UI_TYPE.primary, value === 'low' ? '#ffd0bf' : UI_FIELD.warm);
         lines.push(label + ': ' + value); y += 40;
       });

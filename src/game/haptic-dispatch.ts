@@ -5,7 +5,16 @@
  * unsupported browsers, no pad, or a rejected effect are silent no-ops.
  * Browser glue (preferences, navigator) lives in shared/haptics.ts.
  */
-export type HapticMoment = 'heavyHit' | 'finishingBlow' | 'surge' | 'flockHit';
+export type HapticMoment =
+  | 'heavyHit'
+  | 'finishingBlow'
+  | 'surge'
+  | 'flockHit'
+  | 'cardPlay'
+  | 'coverBreak'
+  | 'molt'
+  | 'waymarkTrigger'
+  | 'routeCommit';
 
 export interface HapticPattern {
   /** Gamepad dual-rumble effect. */
@@ -21,6 +30,11 @@ const HAPTIC_PATTERNS: Record<HapticMoment, HapticPattern> = {
   flockHit: { durationMs: 120, strong: 0.5, weak: 0.35, vibrate: [25] },
   finishingBlow: { durationMs: 260, strong: 0.9, weak: 0.6, vibrate: [45, 40, 60] },
   surge: { durationMs: 200, strong: 0.25, weak: 0.75, vibrate: [20, 30, 20] },
+  cardPlay: { durationMs: 26, strong: 0.08, weak: 0.22, vibrate: [10] },
+  coverBreak: { durationMs: 95, strong: 0.45, weak: 0.55, vibrate: [22, 18, 24] },
+  molt: { durationMs: 150, strong: 0.2, weak: 0.55, vibrate: [16, 24, 18] },
+  waymarkTrigger: { durationMs: 36, strong: 0.06, weak: 0.28, vibrate: [12] },
+  routeCommit: { durationMs: 55, strong: 0.16, weak: 0.34, vibrate: [16] },
 };
 
 export function hapticPattern(moment: HapticMoment): HapticPattern {

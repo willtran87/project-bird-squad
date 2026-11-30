@@ -1,10 +1,11 @@
 import Phaser from 'phaser';
-import { alphaEnemyLibrary, birdAudio, currentMap, formatEffects, killTweensForTree, prefersReducedMotion } from '../main';
+import { alphaEnemyLibrary, birdAudio, currentMap, formatEffects, killTweensForTree, prefersReducedMotion } from './shared/runtime-bridge';
 import { journal, type FlywayState } from './flyway-rules';
 import { prefersLeanEffects } from './graphics-quality';
 import { routeSceneMapBackdropAssets } from './route-scene-assets';
+import type { FlywaySceneHost } from './shared/scene-hosts';
 
-type Scene = Phaser.Scene & Record<string, any>;
+type Scene = FlywaySceneHost;
 const element = <K extends keyof HTMLElementTagNameMap>(tag: K, text?: string) => {
   const node = document.createElement(tag); if (text) node.textContent = text; return node;
 };
@@ -24,16 +25,17 @@ export function cityOpportunities(s: FlywayState) {
 export function renderHighRoost(parent: HTMLElement, scene: Scene, s: FlywayState, change: (fn: () => void) => boolean) {
   const box = element('section'); box.dataset.highRoost = 'city'; parent.append(box);
   box.append(element('h2', 'The city carries you'), element('p', 'Pressure, recovery, commitment. Visit your neighbors before committing to the next crossing. Each favor is available once this flight.'));
-  const route = scene.scene.key === 'RouteScene' && scene.runState?.mapIndex === 3 && !scene.nodeChoiceOpen && !scene.marketOpen;
+  const runState = scene.runState;
+  const route = Boolean(scene.scene.key === 'RouteScene' && runState?.mapIndex === 3 && !scene.nodeChoiceOpen && !scene.marketOpen);
   const available = cityOpportunities(s);
   if (route) {
     const selected = currentMap().nodes.find(node => node.id === scene.selectedNodeId);
-    const detail = selected && scene.nodeDetail(selected);
+    const detail = selected && scene.nodeDetail?.(selected);
     if (detail?.lesson) box.append(element('h3', `Before you commit · ${detail.title}`), element('p', detail.lesson));
   }
   const favors = [
-    { id: 'sella' as const, title: 'Sella’s shelter stop', reason: 'Your earlier shelter visit kept a lantern burning.', locked: 'Help Sella in an earlier district to open this shelter.', label: 'Rest at Sella’s shelter · restore 8 Cohesion', apply: () => { scene.runState.currentHp = Math.min(scene.runMaxHp(), scene.runState.currentHp + 8); } },
-    { id: 'oren' as const, title: 'Oren’s supply crossing', reason: `Your ferry repair (${s.canalFerry?.pledge ?? 'pending'}) brought materials uphill.`, locked: 'Restore Oren’s Canal ferry to open this crossing.', label: 'Collect Oren’s supplies · 3 Open Sky Guard next fight', apply: () => { scene.runState.nextCombat ??= {}; scene.runState.nextCombat.openSkyGuard = (scene.runState.nextCombat.openSkyGuard ?? 0) + 3; } },
+    { id: 'sella' as const, title: 'Sella’s shelter stop', reason: 'Your earlier shelter visit kept a lantern burning.', locked: 'Help Sella in an earlier district to open this shelter.', label: 'Rest at Sella’s shelter · restore 8 Cohesion', apply: () => { if (runState) runState.currentHp = Math.min(scene.runMaxHp?.() ?? runState.currentHp + 8, runState.currentHp + 8); } },
+    { id: 'oren' as const, title: 'Oren’s supply crossing', reason: `Your ferry repair (${s.canalFerry?.pledge ?? 'pending'}) brought materials uphill.`, locked: 'Restore Oren’s Canal ferry to open this crossing.', label: 'Collect Oren’s supplies · 3 Open Sky Guard next fight', apply: () => { if (runState) { runState.nextCombat ??= {}; runState.nextCombat.openSkyGuard = (runState.nextCombat.openSkyGuard ?? 0) + 3; } } },
     { id: 'ivo' as const, title: 'Ivo’s last warning', reason: `Your relay repair (${s.spireRelay?.pledge ?? 'pending'}) carries a warning from the summit.`, locked: 'Reconnect Ivo’s Spires relay to hear this warning.', label: 'Listen to Ivo · reveal the Warden’s final Tell', apply: () => {} },
   ];
   for (const favor of favors) {
@@ -43,7 +45,7 @@ export function renderHighRoost(parent: HTMLElement, scene: Scene, s: FlywayStat
     else button(row, favor.label, () => {
       if (!route || !cityOpportunities(s)[favor.id] || s.cityAid?.includes(favor.id)) return;
       if (change(() => { favor.apply(); (s.cityAid ??= []).push(favor.id); journal(s, `${favor.reason} ${favor.label}.`); })) birdAudio.play('spireAnswer', .5);
-    }, !route || !available[favor.id] || (favor.id === 'sella' && scene.runState.currentHp >= scene.runMaxHp()));
+    }, !route || !runState || !available[favor.id] || (favor.id === 'sella' && runState.currentHp >= (scene.runMaxHp?.() ?? Infinity)));
   }
   if (s.cityAid?.includes('ivo')) {
     const warden = alphaEnemyLibrary.get('roost_warden');
@@ -54,11 +56,11 @@ export function renderHighRoost(parent: HTMLElement, scene: Scene, s: FlywayStat
     }
     box.append(element('p', 'At half Cohesion the Warden drops stored force and Cover, then begins this loop. The Falcon can add 3 stored force; already stored force survives the Falcon. Hit the Winded Warden to cancel one damaging Tell. Current combat forecasts include the actual support and Guard state.'));
   }
-  if (scene.scene.key === 'BattleScene' && scene.enemies?.some((e: any) => e.runtime.id === 'roost_warden')) {
+  if (scene.scene.key === 'BattleScene' && scene.enemies?.some(e => e.runtime.id === 'roost_warden')) {
     box.append(element('h3', 'Two support perches'));
     for (const [id, role] of [['roost_spire_sentinel','Shield perch · future 8 Cover'], ['roost_relay_falcon','Signal perch · future +3 stored force']]) {
-      const enemy = scene.enemies.find((e: any) => e.runtime.id === id);
-      box.append(element('p', `${role}: ${enemy?.hp > 0 ? 'active — select this bird to interrupt support' : 'disabled — no further support'}.`));
+      const enemy = scene.enemies.find(e => e.runtime.id === id);
+      box.append(element('p', `${role}: ${(enemy?.hp ?? 0) > 0 ? 'active — select this bird to interrupt support' : 'disabled — no further support'}.`));
     }
   }
 }
@@ -98,24 +100,37 @@ export function installHighRoost(scene: Scene) {
   const record = { dawn: 0, pose: 'brace', answers: 0 }; scene.highRoost = record;
   const backdrop = () => {
     if ((scene.runState?.mapIndex ?? scene.flywayMapIndex) !== 3) return;
-    const s: FlywayState = scene.flyway ?? scene.runState?.flyway;
+    const s: FlywayState | undefined = scene.flyway ?? scene.runState?.flyway;
     record.dawn = s?.restored.includes(3) ? 1 : Math.min(.85, (s?.settledNodes.filter(id=>id.startsWith('3:')).length ?? 0) / 6);
     const layer = scene.backdropLayer ?? (scene.scene.key === 'RouteScene'
-      ? scene.children.getByName('roost-route-sky') ?? scene.add.container().setDepth(1).setName('roost-route-sky') : undefined);
+      ? (scene.children.getByName('roost-route-sky') as Phaser.GameObjects.Container | null) ?? scene.add.container().setDepth(1).setName('roost-route-sky') : undefined);
     if (layer?.active && !layer.getByName('roost-morning')) {
       const root = scene.add.container().setName('roost-morning'); layer.add(root);
       const sky = scene.add.rectangle(640, 360, 1280, 720, 0x879bbd, .08).setName('roost-dawn'); root.add(sky);
-      const cable = scene.add.graphics(); root.add(cable); cable.lineStyle(1, 0xc6c3b4, .25);
-      for (let i=0;i<3;i++) { cable.beginPath();cable.moveTo(240,120+i*9);cable.lineTo(670,144+i*9);cable.lineTo(1180,115+i*9);cable.strokePath(); }
-      const still = prefersReducedMotion() || prefersLeanEffects();
-      for (let i=0;i<4;i++) {
-        const bird=scene.add.ellipse(270+i*235,132+(i%2)*10,8,4,0x465062,.7);root.add(bird);
-        if(!still)scene.tweens.add({targets:bird,x:bird.x+10,y:bird.y-2,duration:1700+i*250,yoyo:true,repeat:-1,ease:'Sine.easeInOut'});
+      const cable = scene.add.graphics(); root.add(cable);
+      for (let r = 0; r < 3; r++) {
+        const rx = 980 - r * 230;
+        cable.fillStyle(0xffdf9a, .04 + record.dawn * .055)
+          .fillPoints([new Phaser.Math.Vector2(rx, 0), new Phaser.Math.Vector2(rx + 110, 0), new Phaser.Math.Vector2(rx - 140, 520), new Phaser.Math.Vector2(rx - 260, 520)], true);
       }
-      if(!still)scene.tweens.add({targets:cable,y:2,duration:2400,yoyo:true,repeat:-1,ease:'Sine.easeInOut'});
-      root.once('destroy',()=>killTweensForTree(scene,root));
+      cable.lineStyle(1.1, 0xd8d0be, .28);
+      for (let i = 0; i < 3; i++) {
+        new Phaser.Curves.QuadraticBezier(new Phaser.Math.Vector2(240, 120 + i * 9), new Phaser.Math.Vector2(690, 152 + i * 10), new Phaser.Math.Vector2(1180, 115 + i * 9)).draw(cable, 22);
+      }
+      const still = prefersReducedMotion() || prefersLeanEffects();
+      for (let i = 0; i < 4; i++) {
+        const bx = 280 + i * 240, by = 128 + (i % 2) * 12;
+        const wing = scene.add.graphics({ x: bx, y: by });
+        wing.lineStyle(1.8, record.dawn >= .5 ? 0xffe4aa : 0xcbd5e1, .78)
+          .lineBetween(-7, -3, 0, 2).lineBetween(0, 2, 7, -3);
+        root.add(wing);
+        if (!still) scene.tweens.add({ targets: wing, x: bx + 16, y: by - 4, scaleY: .65, duration: 1650 + i * 230, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      }
+      if (!still) scene.tweens.add({ targets: cable, y: 2, duration: 2400, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      root.once('destroy', () => killTweensForTree(scene, root));
     }
-    const sky = layer?.getByName('roost-morning')?.getByName('roost-dawn');
+    const morning = layer?.getByName('roost-morning') as Phaser.GameObjects.Container | null | undefined;
+    const sky = morning?.getByName('roost-dawn') as Phaser.GameObjects.Rectangle | null | undefined;
     sky?.setFillStyle(record.dawn >= .5 ? 0xf3c47b : 0x879bbd, .08 + record.dawn*.1);
     // Change stance only when its semantic state changes, without stacking tweens.
     for(const {group,enemy} of scene.enemyPoseGroups?.values() ?? []) {
@@ -123,12 +138,21 @@ export function installHighRoost(scene: Scene) {
       if(group.getData('roost-pose')===pose)continue;
       group.setData('roost-pose',pose);record.pose=pose;
       const angle=pose==='stagger'?-4:pose==='brace'?2:0;
-      group.getData('roost-pose-tween')?.stop();
+      (group.getData('roost-pose-tween') as Phaser.Tweens.Tween | undefined)?.stop();
       if(prefersReducedMotion()||prefersLeanEffects())group.setAngle(angle);
       else group.setData('roost-pose-tween',scene.tweens.add({targets:group,angle,duration:220,ease:'Sine.easeOut'}));
     }
   };
   const answer = () => { if(scene.scene.key!=='BattleScene'||(scene.runState?.mapIndex ?? scene.flywayMapIndex)!==3)return;record.answers++;birdAudio.play('spireAnswer',.35);backdrop(); };
   scene.events.on('roost-backdrop',backdrop);scene.events.on('opening-route-backdrop',backdrop);scene.events.on('flyway-phase',answer);scene.events.on('flyway-break',answer);backdrop();
-  scene.events.once('shutdown',()=>{scene.events.off('roost-backdrop',backdrop);scene.events.off('opening-route-backdrop',backdrop);scene.events.off('flyway-phase',answer);scene.events.off('flyway-break',answer);delete scene.highRoost;});
+  let cleaned = false;
+  const cleanup = () => {
+    if (cleaned) return;
+    cleaned = true;
+    scene.events.off('roost-backdrop',backdrop);scene.events.off('opening-route-backdrop',backdrop);scene.events.off('flyway-phase',answer);scene.events.off('flyway-break',answer);
+    scene.events.off(Phaser.Scenes.Events.SHUTDOWN,cleanup);scene.events.off(Phaser.Scenes.Events.DESTROY,cleanup);
+    delete scene.highRoost;
+  };
+  scene.events.once(Phaser.Scenes.Events.SHUTDOWN,cleanup);
+  scene.events.once(Phaser.Scenes.Events.DESTROY,cleanup);
 }

@@ -58,7 +58,7 @@ import { fastModeDelay } from '../game/pace-rules';
 import { pulseHaptic } from '../game/haptics';
 import { fastModeEnabled, animationPacePreference, combatPacePreference, currentScreenShakeState, prefersReducedMotion, setAnimationPacePreference, setCombatPacePreference, setMotionPreference, setTextPacePreference, syncSceneAnimationPace, textPaceScale, textPacingState } from '../game/shared/preferences';
 import { SceneAssetReadinessTracker } from '../game/shared/scene-asset-readiness';
-import { CARD_H, CARD_W, COMBAT_REDUCED_MOTION_MIN_DELAY_MS, COMBAT_REDUCED_MOTION_TIMING_SCALE, COMBAT_SNAPPY_MIN_DELAY_MS, COMBAT_SNAPPY_TIMING_SCALE, COMBAT_STANDARD_REPEAT_TIMING_SCALE, ENEMY_ATTACK_RECOVER_MS, ENEMY_ATTACK_WINDUP_MS, ENEMY_HP_BAR, ENEMY_TURN_PREAMBLE_MS, FLOCK_ART_X, FLOCK_ART_Y, FLOCK_FX_X, FLOCK_FX_Y, FLOCK_HP_BAR, FLOW_HUD_PIP_GAP, FLOW_HUD_PIP_OFFSET, FLOW_HUD_X_OFFSET, FLOW_HUD_Y_OFFSET, GAME_HEIGHT, GAME_WIDTH, HAND_Y, HUD_MENU_PANEL, PLAYER_ATTACK_RESOLVE_DELAY_MS, PLAYER_CARD_FEEDBACK_SETTLE_MS, PLAYER_CARD_RESOLVE_DELAY_MS, PLAYER_TURN_HANDOFF_DELAY_MS } from '../game/shared/layout-constants';
+import { CARD_H, CARD_W, COMBAT_REDUCED_MOTION_MIN_DELAY_MS, COMBAT_REDUCED_MOTION_TIMING_SCALE, COMBAT_SNAPPY_MIN_DELAY_MS, COMBAT_SNAPPY_TIMING_SCALE, COMBAT_STANDARD_REPEAT_TIMING_SCALE, ENEMY_ATTACK_RECOVER_MS, ENEMY_ATTACK_WINDUP_MS, ENEMY_HP_BAR, ENEMY_TURN_PREAMBLE_MS, FLOCK_ART_X, FLOCK_ART_Y, FLOCK_FX_X, FLOCK_FX_Y, FLOCK_HP_BAR, GAME_HEIGHT, GAME_WIDTH, HAND_Y, HUD_MENU_PANEL, PLAYER_ATTACK_RESOLVE_DELAY_MS, PLAYER_CARD_FEEDBACK_SETTLE_MS, PLAYER_CARD_RESOLVE_DELAY_MS, PLAYER_TURN_HANDOFF_DELAY_MS } from '../game/shared/layout-constants';
 import { COMBAT_ACTION_TRAIL_TEXTURE, COMBAT_ATMOSPHERE_TEXTURE, COMBAT_CARD_BACK_TEXTURE, COMBAT_CAST_FOCUS_BURST_TEXTURE, COMBAT_ENCOUNTER_INTRO_TEXTURE, COMBAT_ENEMY_RECOVERY_AFTERGLOW_TEXTURE, COMBAT_ENEMY_WINDUP_PLAQUE_TEXTURE, COMBAT_FX_PARTICLE_TEXTURE, COMBAT_FX_TEXTURE, COMBAT_TARGET_LOCK_PULSE_TEXTURE, COMBAT_TARGET_RETICLE_TEXTURE, COMBAT_WINGBEAT_SPEND_TEXTURE, SUIT_FX_ANIM } from '../game/shared/fx-textures';
 import { type BattleBackdropRendererModule, type BattleDebugStateModule, type BattleForegroundRendererModule, type BattleFxPresenterModule, type BattleHandCardView, type BattleHandRendererModule, type BattleHudRendererModule, type BattleInspectCardView, type BattleInspectMode, type BattleInspectRendererModule, type BattleRewardRendererModule, type CombatDiscardChoice, type CombatFxAssetsModule, type CombatPreviewModule, type CombatReturnChoice, type DiscardChoiceModule, type FlockStatsOverlayModule, type InterruptibleDecision, loadBattleBackdropRendererModule, loadBattleDebugStateModule, loadBattleForegroundRendererModule, loadBattleFxPresenterModule, loadBattleHandRendererModule, loadBattleHudRendererModule, loadBattleInspectRendererModule, loadBattleRewardRendererModule, loadBossDossierModule, loadCombatFxAssetsModule, loadCombatPreviewModule, loadDiscardChoiceModule, loadFlockStatsOverlayModule, loadReturnChoiceModule, loadRouteSupplyDrawerModule, loadWaymarkReviewModule, openProfileScene, ownedWaymarkReviewEntry, type ReturnChoiceModule, type RouteSupplyDrawerModule, type WaymarkReviewModule } from '../game/shared/lazy-modules';
 import { battleCoreUiIconIds, battleDrawerUiIconIds, battleEssentialUiIconIds, battleInspectUiIconIds, battleRewardUiIconIds, battleSystemUiIconIds, enemyArtAssets, flockLeaderArtAssets, scrapArtAsset, snagCardBorderAsset, supplyCompactArtAssets, uiIconAssets, type UiIconId, waymarkCompactArtAssets } from '../art-assets';
@@ -70,163 +70,188 @@ import { createEncounterEnemiesForRouteNode, createFlock, selectedCombatRouteNod
 import { cardsFromSave, clearActiveRun, cloneCard, cloneRunState, completedRunId, createInitialRunState, loadRunHistory, persistActiveRun, persistFinishedRun, saveCards, shuffle } from '../game/shared/run-state';
 import { activeCardContract, cardCompactArtAsset, cardLabel, compactCardArtKey, displayName, displayText, fallbackCardColorCue, isSnagCard, loadedCardArtKey, renderSnagCardBorder } from '../game/shared/card-presentation';
 import { bossGoonViewAt, enemyViewAt, suitAccentColor, suitFxMeta } from '../game/shared/combat-status';
-import { activateRenderedAudioToggleControl, addWaymarkWithCapacity, clamp, flowHudPresentation, hideKwTooltip, playUiSound, renderAudioToggleControl, renderCloseControl, renderFieldPanel, renderPauseMenuOverlay, renderPauseToggleControl, renderRichText, renderSettingsMenuOverlay, renderUnifiedRunHud, zoneRank } from '../game/shared/ui-helpers';
+import { activateRenderedAudioToggleControl, addWaymarkWithCapacity, clamp, flowHudPresentation, hideKwTooltip, playUiSound, renderAudioToggleControl, renderCloseControl, renderFieldPanel, renderPauseMenuOverlay, renderPauseToggleControl, renderRichText, renderSettingsMenuOverlay, renderUnifiedRunHud, showKwTooltip, zoneRank } from '../game/shared/ui-helpers';
 import { compactCardEffectSummary, compactHandCardSummary, compactSentenceText, formatEffects } from '../game/shared/effect-text';
 import { aggregateFlockStats, buildFlockStatRows, cardStatEntries, cardStatRows, flockStatLabel, targetLabel } from '../game/shared/card-stats';
 import { combatScrapReward, rewardProfileForRouteNode, routeMarkAccent, routeMarkEffects, routeMarkEffectText, routeMarkFamilyLabel, supplyAccent, waymarkGlyph, waymarkSynergyTags } from '../game/shared/route-text';
 import { currentMove, type EnemyMoveContext, evaluateEnemyCondition, setEnemyMoveContext } from '../game/shared/enemy-moves';
+import type { Capstone } from '../game/signature-capstones';
+import type { TurnResult } from '../game/turn-practice';
+import type { BattleWaymarkSceneHost, CombatFxSceneHost, FlywayPage, FlywaySceneHost, PreenCandidateCard } from '../game/shared/scene-hosts';
 
-export class BattleScene extends Phaser.Scene {
-  private resolvingCard?: Card;
+export class BattleScene extends Phaser.Scene implements FlywaySceneHost, BattleWaymarkSceneHost, CombatFxSceneHost {
+  flywayBookOpen?: boolean;
+  flywayPreenRequest?: (card: PreenCandidateCard, accept: (branch: PreenBranch) => void, isCurrent?: () => boolean) => boolean;
+  flywayCancelPreen?: () => void;
+  openFlyway?: (page?: FlywayPage, force?: boolean) => void;
+  previewCapstone?: (choice: Capstone) => void;
+  flywayPresentation?: FlywaySceneHost['flywayPresentation'];
+  canalMarkets?: FlywaySceneHost['canalMarkets'];
+  signalSpires?: FlywaySceneHost['signalSpires'];
+  highRoost?: FlywaySceneHost['highRoost'];
+  openingDistrict?: FlywaySceneHost['openingDistrict'];
+  openingReaction?: FlywaySceneHost['openingReaction'];
+  identityAnnouncement?: FlywaySceneHost['identityAnnouncement'];
+  identityPacing?: FlywaySceneHost['identityPacing'];
+  motionFocus?: FlywaySceneHost['motionFocus'];
+  motionPayoff?: FlywaySceneHost['motionPayoff'];
+  signatureFight?: FlywaySceneHost['signatureFight'];
+  combatReading?: FlywaySceneHost['combatReading'];
+  lastFlockCard?: FlywaySceneHost['lastFlockCard'];
+  flockCombination?: FlywaySceneHost['flockCombination'];
+  livingPerformances?: FlywaySceneHost['livingPerformances'];
+  practiceTurnResult?: TurnResult;
+  resolvingCard?: Card;
   flyway = newFlywayState();
   flightCombat = newFlightCombat();
   flywayMapIndex = 0;
-  private flock!: Flock;
-  private enemies: Enemy[] = [];
-  private drawPile: Card[] = [];
-  private combatRandom!: ReturnType<typeof combatRandom>;
-  private turnCheckpoint?: TurnCheckpoint;
-  private practiceTurn = false;
-  private openingDraw!: OpeningDrawState;
-  private discardPile: Card[] = [];
-  private clearedPile: Card[] = [];
-  private hand: Card[] = [];
-  private selectedInstanceId: string | undefined;
-  private discardChoice: CombatDiscardChoice | undefined;
-  private returnChoice: CombatReturnChoice | undefined;
-  private selectedEnemyId = 'roof-rat';
-  private energy = 3;
-  private nextTurnEnergyBonus = 0;
-  private nextTurnDrawBonus = 0;
-  private pendingNestCoverBonus = 0;
-  private pendingRetainHand = 0;
-  private roostRetainPool: Card[] = [];
-  private roostRetainPriorityInstanceId?: string;
-  private pendingSupplyRepeats = 0;
-  private spark = 0;
-  private turn = 1;
+  flock!: Flock;
+  enemies: Enemy[] = [];
+  drawPile: Card[] = [];
+  combatRandom!: ReturnType<typeof combatRandom>;
+  turnCheckpoint?: TurnCheckpoint;
+  practiceTurn = false;
+  openingDraw!: OpeningDrawState;
+  discardPile: Card[] = [];
+  clearedPile: Card[] = [];
+  hand: Card[] = [];
+  selectedInstanceId: string | undefined;
+  discardChoice: CombatDiscardChoice | undefined;
+  returnChoice: CombatReturnChoice | undefined;
+  selectedEnemyId = 'roof-rat';
+  energy = 3;
+  nextTurnEnergyBonus = 0;
+  nextTurnDrawBonus = 0;
+  pendingNestCoverBonus = 0;
+  pendingRetainHand = 0;
+  roostRetainPool: Card[] = [];
+  roostRetainPriorityInstanceId?: string;
+  pendingSupplyRepeats = 0;
+  spark = 0;
+  turn = 1;
   private encounter = 1;
   private maxEncounters = 2;
-  private currentRouteIndex = 0;
+  currentRouteIndex = 0;
   private completedRouteNodeIds: string[] = [];
-  private scrap = 0;
-  private runScrapEarned = 0;
-  private runScrapSpent = 0;
+  scrap = 0;
+  runScrapEarned = 0;
+  runScrapSpent = 0;
   private runStartedAtMs = 0;
-  private runSeenEnemyMoves = new Set<string>();
+  runSeenEnemyMoves = new Set<string>();
   private runDistrictContracts: DistrictContractState[] = [];
-  private routeMarks: string[] = [];
-  private runSupplies: string[] = [];
-  private runSupplyCapacity = BASE_SUPPLY_SLOTS;
-  private runLeaderId?: string;
+  routeMarks: string[] = [];
+  runSupplies: string[] = [];
+  runSupplyCapacity = BASE_SUPPLY_SLOTS;
+  runLeaderId?: string;
   private runDifficulty = 0;
   private runMode: RunMode = 'full';
   private lastRunRewards?: ReturnType<typeof recordRun>;
   private outcomeSaved = true;
-  private flywayArchiveSaved = true;
+  flywayArchiveSaved = true;
   private runSignalChoices: SignalChoiceEvent[] = [];
   private runRewardEvents: CardRewardEvent[] = [];
   private runRouteDecisions: RouteDecisionEvent[] = [];
   private rewardDecisionStartedAtMs = 0;
   private combatStartedAtMs = 0;
-  private runSuppliesUsed: string[] = [];
-  private runCombatResults: CombatResultSummary[] = [];
-  private killedByMove: string | undefined;
+  runSuppliesUsed: string[] = [];
+  runCombatResults: CombatResultSummary[] = [];
+  killedByMove: string | undefined;
   private freePreenNextDistrict = 0;
-  private mode: GameMode = 'battle';
+  mode: GameMode = 'battle';
   private combatEconomyAwarded = false;
   private combatScrapAwarded = 0;
   private combatRouteMarkAwarded?: RuntimeRouteMark;
   private combatRouteMarkResolved = false;
-  private waymarkChoices: RuntimeRouteMark[] = [];
-  private waymarkRewardBuildObservations: Record<string, string[]> = {};
-  private rewardChoices: Card[] = [];
-  private upgradeChoices: Card[] = [];
-  private rewardInspectionCardId: string | undefined;
-  private rewardSkipArmed = false;
-  private rewardChoiceArmedId: string | undefined;
-  private rewardArtFailedKeys = new Set<string>();
+  waymarkChoices: RuntimeRouteMark[] = [];
+  waymarkRewardBuildObservations: Record<string, string[]> = {};
+  rewardChoices: Card[] = [];
+  upgradeChoices: Card[] = [];
+  rewardInspectionCardId: string | undefined;
+  rewardSkipArmed = false;
+  rewardChoiceArmedId: string | undefined;
+  rewardArtFailedKeys = new Set<string>();
   private rewardArtRequestedKeys = new Set<string>();
-  private log: string[] = [];
-  private combatHistory: string[] = [];
-  private waymarkFeedback: WaymarkFeedback[] = [];
-  private supplyFeedback: SupplyFeedback[] = [];
-  private backdropLayer!: Phaser.GameObjects.Container;
+  log: string[] = [];
+  combatHistory: string[] = [];
+  waymarkFeedback: WaymarkFeedback[] = [];
+  supplyFeedback: SupplyFeedback[] = [];
+  backdropLayer!: Phaser.GameObjects.Container;
   private backdropRenderKey = '';
-  private handLayer!: Phaser.GameObjects.Container;
+  handLayer!: Phaser.GameObjects.Container;
   private handRenderKey = '';
   private handPage = 0;
-  private root!: Phaser.GameObjects.Container;
+  root!: Phaser.GameObjects.Container;
   // Persistent FX layer: renderAll() only clears `root`, so transient juice
   // (floating numbers, bursts) spawned here survives the synchronous redraw.
-  private fxLayer!: Phaser.GameObjects.Container;
-  private inspectOverlay: InspectOverlay | undefined;
+  fxLayer!: Phaser.GameObjects.Container;
+  inspectOverlay: InspectOverlay | undefined;
   private inspectedCardId: string | undefined;
-  private pauseOverlayOpen = false;
+  pauseOverlayOpen = false;
   private pauseSaveFailed = false;
-  private settingsOverlayOpen = false;
+  settingsOverlayOpen = false;
   private systemOverlayLayer?: Phaser.GameObjects.Container;
   private systemOverlayRefreshQueued = false;
-  private waymarkDrawerOpen = false;
+  waymarkDrawerOpen = false;
   private waymarkReviewModule?: WaymarkReviewModule;
   private waymarkReviewLoading = false;
   private waymarkReviewFailed = false;
-  private supplyDrawerOpen = false;
-  private supplyDrawerFocusIndex = 0;
-  private supplyDrawerArmedIndex: number | undefined;
-  private supplyDrawerInputActive = false;
-  private waymarkDrawerScroll = 0;
+  supplyDrawerOpen = false;
+  supplyDrawerFocusIndex = 0;
+  supplyDrawerArmedIndex: number | undefined;
+  supplyDrawerInputActive = false;
+  waymarkDrawerScroll = 0;
   private cardReviewScroll = 0;
   private optionalArtRequested = false;
   private rewardChoiceGlowBurstBursts = 0;
-  private controllerChoiceIndex = 0;
-  private battleInputActive = false;
-  private playedCardIdsThisCombat = new Set<string>();
-  private playedSuitsThisTurn = new Set<string>();
+  controllerChoiceIndex = 0;
+  battleInputActive = false;
+  playedCardIdsThisCombat = new Set<string>();
+  playedSuitsThisTurn = new Set<string>();
   // Per-combat tracking for the battle-stats readout (reset each combat in init).
-  private cardContributions: CardContribution[] = [];
+  cardContributions: CardContribution[] = [];
   private cardContributionStart?: CardContribution;
-  private statDealt = 0;
-  private statTaken = 0;
-  private statBlocked = 0;
-  private statCardsPlayed = 0;
-  private statDefeated = 0;
-  private statOverextensions = 0;
-  private statLowCardTurns = 0;
-  private statNoOverextensionTurns = 0;
-  private statTurnEnds = 0;
-  private statCardsHeldAtRoost = 0;
-  private statUnspentWingbeatAtRoost = 0;
-  private statMaxCardsPlayedTurn = 0;
-  private statWaymarksAtStart = 0;
-  private statSurgesTriggered = 0;
-  private statInvalidActions = 0;
-  private statCancelledActions = 0;
-  private statDamageTakenByMove = new Map<string, EnemyMoveDamageSummary>();
+  statDealt = 0;
+  statTaken = 0;
+  statBlocked = 0;
+  statCardsPlayed = 0;
+  statDefeated = 0;
+  statOverextensions = 0;
+  statLowCardTurns = 0;
+  statNoOverextensionTurns = 0;
+  statTurnEnds = 0;
+  statCardsHeldAtRoost = 0;
+  statUnspentWingbeatAtRoost = 0;
+  statMaxCardsPlayedTurn = 0;
+  statWaymarksAtStart = 0;
+  statSurgesTriggered = 0;
+  statInvalidActions = 0;
+  statCancelledActions = 0;
+  statDamageTakenByMove = new Map<string, EnemyMoveDamageSummary>();
   private encounterObjective?: EncounterObjective;
-  private encounterObjectiveFeedbackStatus?: 'active' | 'complete' | 'failed';
+  encounterObjectiveFeedbackStatus?: 'active' | 'complete' | 'failed';
   private encounterObjectiveFeedbackBursts = 0;
-  private enemyDefeatedTurns = new Map<string, number>();
-  private zeroCostThisTurn = 0;
-  private roostCards = 0;
-  private roostFree = 0;
-  private roostHeld = 0;
+  enemyDefeatedTurns = new Map<string, number>();
+  zeroCostThisTurn = 0;
+  roostCards = 0;
+  roostFree = 0;
+  roostHeld = 0;
   // Waymark per-combat latches: which once-per-combat marks have
   // fired, whether the first Open Sky increase has been softened, and the
   // per-turn card count that drives onNthCardThisTurn marks.
-  private markFiredThisCombat = new Set<string>();
-  private markFiredThisTurn = new Set<string>();
-  private markFirstOpenSkyConsumed = false;
-  private cardsPlayedThisTurn = 0;
+  markFiredThisCombat = new Set<string>();
+  markFiredThisTurn = new Set<string>();
+  markFirstOpenSkyConsumed = false;
+  cardsPlayedThisTurn = 0;
   private activeTermIntroduction?: ActiveTermIntroduction;
   private termCalloutModule?: typeof import('../game/battle/term-callout');
   // Last-rendered formation state, so transitions fire a one-shot banner/FX.
   private lastFlockState: FlockState = 'holding';
   // Floating large-card preview shown while hovering a hand card.
-  private cardPreview?: Phaser.GameObjects.Container;
-  private combatCardDetail?: Phaser.GameObjects.Container;
+  cardPreview?: Phaser.GameObjects.Container;
+  rewardInspectionLayer?: Phaser.GameObjects.Container;
+  combatCardDetail?: Phaser.GameObjects.Container;
   private selectionOutcomePreview?: Phaser.GameObjects.Container;
-  private handCardRects = new Map<string, Phaser.GameObjects.Rectangle>();
+  handCardRects = new Map<string, Phaser.GameObjects.Rectangle>();
   private handCardArtLayers = new Map<string, Phaser.GameObjects.Container>();
   private handCardFrames = new Map<string, Phaser.GameObjects.Image>();
   private handCardSelectionPulses = new Map<string, Phaser.GameObjects.Image>();
@@ -236,100 +261,100 @@ export class BattleScene extends Phaser.Scene {
     label: Phaser.GameObjects.Text;
   }>();
   // Quills keystone: the first attack each turn hits harder (consumed on use).
-  private firstAttackThisTurn = true;
+  firstAttackThisTurn = true;
   // Retained combatants and hand cards (game/battle/actors.ts). The stage is
   // created by the lazy renderers; the scene only announces what happened.
   battleActors?: import('../game/battle/actors').BattleActorStage;
   cardObjects?: import('../game/battle/card-objects').CardObjectStage;
-  private enemyPoseGroups = new Map<string, { group: Phaser.GameObjects.Container; enemy: Enemy; scale: number }>();
+  enemyPoseGroups = new Map<string, { group: Phaser.GameObjects.Container; enemy: Enemy; scale: number }>();
   private enemyTurnBeatUi?: Phaser.GameObjects.Container;
   private enemyTextureBoundsCache = new Map<string, TextureVisibleBounds>();
-  private combatAnimationPending = false;
+  combatAnimationPending = false;
   private playerCardFxBaseline?: Set<Phaser.GameObjects.GameObject>;
   private playerCardFxLastRetired = 0;
   private combatEnemyTurnBeat: EnemyTurnBeat = 'idle';
   private combatEnemyTurnMove = '';
   private combatEnemyTurnBeatStartedAtMs = 0;
-  private combatEnemyTurnBeatDurationMs = 0;
-  private leaderSignatureUsed = new Set<string>();
-  private fledglingSuitRallies = new Set<string>();
+  combatEnemyTurnBeatDurationMs = 0;
+  leaderSignatureUsed = new Set<string>();
+  fledglingSuitRallies = new Set<string>();
   private introPlayed = false;
-  private combatIntroActive = false;
+  combatIntroActive = false;
   private combatIntroDismissQueued = false;
   private combatIntroDismissed = false;
   private combatIntroStartedAtMs = 0;
   private combatIntroElapsedMs = 0;
   private combatIntroFinish?: () => void;
   private outcomeFxPlayed?: GameMode;
-  private outcomeDetailsOpen = false;
+  outcomeDetailsOpen = false;
   private bossDossierModule?: BossDossierModule;
-  private combatDefeatBurstBursts = 0;
-  private combatImpactFlashBursts = 0;
-  private combatPlayerHitConfirmBursts = 0;
-  private combatPlayerCommitSigilBursts = 0;
-  private combatSupplyUseBurstBursts = 0;
+  combatDefeatBurstBursts = 0;
+  combatImpactFlashBursts = 0;
+  combatPlayerHitConfirmBursts = 0;
+  combatPlayerCommitSigilBursts = 0;
+  combatSupplyUseBurstBursts = 0;
   private combatActionTrailBursts = 0;
   private combatCastFocusBurstBursts = 0;
   private combatWingbeatSpendBursts = 0;
-  private combatEnemySwipeBursts = 0;
-  private combatEnemyCommitmentSealBursts = 0;
-  private combatEnemyAttackTellBursts = 0;
+  combatEnemySwipeBursts = 0;
+  combatEnemyCommitmentSealBursts = 0;
+  combatEnemyAttackTellBursts = 0;
   private combatEnemyWindupPlaqueBursts = 0;
-  private combatEnemySupportChargeBursts = 0;
-  private combatEnemySupportTellBursts = 0;
-  private combatFlockImpactBurstBursts = 0;
-  private combatEnemyImpactContactBursts = 0;
-  private combatOverextensionWarningBursts = 0;
-  private combatBossPhaseBreakBursts = 0;
-  private combatStatusCleanseSpecificBursts = 0;
-  private combatOpenSkyBreakBursts = 0;
-  private combatCacheChoiceRevealBursts = 0;
-  private combatMoltTriggerChoiceBursts = 0;
-  private combatEnemyHeavyContactBursts = 0;
-  private combatEnemyHealBeamBursts = 0;
-  private combatResourceOvercapBursts = 0;
-  private combatCoverGuardBursts = 0;
-  private combatCoverBlockBurstBursts = 0;
-  private combatEnemyCoverBlockBursts = 0;
-  private combatPerfectBraceRiposteBursts = 0;
-  private combatPinnedOpeningStrikeBursts = 0;
-  private combatFourSuitRallyBursts = 0;
-  private combatSparkEchoBursts = 0;
-  private combatOverflowShelterBursts = 0;
-  private combatFormationShiftBursts = 0;
-  private combatHealBloomBursts = 0;
-  private combatEnemyMendBursts = 0;
-  private combatEnemyCoverBursts = 0;
-  private combatCoverShatterBursts = 0;
-  private combatCardDrawBursts = 0;
-  private combatDiscardSweepBursts = 0;
-  private combatShuffleVortexBursts = 0;
-  private combatFouledPressureBursts = 0;
-  private combatRuffledBreakBursts = 0;
-  private combatResonanceSurgeBursts = 0;
-  private combatResonanceSpendBursts = 0;
-  private combatWingbeatSurgeBursts = 0;
-  private combatWingbeatDrainBursts = 0;
-  private combatWindedGustBursts = 0;
-  private combatFlowSurgeBursts = 0;
-  private combatCleanseBurstBursts = 0;
-  private combatBankCacheBursts = 0;
-  private combatThreatChargeBursts = 0;
+  combatEnemySupportChargeBursts = 0;
+  combatEnemySupportTellBursts = 0;
+  combatFlockImpactBurstBursts = 0;
+  combatEnemyImpactContactBursts = 0;
+  combatOverextensionWarningBursts = 0;
+  combatBossPhaseBreakBursts = 0;
+  combatStatusCleanseSpecificBursts = 0;
+  combatOpenSkyBreakBursts = 0;
+  combatCacheChoiceRevealBursts = 0;
+  combatMoltTriggerChoiceBursts = 0;
+  combatEnemyHeavyContactBursts = 0;
+  combatEnemyHealBeamBursts = 0;
+  combatResourceOvercapBursts = 0;
+  combatCoverGuardBursts = 0;
+  combatCoverBlockBurstBursts = 0;
+  combatEnemyCoverBlockBursts = 0;
+  combatPerfectBraceRiposteBursts = 0;
+  combatPinnedOpeningStrikeBursts = 0;
+  combatFourSuitRallyBursts = 0;
+  combatSparkEchoBursts = 0;
+  combatOverflowShelterBursts = 0;
+  combatFormationShiftBursts = 0;
+  combatHealBloomBursts = 0;
+  combatEnemyMendBursts = 0;
+  combatEnemyCoverBursts = 0;
+  combatCoverShatterBursts = 0;
+  combatCardDrawBursts = 0;
+  combatDiscardSweepBursts = 0;
+  combatShuffleVortexBursts = 0;
+  combatFouledPressureBursts = 0;
+  combatRuffledBreakBursts = 0;
+  combatResonanceSurgeBursts = 0;
+  combatResonanceSpendBursts = 0;
+  combatWingbeatSurgeBursts = 0;
+  combatWingbeatDrainBursts = 0;
+  combatWindedGustBursts = 0;
+  combatFlowSurgeBursts = 0;
+  combatCleanseBurstBursts = 0;
+  combatBankCacheBursts = 0;
+  combatThreatChargeBursts = 0;
   private combatEnemyRecoveryAfterglowBursts = 0;
-  private combatMoltShiftBursts = 0;
+  combatMoltShiftBursts = 0;
   private combatMoltPowerBursts = 0;
-  private combatOpenSkyGuardBursts = 0;
-  private combatOpenSkyExposureBursts = 0;
+  combatOpenSkyGuardBursts = 0;
+  combatOpenSkyExposureBursts = 0;
   private combatEncounterIntroBursts = 0;
-  private combatVictoryRallyBursts = 0;
-  private combatVictoryFanfareSigilBursts = 0;
-  private combatTurnBannerBursts = 0;
-  private combatRoostHandoffBursts = 0;
-  private combatPlayerTurnRallyBursts = 0;
+  combatVictoryRallyBursts = 0;
+  combatVictoryFanfareSigilBursts = 0;
+  combatTurnBannerBursts = 0;
+  combatRoostHandoffBursts = 0;
+  combatPlayerTurnRallyBursts = 0;
   private activeFxParticleBursts = 0;
-  private activeGeneratedFxSprites = 0;
+  activeGeneratedFxSprites = 0;
   private combatFxAssetsRequested = false;
-  private combatFxModule?: CombatFxAssetsModule;
+  combatFxModule?: CombatFxAssetsModule;
   private battleFxPresenterReady = false;
   private battleFxPresenterModule?: BattleFxPresenterModule;
   private battleDebugStateReady = false;
@@ -342,9 +367,9 @@ export class BattleScene extends Phaser.Scene {
   private battleHudRendererModule?: BattleHudRendererModule;
   private battleHandRendererReady = false;
   private battleHandRendererModule?: BattleHandRendererModule;
-  private battleSupplyDrawerModule?: RouteSupplyDrawerModule;
-  private battleSupplyDrawerLoading = false;
-  private battleSupplyDrawerFailed = false;
+  battleSupplyDrawerModule?: RouteSupplyDrawerModule;
+  battleSupplyDrawerLoading = false;
+  battleSupplyDrawerFailed = false;
   private discardChoiceModule?: DiscardChoiceModule;
   private discardChoiceModuleReady = false;
   private returnChoiceModule?: ReturnChoiceModule;
@@ -381,7 +406,7 @@ export class BattleScene extends Phaser.Scene {
   private battleHandBuilds = 0;
   private battleHandReuses = 0;
   private battleRouteCheckpoint!: RunState;
-  private battleStartingData!: BattleSceneData;
+  battleStartingData!: BattleSceneData;
   private practiceRematch = false;
   private rewardClaims: RewardCheckpoint['claims'] = [];
   private rewardResume?: RewardCheckpoint;
@@ -533,6 +558,7 @@ export class BattleScene extends Phaser.Scene {
     this.rewardChoices = [];
     this.upgradeChoices = [];
     this.rewardInspectionCardId = undefined;
+    this.rewardInspectionLayer = undefined;
     this.rewardSkipArmed = false;
     this.rewardChoiceArmedId = undefined;
     this.controllerChoiceIndex = 0;
@@ -547,7 +573,7 @@ export class BattleScene extends Phaser.Scene {
     this.optionalArtRequested = false;
     this.playedCardIdsThisCombat = new Set();
     this.playedSuitsThisTurn = new Set();
-    (this as BattleScene & { motionPayoff?: unknown }).motionPayoff = undefined;
+    this.motionPayoff = undefined;
     this.cardContributions = [];
     this.cardContributionStart = undefined;
     this.statDealt = 0;
@@ -1188,6 +1214,7 @@ export class BattleScene extends Phaser.Scene {
 
   create() {
     loadFlyway(this);
+    void import('../game/combat-aura').then(m => { if (this.sys.isActive()) m.dressCombatAura(this); }).catch(() => undefined);
     syncSceneAnimationPace(this);
     birdAudio.setMood(this.battlefieldMood() === 'boss' ? 'boss' : 'battle');
     birdAudio.play('battle.enter', { tier: this.battlefieldMood() === 'boss' ? 'boss' : this.enemies.some((enemy) => enemy.runtime.type === 'elite') ? 'elite' : 'street', district: this.flywayMapIndex });
@@ -1697,7 +1724,7 @@ export class BattleScene extends Phaser.Scene {
     return 0;
   }
 
-  private normalizeCombatChoiceIndex() {
+  normalizeCombatChoiceIndex() {
     const count = this.combatChoiceCount();
     this.controllerChoiceIndex = count > 0
       ? Phaser.Math.Clamp(Math.round(this.controllerChoiceIndex), 0, count - 1)
@@ -1705,7 +1732,7 @@ export class BattleScene extends Phaser.Scene {
     return this.controllerChoiceIndex;
   }
 
-  private requestRewardChoice(choiceId: string) {
+  requestRewardChoice(choiceId: string) {
     if (this.combatCardDetail?.active) return;
     this.battleHandRendererModule?.requestCombatReward(this, choiceId, () => playUiSound('confirm'));
   }
@@ -1904,14 +1931,21 @@ export class BattleScene extends Phaser.Scene {
 
   private ensureFxTextures() {
     if (!this.textures.exists(COMBAT_FX_PARTICLE_TEXTURE)) {
-      const g = this.add.graphics();
-      g.fillStyle(0xffffff, 1);
-      g.fillRect(3, 0, 2, 8);
-      g.fillRect(0, 3, 8, 2);
-      g.fillStyle(0xffffff, 0.72);
-      g.fillRect(2, 2, 4, 4);
-      g.generateTexture(COMBAT_FX_PARTICLE_TEXTURE, 8, 8);
-      g.destroy();
+      const c = this.textures.createCanvas(COMBAT_FX_PARTICLE_TEXTURE, 24, 24), ctx = c?.getContext();
+      if (c && ctx) {
+        const g = ctx.createRadialGradient(12, 12, 0, 12, 12, 12);
+        g.addColorStop(0, 'rgba(255,255,255,1)');
+        g.addColorStop(0.32, 'rgba(255,255,255,0.72)');
+        g.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 24, 24);
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.moveTo(12, 1); ctx.quadraticCurveTo(13.5, 10.5, 23, 12);
+        ctx.quadraticCurveTo(13.5, 13.5, 12, 23); ctx.quadraticCurveTo(10.5, 13.5, 1, 12);
+        ctx.quadraticCurveTo(10.5, 10.5, 12, 1); ctx.fill();
+        c.refresh();
+      }
     }
     if (!this.textures.exists(COMBAT_FX_TEXTURE)) return;
     const create = (key: string, start: number, end: number, frameRate = 18) => {
@@ -1991,7 +2025,7 @@ private playBattleIntro(onComplete?: () => void) {
     return true;
   }
 
-  private requestBattleRender() {
+  requestBattleRender() {
     this.battleRenderRequests += 1;
     if (this.battleRenderQueued) {
       this.battleRenderCoalesced += 1;
@@ -2016,7 +2050,7 @@ private playBattleIntro(onComplete?: () => void) {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, cancel);
   }
 
-  private renderAll() {
+  renderAll() {
     this.battleRenderRequests += 1;
     if (this.battleRenderQueued) {
       this.battleRenderQueued = false;
@@ -2026,7 +2060,7 @@ private playBattleIntro(onComplete?: () => void) {
     this.performBattleRender();
   }
 
-  private setBattleFxDepth(depth: number) {
+  setBattleFxDepth(depth: number) {
     this.fxLayer.setDepth(this.combatIntroActive ? 200 : this.mode === 'battle' ? 20 : depth);
   }
 
@@ -2200,7 +2234,7 @@ private playBattleIntro(onComplete?: () => void) {
     );
   }
 
-  private fxMoteBurst(
+  fxMoteBurst(
     x: number,
     y: number,
     color: number,
@@ -2216,7 +2250,7 @@ private playBattleIntro(onComplete?: () => void) {
     );
   }
 
-  private fxShardSweep(x: number, y: number, color: number, direction: 1 | -1, count = 10) {
+  fxShardSweep(x: number, y: number, color: number, direction: 1 | -1, count = 10) {
     this.battleFxPresenterModule?.presentBattleFxShardSweep(
       this.battleFxPresentationHost(),
       COMBAT_FX_PARTICLE_TEXTURE,
@@ -2228,7 +2262,7 @@ private playBattleIntro(onComplete?: () => void) {
     );
   }
 
-  private fxGlowPulse(x: number, y: number, color: number, radius = 72, duration = 360, alpha = 0.2) {
+  fxGlowPulse(x: number, y: number, color: number, radius = 72, duration = 360, alpha = 0.2) {
     this.battleFxPresenterModule?.presentBattleFxGlowPulse(
       this.battleFxPresentationHost(),
       x,
@@ -2240,7 +2274,7 @@ private playBattleIntro(onComplete?: () => void) {
     );
   }
 
-  private fxShockwave(x: number, y: number, color: number, radius = 86, duration = 430, tilt = -8) {
+  fxShockwave(x: number, y: number, color: number, radius = 86, duration = 430, tilt = -8) {
     this.battleFxPresenterModule?.presentBattleFxShockwave(
       this.battleFxPresentationHost(),
       x,
@@ -2296,7 +2330,7 @@ private playBattleIntro(onComplete?: () => void) {
     return this.combatFxModule?.combatPinnedOpeningStrike.call(this, x, y, scale);
   }
 
-  private combatGeneratedFx(
+  combatGeneratedFx(
     textureKey: string,
     name: string,
     x: number,
@@ -2324,7 +2358,7 @@ private playBattleIntro(onComplete?: () => void) {
     return this.combatFxModule?.combatOverextensionWarning.call(this, x, y, scale);
   }
 
-  private combatBossPhaseBreak(x: number, y: number, scale = 1) {
+  combatBossPhaseBreak(x: number, y: number, scale = 1) {
     return this.combatFxModule?.combatBossPhaseBreak.call(this, x, y, scale);
   }
 
@@ -2340,7 +2374,7 @@ private playBattleIntro(onComplete?: () => void) {
     return this.combatFxModule?.combatCacheChoiceReveal.call(this, x, y, scale);
   }
 
-  private combatMoltTriggerChoice(x: number, y: number, scale = 1) {
+  combatMoltTriggerChoice(x: number, y: number, scale = 1) {
     return this.combatFxModule?.combatMoltTriggerChoice.call(this, x, y, scale);
   }
 
@@ -2352,7 +2386,7 @@ private playBattleIntro(onComplete?: () => void) {
     return this.combatFxModule?.combatEnemyHealBeam.call(this, fromX, fromY, toX, toY, scale);
   }
 
-  private combatResourceOvercap(x: number, y: number, scale = 1) {
+  combatResourceOvercap(x: number, y: number, scale = 1) {
     return this.combatFxModule?.combatResourceOvercap.call(this, x, y, scale);
   }
 
@@ -2380,7 +2414,7 @@ private playBattleIntro(onComplete?: () => void) {
     return this.combatFxModule?.combatEnemyCover.call(this, x, y, scale);
   }
 
-  private combatEnemySupportCue(x: number, y: number, scale: number, texture: string, name: string) {
+  combatEnemySupportCue(x: number, y: number, scale: number, texture: string, name: string) {
     return this.combatFxModule?.combatEnemySupportCue.call(this, x, y, scale, texture, name);
   }
 
@@ -2523,11 +2557,11 @@ private playBattleIntro(onComplete?: () => void) {
     return this.combatFxModule?.combatVictoryRally.call(this, x, y);
   }
 
-  private combatVictoryFanfareSigil(x: number, y: number) {
+  combatVictoryFanfareSigil(x: number, y: number) {
     return this.combatFxModule?.combatVictoryFanfareSigil.call(this, x, y);
   }
 
-  private combatTurnBanner(text: string, color: string, accent: number) {
+  combatTurnBanner(text: string, color: string, accent: number) {
     return this.combatFxModule?.combatTurnBanner.call(this, text, color, accent);
   }
 
@@ -2561,20 +2595,38 @@ private playBattleIntro(onComplete?: () => void) {
     const size = 220 * scale;
     const burst = this.add.image(x, y, COMBAT_CAST_FOCUS_BURST_TEXTURE)
       .setDisplaySize(size, size)
-      .setAlpha(0.76)
+      .setAlpha(0.84)
+      .setBlendMode(Phaser.BlendModes.ADD)
       .setTint(color)
       .setName('combat-cast-focus-burst');
-    this.fxLayer.add(burst);
+    const inner = this.add.image(x, y, COMBAT_CAST_FOCUS_BURST_TEXTURE)
+      .setDisplaySize(size * 0.72, size * 0.72)
+      .setAlpha(0.46)
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setTint(0xfff3d0)
+      .setName('combat-cast-focus-burst');
+    this.fxLayer.add([inner, burst]);
     this.fxLayer.bringToTop(burst);
+    this.events.emit('combat-fx-choreo', 'cast', this.fxLayer, x, y, color, scale);
     this.tweens.add({
       targets: burst,
-      angle: 12,
-      scaleX: burst.scaleX * 1.08,
-      scaleY: burst.scaleY * 1.08,
+      angle: 24,
+      scaleX: burst.scaleX * 1.18,
+      scaleY: burst.scaleY * 1.18,
       alpha: 0,
       duration: 420,
       ease: 'Cubic.easeOut',
       onComplete: () => burst.destroy(),
+    });
+    this.tweens.add({
+      targets: inner,
+      angle: -28,
+      scaleX: inner.scaleX * 1.28,
+      scaleY: inner.scaleY * 1.28,
+      alpha: 0,
+      duration: 390,
+      ease: 'Cubic.easeOut',
+      onComplete: () => inner.destroy(),
     });
   }
 
@@ -3290,7 +3342,7 @@ private playBattleIntro(onComplete?: () => void) {
     return currentBattlefieldAsset(this.currentRouteNode());
   }
 
-  private queueCardArtLoad(cards: Card[], retry = false) {
+  queueCardArtLoad(cards: Card[], retry = false) {
     const assets = uniqueImageAssets([
       ...cards.map((card) => cardCompactArtAsset(card)),
       ...(cards.some(isSnagCard) ? [snagCardBorderAsset] : [])
@@ -3376,7 +3428,7 @@ private playBattleIntro(onComplete?: () => void) {
       });
   }
 
-  private queueOptionalCombatFxAssetLoad(onReady?: (result: RuntimeImageLoadResult) => void) {
+  queueOptionalCombatFxAssetLoad(onReady?: (result: RuntimeImageLoadResult) => void) {
     if (this.combatOptionalFxAssetsRequested) return;
     this.combatOptionalFxAssetsRequested = true;
     void withRuntimeLoadTimeout(loadCombatFxAssetsModule(), 'Optional combat FX')
@@ -3485,7 +3537,7 @@ private playBattleIntro(onComplete?: () => void) {
   // Per-enemy board placement: solo opponents move into the open central stage.
   // Four enemies occupy separate columns instead of hiding one another.
   // Art and impact anchors sit above the fixed information band.
-  private enemyView(enemy: Enemy): { x: number; y: number; scale: number } {
+  enemyView(enemy: Enemy): { x: number; y: number; scale: number } {
     const index = Math.max(0, this.enemies.indexOf(enemy));
     const count = this.enemies.length;
     const bossIndex = this.enemies.findIndex((candidate) => candidate.runtime.type === 'boss');
@@ -3509,11 +3561,11 @@ private playBattleIntro(onComplete?: () => void) {
 
   /** Body language is played by the retained actor stage. `detail` is the
    * damage of a hit, or the hold of an attack, in the cue's own unit. */
-  private queueEnemyMotion(enemyId: string, cue: EnemyMotionCue, detail?: number) {
+  queueEnemyMotion(enemyId: string, cue: EnemyMotionCue, detail?: number) {
     this.events.emit('living-enemy-cue', enemyId, cue, detail);
   }
 
-  private queueFlockMotion(cue: 'cast' | 'brace' | 'heal' | 'hit', detail?: number) {
+  queueFlockMotion(cue: 'cast' | 'brace' | 'heal' | 'hit', detail?: number) {
     this.events.emit('living-flock-cue', cue, detail);
   }
 
@@ -4089,6 +4141,43 @@ private playBattleIntro(onComplete?: () => void) {
       }
     });
     this.root.add(hudObjects);
+    if (this.flock.flowMax > 0) {
+      const flow = this.flock.flow, flowMax = this.flock.flowMax;
+      const flowAdd = this.getSelectedCard() && this.cardBuildsFlow(this.getSelectedCard()!) && flow < flowMax ? 1 : 0;
+      const flowPreview = Math.min(flowMax, flow + flowAdd);
+      const incoming = this.combatAnimationPending ? undefined : this.incomingFlockDamagePreview();
+      const [flowStatus, flowAccent, flowStatusColor] = flowHudPresentation(flow, flowMax, flowPreview, this.flockState().toUpperCase(), incoming);
+      const crownX = FLOCK_ART_X, crownY = 171;
+      const hit = this.add.rectangle(244, crownY, 312, 26, 0x040b14, 0.001).setName('combat-flow-rail');
+      hit.setInteractive({ useHandCursor: false })
+        .on('pointerover', () => showKwTooltip(this, 'Flow', crownX, crownY + 28, hit))
+        .on('pointerout', () => hideKwTooltip(this));
+      const cradle = this.add.graphics().setName('combat-flow-cradle');
+      let painted = false;
+      this.events.emit('paint-flock-flow', cradle, flow, flowMax, flowPreview, flowAccent, () => { painted = true; });
+      if (!painted) {
+        cradle.fillStyle(0x040b14, 0.52).fillEllipse(244, crownY, 312, 26);
+        for (let i = 0; i < flowMax; i += 1) {
+          const u = i - (flowMax - 1) / 2;
+          const px = crownX + u * 18, py = 169 + u * u * 1.1, filled = i < flow, prev = !filled && i < flowPreview;
+          cradle.fillStyle(filled ? 0x39d5ee : prev ? 0xf2c97d : 0x162636, 0.92).fillCircle(px, py, 4.6);
+        }
+      }
+      this.root.add([hit, cradle]);
+      for (let i = flow; i < flowPreview; i += 1) {
+        const u = i - (flowMax - 1) / 2;
+        this.root.add(this.add.circle(crownX + u * 18, 169 + u * u * 1.1, 4, UI_FIELD.gold, 0.01).setName('combat-flow-preview-pip'));
+      }
+      const halfSpan = ((flowMax - 1) / 2) * 18 + 20;
+      this.root.add([
+        this.add.text(crownX - halfSpan, crownY, `Flow ${flow}/${flowMax}`, {
+          fontFamily: UI_FONT, fontSize: '19px', fontStyle: UI_BOLD, color: '#dffbff', stroke: '#040a12', strokeThickness: 3, resolution: 2,
+        }).setOrigin(1, 0.5).setName('combat-flow-value'),
+        this.add.text(crownX + halfSpan, crownY, flowStatus, {
+          fontFamily: UI_FONT, fontSize: '19px', fontStyle: UI_BOLD, color: flowStatusColor, stroke: '#040a12', strokeThickness: 3, resolution: 2, maxLines: 1,
+        }).setOrigin(0, 0.5).setName('combat-flow-status'),
+      ]);
+    }
     renderPauseToggleControl(this, (obj) => this.root.add(obj), GAME_WIDTH - 100, 45, () => this.togglePauseOverlay());
     renderAudioToggleControl(this, (obj) => this.root.add(obj), GAME_WIDTH - 34, 45);
   }
@@ -4389,7 +4478,7 @@ private playBattleIntro(onComplete?: () => void) {
     return beatUi;
   }
 
-  private isGuidedFirstCombat() {
+  isGuidedFirstCombat() {
     const step = firstFlightGuideStep();
     return activeMapIndex === 0 && ['card', 'roost', 'reward'].includes(step) && this.turn <= 3;
   }
@@ -4455,16 +4544,13 @@ private playBattleIntro(onComplete?: () => void) {
     let previewFlow = this.flock.flow;
     if (card && preview) {
       previewFlow = Math.min(this.flock.flowMax, preview.result.flow.after);
-      const flowX = (FLOCK_HP_BAR.x - FLOCK_HP_BAR.w / 2) + FLOCK_HP_BAR.w + FLOW_HUD_X_OFFSET;
-      const flowY = FLOCK_HP_BAR.y + FLOW_HUD_Y_OFFSET + practiceHudOffset();
-      const pipStart = flowX + FLOW_HUD_PIP_OFFSET;
       for (let i = this.flock.flow; i < previewFlow; i += 1) {
-        this.root.add(this.add.circle(pipStart + i * FLOW_HUD_PIP_GAP, flowY, 5, UI_FIELD.gold, 0.94)
-          .setStrokeStyle(1, 0xffe7a8, 0.8)
+        const u = i - (this.flock.flowMax - 1) / 2;
+        this.root.add(this.add.circle(FLOCK_ART_X + u * 18, 169 + u * u * 1.1, 4, UI_FIELD.gold, 0.01)
           .setName('combat-flow-preview-pip'));
       }
     }
-    const [flowStatus, flowAccent, flowStatusColor, flowFill] = flowHudPresentation(
+    const [flowStatus, flowAccent, flowStatusColor] = flowHudPresentation(
       this.flock.flow,
       this.flock.flowMax,
       previewFlow,
@@ -4473,8 +4559,8 @@ private playBattleIntro(onComplete?: () => void) {
     );
     const status = this.root.list.find((child) => child.name === 'combat-flow-status') as Phaser.GameObjects.Text | undefined;
     status?.setText(flowStatus).setColor(flowStatusColor);
-    const rail = this.root.list.find((child) => child.name === 'combat-flow-rail') as Phaser.GameObjects.Rectangle | undefined;
-    rail?.setFillStyle(flowFill, 0.96).setStrokeStyle(1, flowAccent, 0.3);
+    const cradle = this.root.list.find((child) => child.name === 'combat-flow-cradle') as Phaser.GameObjects.Graphics | undefined;
+    if (cradle) this.events.emit('paint-flock-flow', cradle, this.flock.flow, this.flock.flowMax, previewFlow, flowAccent, () => {});
     this.renderSelectedCardOutcomePreview(preview);
   }
 
@@ -4571,7 +4657,7 @@ private playBattleIntro(onComplete?: () => void) {
     return objectives[index];
   }
 
-  private encounterObjectiveStatus(terminalResult?: 'win' | 'loss'): (EncounterObjective & { status: 'active' | 'complete' | 'failed' }) | undefined {
+  encounterObjectiveStatus(terminalResult?: 'win' | 'loss'): (EncounterObjective & { status: 'active' | 'complete' | 'failed' }) | undefined {
     const objective = this.encounterObjective;
     if (!objective) return undefined;
     if (terminalResult === 'loss') return { ...objective, status: 'failed' };
@@ -4682,7 +4768,7 @@ private playBattleIntro(onComplete?: () => void) {
     }
   }
 
-  private refreshBeatProgressBadge() {
+  refreshBeatProgressBadge() {
     if (!this.root?.active) return;
     if (this.enemyTurnBeatUi?.active) {
       killTweensForTree(this, this.enemyTurnBeatUi);
@@ -5026,7 +5112,7 @@ private playBattleIntro(onComplete?: () => void) {
     this.handCardFlowIndicators.clear();
   }
 
-  private activeCardContract(card: Card): ActiveCardContract {
+  activeCardContract(card: Card): ActiveCardContract {
     return activeCardContract(card, this.flock.molt);
   }
 
@@ -5236,7 +5322,7 @@ private playBattleIntro(onComplete?: () => void) {
       rect.setStrokeStyle(selected ? 4 : 2, selected ? 0x24d0d6 : suitAccentColor(card), 0.96);
     });
   }
-  private hideCardPreview() {
+  hideCardPreview() {
     this.cardPreview?.destroy(true);
     this.cardPreview = undefined;
   }
@@ -5634,7 +5720,7 @@ private playBattleIntro(onComplete?: () => void) {
     this.requestBattleRender();
   }
 
-  private scrollWaymarkDrawer(deltaRows: number) {
+  scrollWaymarkDrawer(deltaRows: number) {
     if (!this.waymarkDrawerOpen || this.pauseOverlayOpen || this.settingsOverlayOpen) return;
     const maxScrollRows = Math.max(0, Math.ceil(this.ownedMarkDefs().length / 3) - 2);
     const next = clamp(this.waymarkDrawerScroll + deltaRows, 0, maxScrollRows);
@@ -5968,7 +6054,7 @@ private playBattleIntro(onComplete?: () => void) {
     };
   }
 
-  private rewardCardView(card: Card, index: number, collection?: CardCollectionRecord, targeted = false) {
+  rewardCardView(card: Card, index: number, collection?: CardCollectionRecord, targeted = false) {
     const needTags = this.mode === 'cardReward' ? this.rewardObservations(card) : this.cardNeedTags(card);
     const stats = cardStatRows(card).slice(0, 2);
     return {
@@ -6015,7 +6101,7 @@ private playBattleIntro(onComplete?: () => void) {
   }
 
 
-  private rewardWaymarkView(mark: RuntimeRouteMark, index: number) {
+  rewardWaymarkView(mark: RuntimeRouteMark, index: number) {
     return {
       id: mark.id,
       name: mark.name,
@@ -6145,7 +6231,7 @@ private playBattleIntro(onComplete?: () => void) {
     if (card) this.openRewardCardInspection(card.id);
   }
 
-  private openRewardCardInspection(cardId: string) {
+  openRewardCardInspection(cardId: string) {
     if (this.mode === 'cardReward' && this.rewardSkipArmed) return;
     this.rewardSkipArmed = false;
     const armedChoiceId = this.rewardChoiceArmedId;
@@ -6591,7 +6677,7 @@ private playBattleIntro(onComplete?: () => void) {
     );
   }
 
-  private onCardClicked(instanceId: string) {
+  onCardClicked(instanceId: string) {
     if (this.discardChoice) {
       this.toggleDiscardChoice(instanceId);
       return;
@@ -6641,14 +6727,14 @@ private playBattleIntro(onComplete?: () => void) {
     this.showCardPreview(card);
   }
 
-  private openWaymarkRewardDetail(id = this.waymarkChoices[this.controllerChoiceIndex]?.id) {
+  openWaymarkRewardDetail(id = this.waymarkChoices[this.controllerChoiceIndex]?.id) {
     if (this.mode !== 'waymarkReward' || !this.rewardPresentationReady() || this.settingsOverlayOpen || this.pauseOverlayOpen || this.combatCardDetail?.active) return;
     const mark = this.waymarkChoices.find(choice => choice.id === id);
     if (!mark || !this.battleHandRendererModule) return;
     this.combatCardDetail = this.battleHandRendererModule.renderWaymarkRewardDetail(this.combatReaderContext(), mark.name, mark.description, `${mark.rarity} · ${this.waymarkFamilyLabel(mark)} · ${mark.source}`, this.waymarkRewardBuildObservations[mark.id] ?? []);
   }
 
-  private onEnemyClicked(enemyId: string) {
+  onEnemyClicked(enemyId: string) {
     if (this.combatInteractionLocked()) return;
     if (!this.getLivingEnemy(enemyId)) {
       this.statInvalidActions += 1;
@@ -6665,7 +6751,7 @@ private playBattleIntro(onComplete?: () => void) {
     this.requestBattleRender();
   }
 
-  private combatTimingDelay(ms: number, timingScale?: number) {
+  combatTimingDelay(ms: number, timingScale?: number) {
     if (ms <= 0) return 0;
     const pace = combatPacePreference();
     const paceScale = timingScale ?? (pace === 'snappy' ? COMBAT_SNAPPY_TIMING_SCALE : 1);
@@ -6676,7 +6762,7 @@ private playBattleIntro(onComplete?: () => void) {
     return fastModeDelay(Math.max(minimum, Math.round(ms * paceScale * reducedScale)), fastModeEnabled());
   }
 
-  private enemyMovePacingKey(enemy: Enemy, move: EnemyMove) {
+  enemyMovePacingKey(enemy: Enemy, move: EnemyMove) {
     return `${enemy.runtime.id}:${move.id}`;
   }
 
@@ -6697,7 +6783,7 @@ private playBattleIntro(onComplete?: () => void) {
     setEnemyMoveContext(this.enemyContext());
   }
 
-  private combatInteractionLocked() {
+  combatInteractionLocked() {
     return this.mode !== 'battle'
       || Boolean(this.inspectOverlay)
       || Boolean(this.combatCardDetail?.active)
@@ -6757,12 +6843,12 @@ private playBattleIntro(onComplete?: () => void) {
     this.scene.start('MenuScene');
   }
 
-  private saveFlywayEnding() {
+  saveFlywayEnding() {
     this.flywayArchiveSaved = persistFlywayEnding(this.flyway, saveCards(this.allDeckCards()));
     return this.flywayArchiveSaved;
   }
 
-  private ensureOutcomeSaved() {
+  ensureOutcomeSaved() {
     if ((this.outcomeSaved && this.flywayArchiveSaved) || memoryStorageSessionActive()) return true;
     const retry = () => {
       // Keep the active checkpoint until the journal, seals, and result are durable.
@@ -6779,7 +6865,7 @@ private playBattleIntro(onComplete?: () => void) {
     return false;
   }
 
-  private setEnemyTurnBeat(beat: EnemyTurnBeat, move = '', durationMs = 0) {
+  setEnemyTurnBeat(beat: EnemyTurnBeat, move = '', durationMs = 0) {
     // Retire phase-owned art even when Hustle shortens its original tween.
     // A windup halo must never linger into another enemy's attack.
     if (beat !== this.combatEnemyTurnBeat && this.fxLayer) {
@@ -7115,7 +7201,7 @@ private playBattleIntro(onComplete?: () => void) {
     return undefined;
   }
 
-  private resolveCardEffectSequenceInteractive(
+  resolveCardEffectSequenceInteractive(
     effects: string[],
     card: Card,
     enemyId: string,
@@ -7381,7 +7467,7 @@ private playBattleIntro(onComplete?: () => void) {
     return counts;
   }
 
-  private keystoneActive(suit: string): boolean {
+  keystoneActive(suit: string): boolean {
     return (this.flockSuitCounts()[suit] ?? 0) >= KEYSTONE_AT;
   }
 
@@ -7482,7 +7568,7 @@ private playBattleIntro(onComplete?: () => void) {
     this.flowGainFx(this.flock.flow - before);
   }
 
-  private scaledFlockStatBonus(kind: 'damage' | 'cover', area = false) {
+  scaledFlockStatBonus(kind: 'damage' | 'cover', area = false) {
     const raw = this.flockStats()[kind] ?? 0;
     const travel = kind === 'damage' && this.flyway.relic === 'light-travel' && this.flightCombat.lightTravelReady ? 2 : 0;
     const softened = Math.ceil(raw * (area ? 0.4 : 0.65));
@@ -7996,7 +8082,7 @@ private playBattleIntro(onComplete?: () => void) {
     }
   }
 
-  private tickOpenSkyAfterEnemyPhase() {
+  tickOpenSkyAfterEnemyPhase() {
     if (this.flightCombat.molted && !this.flightCombat.moltSurvived && this.flock.hp > 0) { this.flyway.survivedMolt += 1; this.flightCombat.moltSurvived = true; }
     if (this.flock.exposed && this.flock.exposedTurns > 0) {
       this.flock.exposedTurns -= 1;
@@ -8004,7 +8090,7 @@ private playBattleIntro(onComplete?: () => void) {
     }
   }
 
-  private resolveEnemyEffect(enemy: Enemy, effectText: string, moveLabel = currentMove(enemy).label) {
+  resolveEnemyEffect(enemy: Enemy, effectText: string, moveLabel = currentMove(enemy).label) {
     // Capture the full condition expression (lazily, up to the first " then ")
     // so the `turn >= N` comparison form is honored, not just bare names.
     const conditional = effectText.match(/^if (.+?) then (.+)$/);
@@ -8197,7 +8283,7 @@ private playBattleIntro(onComplete?: () => void) {
     return { flock: this.flock, turn: this.turn, c: this.roostCards, z: this.roostFree, h: this.roostHeld };
   }
 
-  private incomingAttackDamage(enemy: Enemy) {
+  incomingAttackDamage(enemy: Enemy) {
     return this.enemyDamageProjection(this.enemies, this.flock, false, enemy.id).total;
   }
 
@@ -8385,6 +8471,7 @@ private playBattleIntro(onComplete?: () => void) {
     this.rewardSkipArmed = false;
     this.rewardChoiceArmedId = undefined;
     this.rewardInspectionCardId = undefined;
+    this.rewardInspectionLayer = undefined;
     if (this.hasCardInDeck(reward.id)) {
       this.logEvent(`${displayName(reward)} is already in the deck.`);
       this.rewardChoices = [];
@@ -8406,7 +8493,7 @@ private playBattleIntro(onComplete?: () => void) {
 
   // Decline the card reward intentionally; take a small Scrap fallback instead
   // (next-level-implementation-spec "rewards support skip or fallback decisions").
-  private requestSkipCardReward() {
+  requestSkipCardReward() {
     this.rewardChoiceArmedId = undefined;
     if (this.rewardSkipArmed) return this.skipCardReward();
     this.rewardSkipArmed = true;
@@ -8441,7 +8528,7 @@ private playBattleIntro(onComplete?: () => void) {
     this.resolvePostCardReward();
   }
 
-  private currentSkipScrapReward() {
+  currentSkipScrapReward() {
     return getMapBalanceProfile(currentMap().id, currentMap().index).economy.skipScrap ?? DEFAULT_REWARD_SKIP_SCRAP;
   }
 
@@ -8532,7 +8619,7 @@ private playBattleIntro(onComplete?: () => void) {
   chooseUpgradeCard(cardId: string, interactive = false) {
     const card = this.upgradeChoices.find((candidate) => candidate.id === cardId);
     if (!card) return;
-    if (interactive && (this as any).flywayPreenRequest?.(card, (branch: PreenBranch) => {
+    if (interactive && this.flywayPreenRequest?.(card, (branch: PreenBranch) => {
       card.preenBranch = branch;
       card.runtime = { ...card.runtime, upgrade: branchUpgrade(card.runtime, branch) };
       card.upgradedText = formatEffects(card.runtime.upgrade.effects);
@@ -8884,7 +8971,7 @@ private playBattleIntro(onComplete?: () => void) {
     this.nextTurnDrawBonus = 0;
   }
 
-  private drawCards(count: number) {
+  drawCards(count: number) {
     let drawn = 0;
     const drawnCards: Card[] = [];
     let reshuffledDuringDraw = false;
@@ -8909,8 +8996,8 @@ private playBattleIntro(onComplete?: () => void) {
   }
 
   // Pile anchor positions (Draw = ribbon chip 1, Discard = chip 2).
-  private drawPilePos() { return { x: 88, y: 600 }; }     // lower-left
-  private discardPilePos() { return { x: 1192, y: 600 }; } // lower-right
+  drawPilePos() { return { x: 88, y: 600 }; }     // lower-left
+  discardPilePos() { return { x: 1192, y: 600 }; } // lower-right
 
   // Center-x of a hand slot on the fixed five-column grid.
   private handSlotCenterX(index: number) {
@@ -8959,7 +9046,7 @@ private playBattleIntro(onComplete?: () => void) {
     }
   }
 
-  private animateDiscard(count: number, fromX = GAME_WIDTH - 330, fromY = HAND_Y - 20, _scale = 1) {
+  animateDiscard(count: number, fromX = GAME_WIDTH - 330, fromY = HAND_Y - 20, _scale = 1) {
     if (!this.fxLayer?.active || count <= 0) return;
     birdAudio.play('discard', Math.min(1.25, 0.68 + count * 0.08));
     if (this.cardObjects) return; // the cards themselves travel to the pile
@@ -8974,7 +9061,7 @@ private playBattleIntro(onComplete?: () => void) {
     this.animatePileCard(this.discardPilePos(), this.drawPilePos(), 'shuffle');
   }
 
-  private animateReturnCard(instanceId: string) {
+  animateReturnCard(instanceId: string) {
     const index = this.hand.findIndex(card => card.instanceId === instanceId);
     if (index >= 0 && !this.cardObjects?.deal([instanceId], this.discardPilePos())) this.animatePileCard(this.discardPilePos(), { x: this.handSlotCenterX(index), y: HAND_Y }, 'return');
   }
@@ -9067,12 +9154,12 @@ private playBattleIntro(onComplete?: () => void) {
     return card;
   }
 
-  private addCardToDrawRandom(card: Card) {
+  addCardToDrawRandom(card: Card) {
     const at = Math.floor(this.combatRandom() * (this.drawPile.length + 1));
     this.drawPile.splice(at, 0, card);
   }
 
-  private effectiveCost(card: Card) {
+  effectiveCost(card: Card) {
     // Aviary is an artwork category; the runtime kind owns Molt cost rules.
     if (this.flock.molt && card.runtime.kind !== 'molt') {
       return Math.max(0, card.cost - 1);
@@ -9080,7 +9167,7 @@ private playBattleIntro(onComplete?: () => void) {
     return card.cost;
   }
 
-  private signatureWin() {
+  signatureWin() {
     return signatureVictory(currentCombatNodes()[this.currentRouteIndex]?.payloadId ?? '', this.enemies, this.flock.hp, this.enemyDefeatedTurns);
   }
 
@@ -9234,7 +9321,7 @@ private playBattleIntro(onComplete?: () => void) {
     return deterministicChance(`${activeSeed}:${routeNode?.id ?? 'combat'}:preen`, profile.preenChance);
   }
 
-  private allDeckCards() {
+  allDeckCards() {
     const cards = [...this.drawPile, ...this.discardPile, ...this.hand, ...this.clearedPile];
     if (this.resolvingCard && !cards.some(card => card.instanceId === this.resolvingCard!.instanceId)) cards.push(this.resolvingCard);
     return cards;
@@ -9280,7 +9367,7 @@ private playBattleIntro(onComplete?: () => void) {
     return target;
   }
 
-  private resolvePlayableEnemyTarget(enemyId: string) {
+  resolvePlayableEnemyTarget(enemyId: string) {
     return this.getLivingEnemy(enemyId) ?? this.normalizeSelectedEnemy();
   }
 
@@ -9288,7 +9375,7 @@ private playBattleIntro(onComplete?: () => void) {
     return this.enemies.find((enemy) => enemy.id === enemyId) ?? this.firstLivingEnemy() ?? this.enemies[0];
   }
 
-  private logEvent(message: string) {
+  logEvent(message: string) {
     this.combatHistory.push(`Beat ${this.turn} · ${message}`);
     this.combatHistory = this.combatHistory.slice(-256);
     this.log.push(message);

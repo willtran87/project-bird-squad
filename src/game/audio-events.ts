@@ -21,18 +21,20 @@ export interface BirdAudioEventMap {
   'ui.confirm': { intensity?: number };
   /** Back, close or dismiss. */
   'ui.cancel': { intensity?: number };
-  'card.draw': { count?: number };
+  'card.draw': { count?: number; pan?: number };
+  /** Whisper-soft paper riffle as the pointer fans across cards in hand. */
+  'card.hover': { index?: number; total?: number; pan?: number };
   /** Paper slap, the suit's material and its bird call; pitch climbs within a turn. */
-  'card.play': { suit?: CardSuit | null; molt?: boolean; intensity?: number };
-  'card.discard': { count?: number };
+  'card.play': { suit?: CardSuit | null; molt?: boolean; intensity?: number; pan?: number };
+  'card.discard': { count?: number; pan?: number };
   /** Metal for Scrap, wood for Nest cards and route nodes, water for Basin, paper for cards. */
-  'material.tap': { material: AudioMaterial; intensity?: number };
-  'voice.suit': { suit: CardSuit; intensity?: number };
-  'voice.leader': { leader: LeaderCallId | string; intensity?: number };
+  'material.tap': { material: AudioMaterial; intensity?: number; pan?: number };
+  'voice.suit': { suit: CardSuit; intensity?: number; pan?: number };
+  'voice.leader': { leader: LeaderCallId | string; intensity?: number; pan?: number };
   /** A hit that removed HP. Loudness and weight follow damage / maxHp. */
-  'hit.impact': { damage: number; maxHp: number; lethal?: boolean; coverBroke?: boolean; target?: 'enemy' | 'flock' };
-  'cover.absorb': { amount?: number };
-  'cover.break': { amount?: number };
+  'hit.impact': { damage: number; maxHp: number; lethal?: boolean; coverBroke?: boolean; target?: 'enemy' | 'flock'; pan?: number };
+  'cover.absorb': { amount?: number; pan?: number };
+  'cover.break': { amount?: number; pan?: number };
   /** One tick of a counting number. `of` is the total number of ticks when known. */
   'count.tick': { step: number; of?: number };
   'stinger.play': { id: StingerId };
@@ -147,6 +149,7 @@ export interface MusicLayerInput {
   flightState?: string;
   formation?: FormationState;
   tier?: EncounterTier;
+  overlay?: boolean;
 }
 
 export interface MusicLayerPlan {
@@ -162,14 +165,15 @@ export interface MusicLayerPlan {
  * to a bare, darker pulse; elites add a driving off-beat and bosses a sub.
  */
 export function selectMusicLayers(input: MusicLayerInput): MusicLayerPlan {
-  const { mood, flightState = 'planning', formation = 'holding' } = input;
-  if (mood !== 'battle' && mood !== 'boss') return { layers: ['pulse', 'harmony'], filterScale: 1, gainScale: 1 };
+  const { mood, flightState = 'planning', formation = 'holding', overlay = false } = input;
+  const muffle = overlay ? 0.62 : 1, dim = overlay ? 0.84 : 1;
+  if (mood !== 'battle' && mood !== 'boss') return { layers: ['pulse', 'harmony'], filterScale: muffle, gainScale: dim };
   const tier: EncounterTier = mood === 'boss' ? 'boss' : input.tier === 'elite' ? 'elite' : 'street';
   const layers: MusicLayerId[] = ['pulse'];
   if (formation === 'scattered') {
     if (flightState === 'boss-phase') layers.push('alarm');
     if (tier === 'boss') layers.push('sub');
-    return { layers, filterScale: 0.55, gainScale: 0.78 };
+    return { layers, filterScale: 0.55 * muffle, gainScale: 0.78 * dim };
   }
   layers.push('harmony', 'bass');
   const surging = formation === 'surging' || flightState === 'surge';
@@ -183,8 +187,8 @@ export function selectMusicLayers(input: MusicLayerInput): MusicLayerPlan {
   if (flightState === 'boss-phase') layers.push('alarm');
   return {
     layers,
-    filterScale: surging ? 1.35 : 1,
-    gainScale: (surging ? 1.12 : 1) * (tier === 'boss' ? 1.1 : tier === 'elite' ? 1.06 : 1),
+    filterScale: (surging ? 1.35 : flightState === 'molt' ? 1.18 : 1) * muffle,
+    gainScale: (surging ? 1.12 : 1) * (tier === 'boss' ? 1.1 : tier === 'elite' ? 1.06 : 1) * dim,
   };
 }
 

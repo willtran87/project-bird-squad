@@ -4,8 +4,9 @@ import { decisionCardKeywordSections } from './keyword-definitions';
 import { renderMarketCardDossier, renderRouteInspectionReader } from './reward-card-inspection';
 import { renderDeckPortrait } from './deck-portrait';
 import { quietButton } from './quiet-ui';
+import { addSuitWatermark } from './world-glyphs';
 import type { RuntimeImageAsset } from './runtime-images';
-import type { Card } from '../main';
+import type { Card } from './shared/runtime-bridge';
 export {
   renderMarketServices,
   renderMarketCatalogLabel,
@@ -131,7 +132,13 @@ export function renderCardHoverDetail(scene: Phaser.Scene, view: CardHoverDetail
     return child;
   };
 
+  add(scene.add.rectangle(cx + 5, cy + 8, w + 10, h + 10, 0x010308, 0.52));
   add(scene.add.rectangle(cx, cy, w + 8, h + 8, 0x06090f, 0.99).setStrokeStyle(3, view.accent, 1));
+  const corners = add(scene.add.graphics());
+  corners.lineStyle(1.6, 0xffe1a3, 0.72);
+  for (const [bx, by, sx, sy] of [[left - 2, top - 2, 1, 1], [left + w + 2, top - 2, -1, 1], [left - 2, bottom + 2, 1, -1], [left + w + 2, bottom + 2, -1, -1]] as const) {
+    corners.lineBetween(bx, by, bx + sx * 11, by).lineBetween(bx, by, bx, by + sy * 11);
+  }
   if (view.artKey && scene.textures.exists(view.artKey)) {
     add(scene.add.image(cx, cy, view.artKey).setDisplaySize(w, h));
   } else if (view.snagBorderKey && scene.textures.exists(view.snagBorderKey)) {
@@ -184,6 +191,27 @@ export function renderCardHoverDetail(scene: Phaser.Scene, view: CardHoverDetail
   const panelH = view.moltText || view.usesMolt ? 202 : 170;
   add(scene.add.rectangle(cx, bottom - panelH / 2 - 4, w - 4, panelH, 0x05080e, 0.93));
   add(scene.add.rectangle(cx, bottom - panelH - 4, w - 4, 2, view.accent, 0.85));
+  const wmId = view.cardId ?? view.card?.id;
+  if (wmId) {
+    const wm = addSuitWatermark(scene, wmId, cx, bottom - panelH / 2 - 4, 108, 0.065);
+    if (wm) add(wm);
+  }
+  if (!view.reducedMotion) {
+    const born = scene.time.now, raw = container as unknown as Record<string, unknown>;
+    for (const m of ['renderWebGLStep', 'renderCanvas'] as const) {
+      const base = raw[m] as ((...args: unknown[]) => unknown) | undefined;
+      if (typeof base !== 'function') continue;
+      raw[m] = function (this: unknown, ...args: unknown[]) {
+        const dt = scene.time.now - born;
+        if (dt >= 95) return base.apply(this, args);
+        const k = 1 - (1 - Math.max(0, dt / 95)) ** 3, s = 0.96 + 0.04 * k;
+        const ox = container.x, oy = container.y, sx = container.scaleX, sy = container.scaleY;
+        container.x = ox + cx * (1 - s); container.y = oy + cy * (1 - s) + (1 - k) * 5;
+        container.scaleX = sx * s; container.scaleY = sy * s;
+        try { return base.apply(this, args); } finally { container.x = ox; container.y = oy; container.scaleX = sx; container.scaleY = sy; }
+      };
+    }
+  }
   let yy = bottom - panelH + 8;
   const tx = left + 16;
   const wrap = w - 32;

@@ -32,13 +32,16 @@ export function renderCombatHistory(context: Omit<CardDetailContext, 'ui' | 'typ
  */
 export function renderCombatCardDetail(context: Omit<CardDetailContext, 'ui' | 'typography'>, card: BattleHandCardPreviewView,
   source?: { instanceId: string; id: string }) {
-  const { scene } = context, host = scene as Phaser.Scene & Record<string, any>;
-  const faced = Boolean(source && typeof host.battleHandCardView === 'function');
+  const { scene } = context, host = scene as Phaser.Scene & {
+    battleHandCardView?: (source: { instanceId: string; id: string }) => BattleHandCardView;
+    battleHandRenderContext: () => BattleHandRenderContext;
+  };
+  const faced = typeof host.battleHandCardView === 'function' && Boolean(source);
   const layer = renderCardReadingPanel({ ...context, ui: DECISION_UI, typography: UI_TYPE }, card, source, faced);
-  if (!source || !faced) return layer;
+  if (!source || !host.battleHandCardView) return layer;
   const view: BattleHandCardView = { ...host.battleHandCardView(source), canPay: true, selected: false, guideCard: false, guideMolt: false,
     flowVisible: false, retainOrder: undefined, retainSelectable: false, discardSelectable: undefined, discardSelected: false, discardFocused: false };
-  const base = host.battleHandRenderContext() as BattleHandRenderContext, info = handFaceInfo(scene, source.instanceId);
+  const base = host.battleHandRenderContext(), info = handFaceInfo(scene, source.instanceId);
   mountInspectFace(scene, layer, source, {
     label: `${view.label}${view.preview.upgraded ? ' · Preened' : ''}`, rarity: info.rarity,
     fontFamily: context.fontFamily, boldFontStyle: context.boldFontStyle, fontSize: UI_TYPE.secondary,
