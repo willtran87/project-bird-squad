@@ -71,11 +71,9 @@ export function installLivingPerformances(scene:Scene) {
         const original=pose();
         if(original){
           // Bounded offsets, stable scale, no second body or crossfade.
-          const anti=Math.max(40,a.budget*.35);
-          const strength=still?0
+          const strength=still||a.kind==='cast'?0
             :a.kind==='hit'?-Math.sin(Math.PI*Math.min(1,elapsed/300))
             :a.impact!==undefined?Math.max(0,1-since/240)
-            :a.kind==='cast'?(elapsed<anti?-.35*(elapsed/anti):.85*Math.sin(Math.PI*.5*Math.min(1,(elapsed-anti)/Math.max(60,a.budget*.65))))
             :a.kind==='call'?Math.sin(Math.PI*Math.min(1,elapsed/480))
             :Math.min(1,elapsed/Math.max(1,a.budget));
           const defensive=a.style==='shelter'||a.style==='retreat';

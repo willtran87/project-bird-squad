@@ -89,17 +89,15 @@ export function renderDistrictAdvanceFlourish(scene: RouteScene) {
       districtChoreo = true;
     });
     const motes: Phaser.GameObjects.GameObject[] = [];
-    if (!districtChoreo) {
-      const moteCount = leanEffects ? 6 : 12;
-      for (let i = 0; i < moteCount; i += 1) {
-        const side = i % 2 === 0 ? -1 : 1;
-        const startX = x + side * Phaser.Math.Between(72, 332);
-        const startY = y + Phaser.Math.Between(-86, 106);
-        const mote = scene.add.triangle(startX, startY, 0, -2.4, side * 20, 0, 0, 2.4, 0xf0c36f, 0.64)
-          .setBlendMode(Phaser.BlendModes.ADD)
-          .setName('district-advance-flourish');
-        motes.push(mote);
-      }
+    const moteCount = districtChoreo ? 6 : leanEffects ? 6 : 12;
+    for (let i = 0; i < moteCount; i += 1) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const startX = x + side * Phaser.Math.Between(72, 332);
+      const startY = y + Phaser.Math.Between(-86, 106);
+      const mote = scene.add.triangle(startX, startY, 0, -2.4, side * 20, 0, 0, 2.4, 0xf0c36f, districtChoreo ? 0.42 : 0.64)
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .setName('district-advance-flourish');
+      motes.push(mote);
     }
 
     if (reduced) {
@@ -108,6 +106,14 @@ export function renderDistrictAdvanceFlourish(scene: RouteScene) {
       });
       return;
     }
+    scene.tweens.add({
+      targets: motes,
+      alpha: 0,
+      y: '-=28',
+      duration: 2200,
+      ease: 'Sine.easeOut',
+      onComplete: () => motes.forEach((part) => part.destroy())
+    });
     scene.tweens.add({
       targets: [glow, base],
       alpha: { value: 0, duration: 700, delay: 1700 },
