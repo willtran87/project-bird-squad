@@ -311,15 +311,22 @@ export function renderMarketItemDetail(scene: Phaser.Scene, view: MarketItemDeta
     options?.onPage(panel.getData('reading'));
     if (delta) owner.updateTextState?.();
   };
-  categories.forEach((label, index) => {
+  add(scene.add.rectangle(264, 258, 324, 1, view.accent, 0.34));
+  const present = categories.flatMap((label, index) => {
     const first = pages.findIndex(page => categoryFor(page.title) === index);
-    if (first < 0) return;
-    const x = 144 + index * 120;
-    const button = add(quietButton(scene, { x, y: 296, width: index === 1 ? 120 : 104, label,
+    return first < 0 ? [] : [{ label, index, first }];
+  });
+  const tabWidth = present.length === 1 ? 220 : present.length === 2 ? 156 : 104;
+  const tabGap = present.length === 2 ? 12 : 8;
+  const totalTabW = present.length * tabWidth + Math.max(0, present.length - 1) * tabGap;
+  present.forEach(({ label, index, first }, slot) => {
+    const x = 264 - totalTabW / 2 + tabWidth / 2 + slot * (tabWidth + tabGap);
+    const button = add(quietButton(scene, { x, y: 296, width: tabWidth, label,
       name: `market-reader-category-${index}`, onActivate: () => show(first - state.page) }));
     categoryButtons[index] = button;
     add(button.getData('labelObject'));
   });
+  add(scene.add.rectangle(264, 330, 324, 1, 0x49606d, 0.32));
   [-1, 1].forEach((delta, i) => {
     const x = i ? 357 : 171;
     const button = add(quietButton(scene, { x, y: 591, width: 140, label: i ? 'Next →' : '← Previous',
@@ -502,7 +509,7 @@ export function cardPickerDeckImpact(scene: RouteScene, index: number) {
   const statKeys = [...new Set([...Object.keys(beforeStats), ...Object.keys(afterStats)])] as FlockStatKey[];
   const changes = statKeys
     .filter(key => (beforeStats[key] ?? 0) !== (afterStats[key] ?? 0))
-    .map(key => `${flockStatLabel(key)}: ${beforeStats[key] ?? 0} > ${afterStats[key] ?? 0}`);
+    .map(key => `${flockStatLabel(key)}: ${beforeStats[key] ?? 0} → ${afterStats[key] ?? 0}`);
   const cost = scene.cardPickerContext === 'market' ? scene.marketCardPickerPrice(scene.cardPickerMode, before[index]) : 0;
   const handBefore = hand(before, beforeStats), handAfter = hand(after, afterStats);
   return {
@@ -510,8 +517,8 @@ export function cardPickerDeckImpact(scene: RouteScene, index: number) {
     drawComparison: drawComparison(before.length, after.length, handBefore, handAfter),
     lines: [
       `${release ? 'RELEASE' : 'PREEN'} / YOUR FLIGHT`,
-      `Deck: ${before.length} > ${after.length} cards`,
-      `Base hand target: ${handBefore} > ${handAfter}`,
+      `Deck: ${before.length} → ${after.length} cards`,
+      `Base hand target: ${handBefore} → ${handAfter}`,
       changes.length ? `Flock Stats totals\n${changes.join(' / ')}` : 'Flock Stats unchanged.',
       release ? 'A smaller draw pool, but this card and its passive stats leave the flight.' : 'Same draw pool size. Only this copy receives the upgrade.',
       scene.cardPickerContext === 'market'
@@ -597,19 +604,20 @@ export function renderFocusedBuildRead(context: Pick<RewardCeremonyRenderContext
   const card = context.cards?.find((choice) => choice.armed || choice.focused) ?? context.cards?.[0];
   if (!card) return;
   const { scene, target, fontFamily, boldFontStyle } = context;
-  const left = context.width / 2 - 438;
-  target.add(scene.add.rectangle(left, 618, 584, 92, 0x050c14, 0.98)
-    .setOrigin(0).setStrokeStyle(1, card.accent, 0.6).setName('reward-build-read-panel'));
-  target.add(boundedRewardText(scene.add.text(left + 14, 624, context.skip?.armed ? 'SKIP / KEEP YOUR CURRENT DECK' : `BUILD READ / ${card.name}`, {
+  const left = 204;
+  target.add(scene.add.rectangle(left, 625, 544, 84, 0x06101b, 0.98)
+    .setOrigin(0).setStrokeStyle(1.2, card.accent, 0.68).setName('reward-build-read-panel'));
+  target.add(scene.add.rectangle(left + 272, 626.5, 524, 2, card.accent, 0.52));
+  target.add(boundedRewardText(scene.add.text(left + 16, 631, context.skip?.armed ? 'SKIP / KEEP YOUR CURRENT DECK' : `BUILD READ / ${card.name}`, {
     fontFamily, fontSize: UI_TYPE.secondary, resolution: 2, fontStyle: boldFontStyle, color: '#bfe8f4',
-    wordWrap: { width: 556 },
+    wordWrap: { width: 512 },
   }), 1).setName('reward-build-read-title'));
   const rows = context.skip?.armed
     ? ['No new card or passive Flock Stats.', 'Keep the same draw pool; take Scrap instead.']
     : card.footerRows.slice(0, 2);
-  rows.forEach((text, index) => target.add(boundedRewardText(scene.add.text(left + 14, 650 + index * 26, text, {
+  rows.forEach((text, index) => target.add(boundedRewardText(scene.add.text(left + 16, 656 + index * 24, text, {
     fontFamily, fontSize: UI_TYPE.secondary, resolution: 2, color: text.startsWith('!') ? '#ffbc92' : '#f4f8fb',
-    wordWrap: { width: 556 },
+    wordWrap: { width: 512 },
   }), 1).setName(context.skip?.armed ? 'reward-skip-tradeoff' : card.footerUsesObservations ? 'reward-build-observation' : 'reward-card-stat')));
 }
 
@@ -1256,7 +1264,7 @@ export function renderMarketInputHelp(scene: RouteScene, _x: number, y: number) 
   bindChoiceHint(scene, hint, format);
   hint.on('refreshHint', () => hint.setText(format(hint.getData('inputMode') as 'pointer' | 'keyboard' | 'controller')));
   const closeLabel = owner.marketFocusArmedId ? 'Clear' : 'Close';
-  quietButton(scene, { x: 1140, y: 122, width: 120, label: closeLabel,
+  quietButton(scene, { x: 1142, y: 124, width: 120, label: closeLabel,
     name: 'market-enamel-button-hit', onActivate: () => {
       if (!owner.pauseOverlayOpen && !owner.settingsOverlayOpen && !owner.cardPickerMode) owner.leaveMarket();
     } }).setData('label', closeLabel);
@@ -1275,20 +1283,20 @@ export function renderMarketCategoryTabs(
     ['services', 'Services'],
   ];
   tabs.forEach(([id, label], index) => {
-    const x = 560 + index * 182;
+    const x = 553 + index * 189;
     const selected = scene.marketCategory === id;
     const accent = accents[index];
-    const visual = scene.add.rectangle(x, top + 86, 140, 34, selected ? 0x152637 : 0x07101a, 0.94)
-      .setStrokeStyle(1, selected ? accent : 0x49606d, selected ? 0.94 : 0.42)
+    const visual = scene.add.rectangle(x, top + 90, 168, 38, selected ? 0x162b3e : 0x08131f, 0.96)
+      .setStrokeStyle(selected ? 1.6 : 1, selected ? accent : 0x526e7f, selected ? 0.96 : 0.48)
       .setName('market-category-tab');
-    scene.add.text(x, top + 86, label, {
+    scene.add.text(x, top + 90, label, {
       fontFamily: TOKEN_FONT,
       fontSize: UI_TYPE.primary,
       resolution: 2,
       fontStyle: 'bold',
-      color: selected ? '#fff0c7' : '#b7cbd9',
+      color: selected ? '#fff0c7' : '#bfd2df',
     }).setOrigin(0.5).setName('market-category-tab');
-    const hit = scene.add.rectangle(x, top + 86, 140, touchTarget, 0x020409, 0.001)
+    const hit = scene.add.rectangle(x, top + 90, 168, touchTarget, 0x020409, 0.001)
       .setInteractive({ useHandCursor: true })
       .setName('market-category-tab-hit')
       .setData('label', label);
@@ -1404,7 +1412,7 @@ export function renderCardPickerInput(
   });
   if (focused) showFocus();
   if (focusIndex === owner.cardPickerScroll * 5) {
-    renderCardPickerInspectControl(scene, 440, 610, 216, accent);
+    renderCardPickerInspectControl(scene, 456, 610, 216, accent);
   }
 }
 
@@ -1658,14 +1666,15 @@ export function renderRewardSkipFallback(scene: BattleScene) {
 export function renderRewardSkipCommand(scene: Phaser.Scene, target: Phaser.GameObjects.Container,
   { scrap, deckSize, scrapAfter, armed }: { scrap: number; deckSize: number; scrapAfter: number; armed: boolean },
   onActivate: () => void) {
-  const label = `${armed ? 'Confirm skip' : 'Skip'}  +${scrap} Scrap`;
-  const hit = quietButton(scene, { x: 982, y: 652, width: 324, label, name: 'reward-skip-hit', onActivate });
+  const label = `${armed ? 'Confirm skip' : 'Skip'} +${scrap} Scrap`;
+  const hit = quietButton(scene, { x: 924, y: 667, width: 304, label, name: 'reward-skip-hit', onActivate });
+  hit.setDisplaySize(304, 84);
   if (armed) hit.setData({ statusLabel: label, status: 'armed' });
-  target.add([hit, (hit.getData('labelObject') as Phaser.GameObjects.Text).setY(640).setName('reward-skip-title')]);
-  if (armed) target.add(scene.add.rectangle(982, 652, 344, 68, 0x000000, 0)
+  target.add([hit, (hit.getData('labelObject') as Phaser.GameObjects.Text).setY(652).setName('reward-skip-title')]);
+  if (armed) target.add(scene.add.rectangle(924, 667, 316, 92, 0x000000, 0)
     .setStrokeStyle(3, 0xd8a840, 1)
     .setName('reward-skip-focus-ring'));
-  target.add(scene.add.text(982, 664, `Deck ${deckSize} unchanged / ${scrapAfter} Scrap`, {
+  target.add(scene.add.text(924, 683, `Deck ${deckSize} unchanged / ${scrapAfter} Scrap`, {
     fontFamily: UI_FONT, fontSize: UI_TYPE.secondary, resolution: 2, color: UI_SOFT,
   }).setOrigin(0.5).setName('reward-skip-summary'));
 }
@@ -1705,8 +1714,8 @@ export function renderWaymarkRewardChoice(context: Pick<RewardCeremonyRenderCont
   label(x - 126, 354, waymark.description, UI_TYPE.primary, 252, '#e7eef7', 6, 'reward-waymark-effect');
   label(x - 124, 516, build.notes[0].replace(/^[+!]\s*/, ''), UI_TYPE.secondary, 248, '#a9c6d5', 2, 'reward-waymark-build-observation');
   for (const inspect of [true, false]) {
-    const cx = x + (inspect ? -70 : 63);
-    const button = quietButton(scene, { x: cx, y: 595, width: inspect ? 116 : 132,
+    const cx = x + (inspect ? -74 : 74);
+    const button = quietButton(scene, { x: cx, y: 595, width: 136,
       label: inspect ? 'Read' : waymark.armed ? 'Confirm' : 'Select',
       name: inspect ? 'reward-waymark-inspect-hit' : 'reward-waymark-hit',
       kind: !inspect && (waymark.focused || waymark.armed) ? 'primary' : 'secondary',
@@ -2091,9 +2100,9 @@ export function syncRewardCardInspection(scene: BattleScene, chrome: {
   const row = (y: number, text: string, size: number, color: string) => panel.add(boundedRewardText(scene.add.text(18, y, text, {
     fontFamily: UI_FONT, fontSize: `${size}px`, resolution: 2, color, wordWrap: { width: 394 }, lineSpacing: 3,
   }), 3).setName('reward-deck-impact-text').setData('fullText', text));
-  row(18, 'YOUR FLIGHT / BEFORE > AFTER', UI_TYPE.secondary, UI_CYAN);
-  row(58, `Deck: ${impact.deckBefore} > ${impact.deckAfter} cards`, UI_TYPE.primary, UI_GOLD);
-  row(94, `Base hand target: ${impact.handBefore} > ${impact.handAfter}`, UI_TYPE.primary, '#f4f8fb');
+  row(18, 'YOUR FLIGHT / BEFORE → AFTER', UI_TYPE.secondary, UI_CYAN);
+  row(58, `Deck: ${impact.deckBefore} → ${impact.deckAfter} cards`, UI_TYPE.primary, UI_GOLD);
+  row(94, `Base hand target: ${impact.handBefore} → ${impact.handAfter}`, UI_TYPE.primary, '#f4f8fb');
   row(140, impact.deckAfter > impact.deckBefore
     ? 'More cards share the draw pool. Passive gains apply even before this card is drawn.'
     : 'Same draw pool size. Preen changes this card without adding another copy.', UI_TYPE.secondary, '#dce8f2');

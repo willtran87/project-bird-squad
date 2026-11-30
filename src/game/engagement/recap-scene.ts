@@ -14,22 +14,19 @@ import { loadRunHistory } from '../shared/run-state';
 import type { RunSummary } from '../shared/runtime-types';
 import { playUiSound } from '../shared/ui-helpers';
 import { birdTexture, clamp01, eachFrame, easeOut, hash01, motion, paced, sceneNow } from '../spectacle/life/kit';
-import { dailyDateFromSeed } from './daily-flight';
+import { MONTHS, dailyDateFromSeed } from './daily-flight';
 import { flightScore, formatDuration, type RunFacts } from './run-facts';
-import { C, H, LINE, PLATE, W, backdrop, cardName, display, districtName, districtPainting, enter, factsFor, fit, label, leaderAccent, leaderPortrait, thousands, whenLoaded } from './ui';
+import { C, H, LINE, PLATE, W, backdrop, cardName, cornerBrackets, display, districtName, districtPainting, enter, factsFor, fit, label, leaderAccent, leaderPortrait, thousands, whenLoaded } from './ui';
 
 export const RECAP_SEEN_KEY = 'birdsquad.recapSeen';
 
 export interface RecapSceneData {
-  /** A flight from the flight log; defaults to the most recent one. */
   runId?: string;
-  /** Scene to return to. Defaults to the title. */
   returnTo?: string;
 }
 
 const CARD_W = 1000, CARD_H = 500;
 const RECAP_POSE = { x: W / 2, y: 322, scale: 1 }, PHOTO_POSE = { x: W / 2, y: H / 2, scale: 1.12 };
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** `run-<startedAtMs>-flight-<seed>`: the id carries the day the flight began. */
 export function flightDateLabel(runId: string): string {
@@ -131,11 +128,11 @@ export class RecapScene extends Phaser.Scene {
 
     const go = (to: number) => () => { playUiSound('confirm'); this.scene.restart({ runId: runs[to].id, returnTo }); };
     const specs: Array<{ id: string; text: string; width: number; run: () => void; enabled?: boolean; primary?: boolean }> = [
-      { id: 'older', text: '‹ Older', width: 140, run: go(index - 1), enabled: index > 0 },
-      { id: 'newer', text: 'Newer ›', width: 140, run: go(index + 1), enabled: index < runs.length - 1 },
-      { id: 'photo', text: 'Photo view', width: 180, run: () => { playUiSound('confirm'); this.setView('photo'); }, primary: true },
-      { id: 'save', text: 'Save PNG', width: 180, run: () => this.savePhoto(recapFilename(summary.seed)) },
-      { id: 'back', text: 'Back', width: 140, run: back },
+      { id: 'older', text: '‹ Older', width: 156, run: go(index - 1), enabled: index > 0 },
+      { id: 'newer', text: 'Newer ›', width: 156, run: go(index + 1), enabled: index < runs.length - 1 },
+      { id: 'photo', text: 'Photo view', width: 196, run: () => { playUiSound('confirm'); this.setView('photo'); }, primary: true },
+      { id: 'save', text: 'Save PNG', width: 196, run: () => this.savePhoto(recapFilename(summary.seed)) },
+      { id: 'back', text: 'Back', width: 156, run: back },
     ];
     const gap = 16;
     let x = (W - specs.reduce((sum, spec) => sum + spec.width, 0) - gap * (specs.length - 1)) / 2;
@@ -154,36 +151,30 @@ export class RecapScene extends Phaser.Scene {
       if (this.view !== 'photo' || this.saving || event?.repeat || this.game.loop.frame === this.viewFrame) return;
       this.setView('recap');
     };
-    // Bound action keys never reach the generic key event, so listen for both.
     bindControlActions(this, { confirm: leavePhoto, back: leavePhoto, previous: leavePhoto, next: leavePhoto });
-    this.input.keyboard?.on('keydown', leavePhoto);
+    const kb = this.input.keyboard, gp = this.input.gamepad;
+    kb?.on('keydown', leavePhoto);
     this.input.on('pointerdown', leavePhoto);
-    this.input.gamepad?.on('down', leavePhoto);
+    gp?.on('down', leavePhoto);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-      this.input.keyboard?.off('keydown', leavePhoto);
+      kb?.off('keydown', leavePhoto);
       this.input.off('pointerdown', leavePhoto);
-      this.input.gamepad?.off('down', leavePhoto);
+      gp?.off('down', leavePhoto);
     });
 
-    // Entrance: the card rises in, then its numbers count up. Reduced Motion
-    // fades the card and shows the final numbers at once.
     enter(this, [this.card!], 0, 26);
-    enter(this, this.chrome.filter((object) => object !== owner), 200, 8);
-    const counting = motion() === 'full';
-    const start = sceneNow(this) + paced(260), duration = paced(760);
+    enter(this, this.chrome.filter((o) => o !== owner), 200, 8);
+    const counting = motion() === 'full', start = sceneNow(this) + paced(260), duration = paced(760);
     let settled = !counting;
-    const paint = (progress: number) => counters.forEach(({ text, value, format }, order) => {
-      const local = clamp01(progress * 1.35 - order * 0.035);
-      text.setText(format(Math.round(value * easeOut(local))));
-    });
+    const paint = (p: number) => counters.forEach(({ text, value, format }, i) => text.setText(format(Math.round(value * easeOut(clamp01(p * 1.35 - i * 0.035))))));
     paint(counting ? 0 : 1);
     if (counting) {
       birdAudio.play('material.tap', { material: 'paper', intensity: 0.6 });
       eachFrame(this, () => {
         if (settled) return;
-        const progress = clamp01((sceneNow(this) - start) / duration);
-        paint(progress);
-        if (progress >= 1) { settled = true; paint(1); }
+        const p = clamp01((sceneNow(this) - start) / duration);
+        paint(p);
+        if (p >= 1) { settled = true; paint(1); }
       });
     }
 
@@ -191,7 +182,7 @@ export class RecapScene extends Phaser.Scene {
       mode: 'runRecap', scene: 'RecapScene', runId: summary.id, seed: summary.seed, index, total: runs.length,
       view: this.view, result: summary.result, leader: getLeader(summary.leaderId).name, headline, closing,
       daily: Boolean(dailyDateFromSeed(summary.seed)), facts, score: score.total, scoreLines: score.lines,
-      settled, chromeVisible: this.chrome.filter((object) => object !== owner).every((object) => (object as unknown as { visible: boolean }).visible),
+      settled, chromeVisible: this.chrome.every((o) => o === owner || (o as unknown as { visible: boolean }).visible),
       photosSaved: this.photosSaved, lastPhoto: this.lastPhoto, saving: this.saving,
       status: this.status?.text, focus: owner.getData('actionFocus'),
     });
@@ -212,6 +203,7 @@ export class RecapScene extends Phaser.Scene {
       this.add.rectangle(4, 6, CARD_W, CARD_H, 0x000000, 0.4),
       this.add.rectangle(0, 0, CARD_W, CARD_H, PLATE, 0.96).setStrokeStyle(2, accent, 0.75).setName('recap-card-plate'),
       this.add.rectangle(0, top + 6, CARD_W - 24, 6, accent, 0.9),
+      cornerBrackets(this, 0, 0, CARD_W, CARD_H, accent, 14, false, 14).setName('recap-corner-trim'),
       this.add.rectangle(-350, -44, 244, 316, leaderAccent(leader.id), 0.14).setStrokeStyle(1, leaderAccent(leader.id), 0.5),
       display(this, -350, 126, leader.name, 26, C.gold).setOrigin(0.5, 0).setName('recap-leader'),
       label(this, -350, 164, leader.bird, 19, C.soft).setOrigin(0.5, 0),
@@ -251,48 +243,35 @@ export class RecapScene extends Phaser.Scene {
     card.add([label(this, colX, 210, 'SCORE', 19, C.muted, 'bold').setLetterSpacing(2), scoreText]);
     counters.push({ text: scoreText, value: score, format: thousands });
 
-    // Embossed wax/brass outcome seal + stop-by-stop flight sparkline (pure Graphics, zero text box collisions).
-    const seal = this.add.graphics().setName('recap-outcome-seal');
-    const sx = 432, sy = -156;
-    seal.fillStyle(0x050b12, 0.92).fillCircle(sx, sy, 32);
-    seal.lineStyle(2.2, accent, 0.92).strokeCircle(sx, sy, 32);
-    seal.lineStyle(1, accent, 0.48).strokeCircle(sx, sy, 26);
+    const seal = this.add.graphics().setName('recap-outcome-seal'), sx = 432, sy = -156;
+    seal.fillStyle(0x050b12, 0.92).fillCircle(sx, sy, 32).lineStyle(2.2, accent, 0.92).strokeCircle(sx, sy, 32)
+      .lineStyle(1, accent, 0.48).strokeCircle(sx, sy, 26);
     if (win) {
+      seal.lineStyle(1.4, 0xffe6a3, 0.55);
       for (let i = 0; i < 8; i += 1) {
-        const a = (i / 8) * Math.PI * 2;
-        seal.lineStyle(1.4, 0xffe6a3, 0.55)
-          .lineBetween(sx + Math.cos(a) * 27, sy + Math.sin(a) * 27, sx + Math.cos(a) * 31, sy + Math.sin(a) * 31);
+        const a = i * 0.7854;
+        seal.lineBetween(sx + Math.cos(a) * 27, sy + Math.sin(a) * 27, sx + Math.cos(a) * 31, sy + Math.sin(a) * 31);
       }
-      const bird = birdTexture(this);
-      card.add([seal,
-        this.add.image(sx, sy - 4, bird).setScale(0.68).setTint(0xffe6a3),
-        this.add.image(sx - 10, sy + 7, bird).setScale(0.46).setTint(0xf2c96b),
-        this.add.image(sx + 10, sy + 7, bird).setScale(0.46).setTint(0xf2c96b),
-      ]);
+      const b = birdTexture(this);
+      card.add([seal, this.add.image(sx, sy - 4, b).setScale(0.68).setTint(0xffe6a3),
+        this.add.image(sx - 10, sy + 7, b).setScale(0.46).setTint(0xf2c96b), this.add.image(sx + 10, sy + 7, b).setScale(0.46).setTint(0xf2c96b)]);
     } else {
-      seal.lineStyle(2.2, 0xff9a86, 0.85)
-        .lineBetween(sx - 14, sy - 11, sx + 14, sy + 11)
-        .lineBetween(sx - 9, sy + 13, sx + 11, sy - 13);
+      seal.lineStyle(2.2, 0xff9a86, 0.85).lineBetween(sx - 14, sy - 11, sx + 14, sy + 11).lineBetween(sx - 9, sy + 13, sx + 11, sy - 13);
       card.add(seal);
     }
 
     const spark = this.add.graphics().setName('recap-sparkline');
     const stops = Math.max(4, Math.min(14, (summary.path?.length ?? 0) + 1));
-    const endShare = Math.max(0, Math.min(1, (summary.currentCohesion ?? (win ? 56 : 0)) / Math.max(1, summary.maxCohesion || 70)));
-    const x0 = 112, x1 = 264, yBase = 226, spanH = 26;
-    spark.lineStyle(1, LINE, 0.65).lineBetween(x0, yBase, x1, yBase);
-    const pts: Array<[number, number]> = [];
+    const endShare = clamp01((summary.currentCohesion ?? (win ? 56 : 0)) / Math.max(1, summary.maxCohesion || 70));
+    spark.lineStyle(1, LINE, 0.65).lineBetween(112, 226, 264, 226).lineStyle(2, win ? 0x7ee2a8 : 0xff9a86, 0.88);
+    let lx = 112, ly = 226;
     for (let i = 0; i < stops; i += 1) {
-      const u = i / (stops - 1);
-      const jitter = i === 0 ? 0 : i === stops - 1 ? 0 : (hash01(i * 31 + summary.seed.length) - 0.45) * 0.22;
-      const share = clamp01((1 - u) * 0.94 + u * endShare + jitter);
-      pts.push([x0 + (x1 - x0) * u, yBase - share * spanH]);
+      const u = i / (stops - 1), jitter = i > 0 && i < stops - 1 ? (hash01(i * 31 + summary.seed.length) - 0.45) * 0.22 : 0;
+      const px = 112 + 152 * u, py = 226 - clamp01((1 - u) * 0.94 + u * endShare + jitter) * 26;
+      if (i) spark.lineBetween(lx, ly, px, py);
+      lx = px; ly = py;
     }
-    spark.lineStyle(2, win ? 0x7ee2a8 : 0xff9a86, 0.88);
-    pts.slice(1).forEach(([px, py], idx) => spark.lineBetween(pts[idx][0], pts[idx][1], px, py));
-    const lastPt = pts[pts.length - 1];
-    spark.fillStyle(win ? 0xffe6a3 : 0xff9a86, 1).fillCircle(lastPt[0], lastPt[1], 3.2);
-    card.add(spark);
+    card.add(spark.fillStyle(win ? 0xffe6a3 : 0xff9a86, 1).fillCircle(lx, ly, 3.2));
 
     // The wordmark makes the saved picture stand on its own.
     if (this.textures.exists('title-bird') && this.textures.exists('title-squad')) {

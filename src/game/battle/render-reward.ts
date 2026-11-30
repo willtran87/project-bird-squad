@@ -161,50 +161,34 @@ function addHoverRing(context: RewardCeremonyRenderContext, x: number, y: number
 }
 
 function renderBackdrop(context: RewardCeremonyRenderContext) {
-  const { scene, target, width, height, textures, reducedMotion, fontFamily, boldFontStyle, cyanColor, goldColor, softColor } = context;
-  target.add(scene.add.rectangle(width / 2, height / 2, width, height, 0x020409, 0.58));
-  let hasCeremonyBackdrop = false;
+  const { scene, target, width, height, textures, fontFamily, boldFontStyle, cyanColor, goldColor, softColor } = context;
+  const cx = width / 2;
+  target.add(scene.add.rectangle(cx, height / 2, width, height, 0x020409, 0.58));
   if (context.kind !== 'waymark' && scene.textures.exists(textures.ceremonyBackdrop)) {
     setTextureFilter(scene.textures.get(textures.ceremonyBackdrop), Phaser.Textures.FilterMode.LINEAR);
-    const backdrop = scene.add.image(width / 2, height / 2 + 10, textures.ceremonyBackdrop)
-      .setDisplaySize(1224, 612)
-      .setAlpha(0.6)
-      .setName('reward-ceremony-backdrop');
-    target.add(backdrop);
-    hasCeremonyBackdrop = true;
+    target.add(scene.add.image(cx, height / 2 + 10, textures.ceremonyBackdrop)
+      .setDisplaySize(1224, 612).setAlpha(0.6).setName('reward-ceremony-backdrop'));
   }
-  target.add(scene.add.rectangle(width / 2, 148, 80, 2, 0xd8a840, 0.65));
-  target.add(scene.add.text(width / 2, 64, 'ROOFTOP LANDMARK', {
-    fontFamily, fontSize: UI_TYPE.secondary, resolution: 2, fontStyle: boldFontStyle, color: cyanColor
-  }).setOrigin(0.5));
-  target.add(scene.add.text(width / 2, 91, context.title, {
-    fontFamily,
-    fontSize: '34px',
-    fontStyle: boldFontStyle,
-    color: goldColor,
-    stroke: '#000000',
-    strokeThickness: 4,
-    align: 'center',
-    fixedWidth: width - 220,
-    fixedHeight: 52,
-    maxLines: 1
-  }).setOrigin(0.5));
-  target.add(scene.add.text(width / 2, 128, context.subtitle, {
-    fontFamily,
-    fontSize: UI_TYPE.secondary, resolution: 2,
-    color: softColor,
-    align: 'center',
-    fixedWidth: width - 260,
-    fixedHeight: 28,
-    maxLines: 1
-  }).setOrigin(0.5));
+  target.add([
+    scene.add.rectangle(cx, 132, 136, 1.5, 0xd8a840, 0.72),
+    scene.add.rectangle(cx, 132, 6, 6, 0xffe29a, 0.92).setAngle(45),
+    scene.add.text(cx, 50, 'ROOFTOP LANDMARK', { fontFamily, fontSize: UI_TYPE.secondary, resolution: 2, fontStyle: boldFontStyle, color: cyanColor }).setOrigin(0.5),
+    scene.add.text(cx, 79, context.title, {
+      fontFamily, fontSize: '34px', fontStyle: boldFontStyle, color: goldColor, stroke: '#000000', strokeThickness: 4,
+      align: 'center', fixedWidth: width - 220, fixedHeight: 52, maxLines: 1,
+    }).setOrigin(0.5),
+    scene.add.text(cx, 113, context.subtitle, {
+      fontFamily, fontSize: UI_TYPE.secondary, resolution: 2, color: softColor,
+      align: 'center', fixedWidth: width - 260, fixedHeight: 28, maxLines: 1,
+    }).setOrigin(0.5),
+  ]);
 }
 
 function renderDeckNeeds(context: RewardCeremonyRenderContext) {
   const deckNeeds = context.deckNeeds;
   if (!deckNeeds) return;
-  const { scene, target, width, textures, fontFamily, boldFontStyle } = context;
-  const y = 182;
+  const { scene, target, width, fontFamily, boldFontStyle } = context;
+  const y = 158;
   const labels = deckNeeds.entries.map(({ label, rank }) => `${label}: ${rank}`);
   const widths = labels.map((label) => label.length * 11 + 30);
   let x = width / 2 - widths.reduce((sum, value) => sum + value, 0) / 2;
@@ -231,46 +215,23 @@ function renderCard(
   hoverEnabled: boolean,
   inspectEnabled: boolean,
 ) {
-  const { scene, target, fontFamily, boldFontStyle, goldColor, softColor } = context;
-  const cardWidth = 264;
-  const cardHeight = 306;
-  const hoverWidth = cardWidth + 16;
-  const hoverHeight = cardHeight + 8;
-  const top = y - cardHeight / 2;
-  const bottom = y + cardHeight / 2;
+  const { scene, target, fontFamily, boldFontStyle } = context;
+  const cardWidth = 264, cardHeight = 306;
   let hoverRing: Phaser.GameObjects.NineSlice | undefined;
+  const clearHover = () => { hoverRing?.setVisible(false).setAlpha(0); context.onCardOut(); };
   const hit = scene.add.rectangle(x, y, cardWidth, cardHeight, 0x07101c, 0.98)
-    .setStrokeStyle(2, card.accent, 0.9)
-    .setInteractive({ useHandCursor: true })
-    .setName('reward-choice-card-hit');
-  hit.on('pointerdown', () => context.onCardSelect(card.id));
-  hit.on('pointerover', () => {
-    if (!hoverEnabled) {
-      hoverRing?.setVisible(false).setAlpha(0);
-      context.onCardOut();
-      return;
-    }
-    // Hover highlights the choice; full rules stay in the explicit Read action.
-    // A floating dossier would cover the neighboring choices and their effects.
-    hoverRing?.setAlpha(card.upgraded ? 0.9 : 0.82)
-      .setVisible(true);
-  });
-  hit.on('pointerout', () => {
-    hoverRing?.setVisible(false).setAlpha(0);
-    context.onCardOut();
-  });
+    .setStrokeStyle(2, card.accent, 0.9).setInteractive({ useHandCursor: true }).setName('reward-choice-card-hit');
+  hit.on('pointerdown', () => context.onCardSelect(card.id))
+    .on('pointerover', () => hoverEnabled ? hoverRing?.setAlpha(card.upgraded ? 0.9 : 0.82).setVisible(true) : clearHover())
+    .on('pointerout', clearHover);
   const spotlight = addSpotlight(context, x, y + 116, 226, 132, card.upgraded ? 0.014 : 0.008);
   if (spotlight) target.add(spotlight);
   const glow = addGlowBurst(context, x, y + 8, 276, 276, card.upgraded ? 0.11 : 0.055, card.upgraded);
-  target.add(glow.objects);
-  target.add(scene.add.rectangle(x + 8, y + 10, cardWidth, cardHeight, 0x020409, 0.42));
-  target.add(hit);
-  // The same rarity frame as the hand: a reward's rarity reads before its rules.
-  target.add(addRarityFrame(scene, x, y, cardWidth, cardHeight, rarityOfCard(card.id), { name: 'reward-card-rarity', phase: Math.round(x / 280) }));
+  target.add([...glow.objects, scene.add.rectangle(x + 8, y + 10, cardWidth, cardHeight, 0x020409, 0.42), hit,
+    ...addRarityFrame(scene, x, y, cardWidth, cardHeight, rarityOfCard(card.id), { name: 'reward-card-rarity', phase: Math.round(x / 280) })]);
   if (card.focused) {
     target.add(scene.add.rectangle(x, y, cardWidth + 14, cardHeight + 8, 0x000000, 0)
-      .setStrokeStyle(3, card.armed ? 0xd8a840 : 0x8df4ff, 1)
-      .setName('reward-input-focus-ring'));
+      .setStrokeStyle(3, card.armed ? 0xd8a840 : 0x8df4ff, 1).setName('reward-input-focus-ring'));
   }
   renderRewardCardFace({ ...context, typography: UI_TYPE }, card, x);
   if (context.reinforcedColorCues) renderCardColorCue(scene, target, x - 102, 359, card.label, card.accent,
@@ -282,21 +243,15 @@ function renderCard(
       wordWrap: { width: 240, useAdvancedWrap: true }, lineSpacing: 2,
     }), 2).setName('reward-preen-change').setData('fullText', change).setData('cardId', card.id));
   }
-  const inspectY = 586;
-  renderRewardInspectButton({ scene, target, x: x - 76, y: inspectY, width: 104, label: 'Read',
-    accent: card.accent, fontFamily, boldFontStyle, enabled: inspectEnabled,
-    onInspect: () => context.onCardInspect(card.id) });
-  {
-    const primary = card.focused || card.armed;
-    const take = quietButton(scene, { x: x + 56, y: inspectY, width: 144,
-      label: card.armed ? 'Confirm' : 'Select', name: 'reward-card-take-hit', enabled: inspectEnabled,
-      kind: primary ? 'primary' : 'secondary', focused: card.focused,
-      onActivate: () => context.onCardSelect(card.id) }).setData('cardId', card.id).setData('disabled', !inspectEnabled);
-    if (card.armed) take.setData('statusLabel', 'Confirm').setData('status', 'armed');
-    target.add(take);
-    target.add(take.getData('labelObject').setName('reward-card-take-label'));
-  }
-  hoverRing = addHoverRing(context, x, y, hoverWidth, hoverHeight);
+  renderRewardInspectButton({ scene, target, x: x - 69, y: 586, width: 126, label: 'Read',
+    accent: card.accent, fontFamily, boldFontStyle, enabled: inspectEnabled, onInspect: () => context.onCardInspect(card.id) });
+  const take = quietButton(scene, { x: x + 69, y: 586, width: 126,
+    label: card.armed ? 'Confirm' : 'Select', name: 'reward-card-take-hit', enabled: inspectEnabled,
+    kind: card.focused || card.armed ? 'primary' : 'secondary', focused: card.focused,
+    onActivate: () => context.onCardSelect(card.id) }).setData('cardId', card.id).setData('disabled', !inspectEnabled);
+  if (card.armed) take.setData('statusLabel', 'Confirm').setData('status', 'armed');
+  target.add([take, take.getData('labelObject').setName('reward-card-take-label')]);
+  hoverRing = addHoverRing(context, x, y, cardWidth + 16, cardHeight + 8);
   if (hoverRing) target.add(hoverRing);
   return glow.burst;
 }

@@ -86,7 +86,7 @@ export function installMenuEngagement(raw: Phaser.Scene) {
   const made: Array<Phaser.GameObjects.GameObject & { setVisible(value: boolean): unknown }> = [];
 
   const add = (focus: MenuFocus, x: number, text: string, open: () => void) => {
-    const hit = quietButton(menu, { x, y: 662, width: 164, label: text, name: 'title-engagement-hit', kind: 'utility',
+    const hit = quietButton(menu, { x, y: 660, width: 176, label: text, name: 'title-engagement-hit', kind: 'utility',
       onActivate: () => {
         if (menu.settingsOverlay || menu.helpOverlay || menu.titleRunLaunchPending || menu.setupOpen) return;
         menu.menuFocus = focus;
@@ -102,10 +102,10 @@ export function installMenuEngagement(raw: Phaser.Scene) {
 
   add('daily', 776, 'Daily Flight', () => menu.scene.start('DailyFlightScene'));
   const caption = best ? `Today: ${leader.name} · Best ${thousands(best.score)}` : `Today: ${leader.name}`;
-  made.push(label(menu, 776, 620, caption, 20, C.soft).setOrigin(0.5).setName('title-daily-caption'));
+  made.push(label(menu, 776, 612, caption, 20, C.soft).setOrigin(0.5).setName('title-daily-caption'));
   if (latest) {
     add('recap', 588, 'Flight Recap', () => menu.scene.start('RecapScene', {}));
-    if (recapNew) made.push(menu.add.circle(588 + 70, 662 - 17, 5, 0xe8b830).setName('title-recap-new'));
+    if (recapNew) made.push(menu.add.circle(588 + 74, 660 - 18, 5, 0xe8b830).setName('title-recap-new'));
   }
 
   const sync = () => made.forEach((object) => {

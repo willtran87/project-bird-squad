@@ -94,94 +94,66 @@ function drawEdgePath(
     (start.y + end.y) / 2 + (dx / length) * bend,
   );
   const curve = new Phaser.Curves.QuadraticBezier(start, control, end);
-  // A flown edge reads as a flight trail, not as one more dotted option.
   if (flown) { drawFlightTrail(graphics, curve); return curve; }
   const points = curve.getSpacedPoints(Math.max(7, Math.ceil(length / 16)));
-
   graphics.lineStyle(Math.max(1.6, dotRadius * 1.4), color, alpha * 0.86);
-  points.slice(1).forEach((point, index) => {
-    const previous = points[index];
-    graphics.lineBetween(previous.x, previous.y, point.x, point.y);
-  });
-  points.slice(1, -1).forEach((point, index) => {
-    const pulse = index % 3 === 1 ? 0.9 : 1;
-    graphics.fillStyle(0x06111a, Math.min(0.56, alpha * 0.8));
-    graphics.fillCircle(point.x, point.y, dotRadius * pulse + 0.62);
-    graphics.fillStyle(color, alpha);
-    graphics.fillCircle(point.x, point.y, dotRadius * pulse);
-  });
+  for (let i = 1; i < points.length; i += 1) {
+    const p = points[i], prev = points[i - 1];
+    graphics.lineBetween(prev.x, prev.y, p.x, p.y);
+    if (i < points.length - 1) {
+      const r = dotRadius * ((i - 1) % 3 === 1 ? 0.9 : 1);
+      graphics.fillStyle(0x06111a, Math.min(0.56, alpha * 0.8)).fillCircle(p.x, p.y, r + 0.62)
+        .fillStyle(color, alpha).fillCircle(p.x, p.y, r);
+    }
+  }
   return curve;
 }
 
 function renderNode(context: RouteMapRendererContext, node: RouteMapNodeView) {
   const { scene } = context;
-  if (node.boss) context.renderBossBeacon(node, node.completed || (!node.selectable && !node.selected));
-
-  if (node.current) {
-    scene.add.circle(node.x, node.y, node.radius + 3, 0x06131d, 0.94)
-      .setStrokeStyle(3, 0xe7eef7, 1).setName('route-node-current-backplate');
-  } else if (!node.completed && (node.selected || node.selectable)) {
-    const haloColor = node.selected ? 0xd8a840 : 0x24d0d6;
-    scene.add.circle(node.x, node.y, node.radius + (node.selected ? 7 : 3), 0x06131d, node.selected ? 0.84 : 0.58)
-      .setStrokeStyle(node.selected ? 3 : 2, haloColor, node.selected ? 0.98 : 0.82)
-      .setName(node.selected ? 'route-node-selected-backplate' : 'route-node-selectable-backplate');
-  } else if (!node.completed) {
-    scene.add.circle(node.x, node.y, node.radius + 1, 0x10222b, 0.24)
-      .setName('route-node-future-backplate');
+  const { id, x, y, radius: r, completed, current, selected, selectable, boss } = node;
+  if (boss) context.renderBossBeacon(node, completed || (!selectable && !selected));
+  if (current) {
+    scene.add.circle(x, y, r + 3, 0x06131d, 0.94).setStrokeStyle(3, 0xe7eef7, 1).setName('route-node-current-backplate');
+  } else if (!completed && (selected || selectable)) {
+    scene.add.circle(x, y, r + (selected ? 7 : 3), 0x06131d, selected ? 0.84 : 0.58)
+      .setStrokeStyle(selected ? 3 : 2, selected ? 0xd8a840 : 0x24d0d6, selected ? 0.98 : 0.82)
+      .setName(`route-node-${selected ? 'selected' : 'selectable'}-backplate`);
+  } else if (!completed) {
+    scene.add.circle(x, y, r + 1, 0x10222b, 0.24).setName('route-node-future-backplate');
   }
-  if (node.selected) context.renderSelectedFocus(node);
+  if (selected) context.renderSelectedFocus(node);
 
-  // Explicit circular bounds avoid the overlapping rectangular default hit
-  // areas of neighboring map medallions. Both sizes exceed 44 CSS px.
-  const hitRadius = node.boss ? 44 : 38;
-  const hitTarget = scene.add.circle(node.x, node.y, hitRadius, 0x000000, 0)
-    .setInteractive(new Phaser.Geom.Circle(hitRadius, hitRadius, hitRadius), Phaser.Geom.Circle.Contains)
-    .setName('route-node-hit');
+  const hr = boss ? 44 : 38;
+  const hitTarget = scene.add.circle(x, y, hr, 0x000000, 0)
+    .setInteractive(new Phaser.Geom.Circle(hr, hr, hr), Phaser.Geom.Circle.Contains).setName('route-node-hit');
   hitTarget.input!.cursor = 'pointer';
-  hitTarget.on('pointerdown', () => node.selectable ? context.selectNode(node.id) : context.inspectNode(node.id));
   let tip: Phaser.GameObjects.Container | undefined;
-  hitTarget.on('pointerover', () => {
-    tip = context.showNodeTooltip(node.id, node.x, node.y - node.radius - 8);
-    if (tip) scene.events.emit('route-tooltip', tip, node.x);
-  });
-  hitTarget.on('pointerout', () => { tip?.destroy(true); tip = undefined; });
+  hitTarget.on('pointerdown', () => selectable ? context.selectNode(id) : context.inspectNode(id))
+    .on('pointerover', () => { tip = context.showNodeTooltip(id, x, y - r - 8); if (tip) scene.events.emit('route-tooltip', tip, x); })
+    .on('pointerout', () => { tip?.destroy(true); tip = undefined; });
 
-  const visualState = node.current ? 'current' : node.completed ? 'completed' : node.selected ? 'selected' : node.selectable ? 'selectable' : 'future';
-  const visualAlpha = node.current ? 1 : node.completed ? 0.32 : node.selected ? 1 : node.selectable ? 0.96 : 0.9;
-  hitTarget.setData({ routeNodeId: node.id, routeNodeState: visualState });
-  context.renderNodeIcon(node, visualAlpha)
-    .setName('route-node-icon')
-    .setData({ routeNodeId: node.id, routeNodeState: visualState });
-  // A crisp world sign on the medallion's upper right says the node type at a
-  // glance, even where the painted medallion is too small to read.
-  const reach = node.radius * 0.74, size = node.boss ? 28 : 24;
-  addRouteGlyph(scene, node.type, node.x + reach, node.y - reach, size)
-    ?.setAlpha(node.completed ? 0.5 : node.selectable || node.current || node.selected ? 1 : 0.86)
-    .setName('route-node-glyph').setData({ routeNodeId: node.id });
+  const state = current ? 'current' : completed ? 'completed' : selected ? 'selected' : selectable ? 'selectable' : 'future';
+  const data = { routeNodeId: id, routeNodeState: state };
+  hitTarget.setData(data);
+  context.renderNodeIcon(node, current || selected ? 1 : completed ? 0.32 : selectable ? 0.96 : 0.9).setName('route-node-icon').setData(data);
+  const reach = r * 0.74;
+  addRouteGlyph(scene, node.type, x + reach, y - reach, boss ? 28 : 24)
+    ?.setAlpha(completed ? 0.5 : selectable || current || selected ? 1 : 0.86)
+    .setName('route-node-glyph').setData({ routeNodeId: id });
 
-  if (node.completed) {
-    const x = node.x + node.radius * 0.65, y = node.y + node.radius * 0.65;
-    scene.add.circle(x, y, 11, 0x0b151f, 1).setStrokeStyle(1, 0xadc9d2, 0.9)
-      .setName('route-node-completed-mark').setData('routeNodeId', node.id);
-    const mark = scene.add.graphics().setName('route-node-completed-check');
-    mark.lineStyle(3, 0xe7f4e7, 1);
-    mark.lineBetween(x - 5, y, x - 1, y + 4);
-    mark.lineBetween(x - 1, y + 4, x + 6, y - 5);
+  if (completed) {
+    const cx = x + r * 0.65, cy = y + r * 0.65;
+    scene.add.circle(cx, cy, 11, 0x0b151f, 1).setStrokeStyle(1, 0xadc9d2, 0.9).setName('route-node-completed-mark').setData('routeNodeId', id);
+    scene.add.graphics().setName('route-node-completed-check').lineStyle(3, 0xe7f4e7, 1)
+      .lineBetween(cx - 5, cy, cx - 1, cy + 4).lineBetween(cx - 1, cy + 4, cx + 6, cy - 5);
   }
-
-  if (node.current || node.selected) {
-    const name = node.current ? 'route-node-current-label' : 'route-node-selected-label';
-    // Tucked under the medallion: four-lane columns leave 119px between rows.
-    const labelY = node.y + node.radius + 10;
-    scene.add.rectangle(node.x, labelY, 104, 28, 0x06111a, 0.98)
-      .setStrokeStyle(1, node.current ? 0xe7eef7 : 0xd8a840, 0.88)
-      .setName(name);
-    scene.add.text(node.x, labelY, node.current ? 'Here' : 'Selected', {
-      fontFamily: context.fontFamily,
-      fontSize: `${UI_TYPE.primary}px`,
-      fontStyle: context.boldFontStyle,
-      color: node.current ? '#e7eef7' : '#fff0b8',
-      resolution: 2,
+  if (current || selected) {
+    const name = `route-node-${current ? 'current' : 'selected'}-label`, ly = y + r + 10;
+    scene.add.rectangle(x, ly, 104, 28, 0x06111a, 0.98).setStrokeStyle(1, current ? 0xe7eef7 : 0xd8a840, 0.88).setName(name);
+    scene.add.text(x, ly, current ? 'Here' : 'Selected', {
+      fontFamily: context.fontFamily, fontSize: `${UI_TYPE.primary}px`, fontStyle: context.boldFontStyle,
+      color: current ? '#e7eef7' : '#fff0b8', resolution: 2,
     }).setOrigin(0.5).setName(name);
   }
 }
@@ -189,39 +161,23 @@ function renderNode(context: RouteMapRendererContext, node: RouteMapNodeView) {
 function renderConfirmButton(context: RouteMapRendererContext) {
   const { scene, confirm } = context;
   if (!confirm) return;
-  const hitLeft = confirm.labelCx - confirm.labelWidth / 2;
-  const hitRight = confirm.cx + confirm.hitSize / 2;
-  const hit = scene.add.rectangle(
-    (hitLeft + hitRight) / 2,
-    confirm.cy,
-    hitRight - hitLeft,
-    confirm.hitSize,
-    0x000000,
-    0.01,
-  ).setName('route-commit-hit').setInteractive({ useHandCursor: true });
-  const icon = confirm.addIcon();
-  icon?.setAlpha(0.98);
-  scene.add.rectangle(confirm.labelCx, confirm.cy, confirm.labelWidth, 44, 0x06111a, 0.96)
-    .setStrokeStyle(1, confirm.goldColor, 0.72)
-    .setName('route-commit-label');
-  scene.add.text(confirm.labelCx, confirm.cy, 'TAKE ROUTE', {
-    fontFamily: context.fontFamily,
-    fontSize: `${UI_TYPE.primary}px`,
-    fontStyle: context.boldFontStyle,
-    color: confirm.goldText,
+  const { cx, cy, labelCx, labelWidth, hitSize, goldColor, goldText } = confirm;
+  const hitLeft = labelCx - labelWidth / 2, hitRight = cx + hitSize / 2;
+  const hit = scene.add.rectangle((hitLeft + hitRight) / 2, cy, hitRight - hitLeft, hitSize, 0x000000, 0.01)
+    .setName('route-commit-hit').setInteractive({ useHandCursor: true });
+  const icon = confirm.addIcon()?.setAlpha(0.98);
+  const labelBox = scene.add.rectangle(labelCx, cy, labelWidth, 52, 0x0d1f2d, 0.97).setName('route-commit-label');
+  const paint = (hot: boolean) => labelBox.setFillStyle(hot ? 0x163144 : 0x0d1f2d, hot ? 0.99 : 0.97)
+    .setStrokeStyle(hot ? 2 : 1.6, hot ? 0xffe29a : goldColor, hot ? 1 : 0.86);
+  paint(false);
+  scene.add.rectangle(labelCx, cy - 23, labelWidth - 8, 1.5, 0xffe6aa, 0.32);
+  scene.add.text(labelCx, cy, 'TAKE ROUTE', {
+    fontFamily: context.fontFamily, fontSize: `${UI_TYPE.primary}px`, fontStyle: context.boldFontStyle, color: goldText,
   }).setOrigin(0.5).setName('route-commit-label');
-  const iconBaseScaleX = icon?.scaleX ?? 1;
-  const iconBaseScaleY = icon?.scaleY ?? 1;
+  const sx = icon?.scaleX ?? 1, sy = icon?.scaleY ?? 1;
   let tip: Phaser.GameObjects.Container | undefined;
-  hit.on('pointerover', () => {
-    icon?.setScale(iconBaseScaleX * 1.1, iconBaseScaleY * 1.1);
-    tip = confirm.showTooltip();
-  });
-  hit.on('pointerout', () => {
-    icon?.setScale(iconBaseScaleX, iconBaseScaleY);
-    tip?.destroy(true);
-    tip = undefined;
-  });
+  hit.on('pointerover', () => { icon?.setScale(sx * 1.08, sy * 1.08); paint(true); tip = confirm.showTooltip(); });
+  hit.on('pointerout', () => { icon?.setScale(sx, sy); paint(false); tip?.destroy(true); tip = undefined; });
   hit.on('pointerdown', confirm.commit);
 }
 

@@ -3398,10 +3398,10 @@ export class CodexScene extends Phaser.Scene {
 
   private renderCodexCloseControl(x: number, y: number, onClick: () => void) {
     // Callers reserve the old compact icon center; keep the wider word label
-    // inside that same panel's right/top edges.
-    x -= 14; y += 3;
+    // cleanly inset inside that same panel's right/top edges.
+    x -= 32; y += 14;
     this.detailClosePoint = { x, y };
-    const hit = quietButton(this, { x, y, width: 80, label: 'Back',
+    const hit = quietButton(this, { x, y, width: 96, label: 'Back',
       name: 'codex-detail-close-hit', kind: 'secondary', focused: this.overlayAction === 'codex-detail-close-hit', onActivate: onClick });
     this.root.add([hit, hit.getData('labelObject')]);
   }
@@ -4181,11 +4181,12 @@ export class CodexScene extends Phaser.Scene {
         this.clearActiveCardFilter(index);
       });
       this.root.add(hit);
-      this.codexPreviewText(this.root,
+      const chipLabel = this.codexPreviewText(this.root,
         clearAll ? 'Clear filters' : `${chip.label}: ${chip.value}  ×`,
         chip.x - chip.width / 2 + 14, CARD_FILTER_CHIP_Y - 12, chip.width - 28, 26, 18,
         clearAll ? '#ffd0c4' : '#dffbff', 'codex-active-filter-chip-label', true)
         .setData('filterId', chip.id);
+      if (clearAll) chipLabel.setX(chip.x).setOrigin(0.5, 0);
     });
   }
 
@@ -4508,6 +4509,14 @@ export class CodexScene extends Phaser.Scene {
       .setInteractive().on('pointerdown', close));
     this.root.add(this.add.rectangle(0, bottom, GAME_WIDTH, GAME_HEIGHT - bottom, 0x070a11, 1).setOrigin(0)
       .setInteractive().on('pointerdown', close));
+    if (this.detailMaxScroll > 0) {
+      const fade = this.add.graphics();
+      if ('fillGradientStyle' in fade) {
+        if (this.detailScroll > 0) fade.fillGradientStyle(0x0c1420, 0x0c1420, 0x0c1420, 0x0c1420, 1, 1, 0, 0).fillRect(tx, viewTop, wrap, 22);
+        if (this.detailScroll < this.detailMaxScroll - 1) fade.fillGradientStyle(0x0c1420, 0x0c1420, 0x0c1420, 0x0c1420, 0, 0, 1, 1).fillRect(tx, viewBottom - 24, wrap, 24);
+      }
+      this.root.add(fade);
+    }
     this.root.add(this.add.rectangle(tx, top, wrap, viewTop - top, 0x0c1420, 1).setOrigin(0)
       .setInteractive().setName('codex-item-reader-clip-top'));
     this.root.add(this.add.rectangle(tx, viewBottom, wrap, bottom - viewBottom, 0x0c1420, 1).setOrigin(0)

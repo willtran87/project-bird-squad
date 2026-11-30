@@ -136,8 +136,9 @@ export class MenuScene extends Phaser.Scene implements FlywaySceneHost {
       .setDisplaySize(GAME_WIDTH, GAME_HEIGHT)
       .setAlpha(1);
     const setupSurface = this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x0b1723, 1).setName('title-setup-surface');
+    const hasSaved = Boolean(loadActiveRun());
     const scrim = this.add.graphics().setName('title-home-scrim').fillStyle(0x07101c, 0.82).lineStyle(1.2, 0xc9b079, 0.52);
-    for (const [x, y, w, h] of [[88, 374, 344, 242], [1082, 19, 172, 58], [680, 598, 568, 96]]) {
+    for (const [x, y, w, h] of [hasSaved ? [96, 298, 328, 398] : [96, 374, 328, 252], [1060, 15, 192, 54], [676, 590, 576, 108]]) {
       scrim.fillRoundedRect(x, y, w, h, 10).strokeRoundedRect(x, y, w, h, 10);
     }
 
@@ -148,9 +149,9 @@ export class MenuScene extends Phaser.Scene implements FlywaySceneHost {
       window.setTimeout(() => bootShell.remove(), 240);
     }
 
-    renderAudioToggleControl(this, () => {}, 48, 38);
-    this.menuFocusTargets.set('howToPlay', this.renderTopUtilityButton(GAME_WIDTH - 536, 38, 'How to Play', 'howToPlay', () => this.openHelpOverlay()));
-    this.menuFocusTargets.set('settings', this.renderTopUtilityButton(GAME_WIDTH - 388, 38, 'Settings', 'settings', () => this.openSettingsOverlay()));
+    renderAudioToggleControl(this, () => {}, 48, 42);
+    this.menuFocusTargets.set('howToPlay', this.renderTopUtilityButton(GAME_WIDTH - 536, 42, 'How to Play', 'howToPlay', () => this.openHelpOverlay()));
+    this.menuFocusTargets.set('settings', this.renderTopUtilityButton(GAME_WIDTH - 388, 42, 'Settings', 'settings', () => this.openSettingsOverlay()));
     const setupStart = this.children.list.length;
 
     this.add.text(80, 112, 'Flight setup', {
@@ -198,7 +199,7 @@ export class MenuScene extends Phaser.Scene implements FlywaySceneHost {
     if (!isLeaderUnlocked(this.menuAccount, this.selectedLeaderId)) this.selectedLeaderId = defaultLeaderId;
     this.inspectedLeaderId = this.selectedLeaderId;
 
-    this.add.text(80, 178, 'Choose your leader', {
+    this.add.text(80, 173, 'Choose your leader', {
       fontFamily: UI_FONT,
       fontSize: '21px',
       fontStyle: UI_BOLD,
@@ -270,13 +271,13 @@ export class MenuScene extends Phaser.Scene implements FlywaySceneHost {
     const newRunLabel = SHARED_ROUTE_SEED ? 'Fly Shared Route' : 'Start Run';
     if (savedRun) {
       this.runMenuOptionalAction('renderResumeContext', savedRun, generatedMapFor(savedRun.seed ?? activeSeed, savedRun.mapIndex, savedRun.flyway?.routeRhythm === 1));
-      this.primaryRunAction = () => this.continueRunAnimated(true, 676, 642, 252);
-      this.secondaryRunAction = () => this.startRunAnimated(true, 962, 642, 204);
-      this.menuFocusTargets.set('primaryRun', this.makeMenuButton(676, 642, 252, 'Continue Run', 'primaryRun', this.primaryRunAction));
-      this.menuFocusTargets.set('secondaryRun', this.makeMenuButton(962, 642, 204, SHARED_ROUTE_SEED ? 'Shared Route' : 'Start New Run', 'secondaryRun', this.secondaryRunAction));
+      this.primaryRunAction = () => this.continueRunAnimated(true, 1066, 642, 268);
+      this.secondaryRunAction = () => this.startRunAnimated(true, 782, 642, 268);
+      this.menuFocusTargets.set('primaryRun', this.makeMenuButton(1066, 642, 268, 'Continue Run', 'primaryRun', this.primaryRunAction));
+      this.menuFocusTargets.set('secondaryRun', this.makeMenuButton(782, 642, 268, SHARED_ROUTE_SEED ? 'Shared Route' : 'Start New Run', 'secondaryRun', this.secondaryRunAction));
     } else {
-      this.primaryRunAction = () => this.startRunAnimated(true, 780, 642, 286);
-      this.menuFocusTargets.set('primaryRun', this.makeMenuButton(780, 642, 286, newRunLabel, 'primaryRun', this.primaryRunAction));
+      this.primaryRunAction = () => this.startRunAnimated(true, 1066, 642, 268);
+      this.menuFocusTargets.set('primaryRun', this.makeMenuButton(1066, 642, 268, newRunLabel, 'primaryRun', this.primaryRunAction));
     }
     this.showStorageRecoveryNotice(generation);
     bindControlActions(this, {
@@ -296,9 +297,9 @@ export class MenuScene extends Phaser.Scene implements FlywaySceneHost {
       },
     });
 
-    this.menuFocusTargets.set('profile', this.renderTopUtilityButton(GAME_WIDTH - 92, 38, 'Flock Record', 'profile', () => openProfileScene(this)));
-    this.menuFocusTargets.set('codex', this.renderTopUtilityButton(GAME_WIDTH - 240, 38, 'Collection', 'codex', () => this.openCodex(true)));
-    this.menuFocusTargets.set('configure', this.makeMenuButton(260, 478, 286, 'Flight setup', 'configure', () => this.setSetupOpen(!this.setupOpen)));
+    this.menuFocusTargets.set('profile', this.renderTopUtilityButton(GAME_WIDTH - 92, 42, 'Flock Record', 'profile', () => openProfileScene(this)));
+    this.menuFocusTargets.set('codex', this.renderTopUtilityButton(GAME_WIDTH - 240, 42, 'Collection', 'codex', () => this.openCodex(true)));
+    this.menuFocusTargets.set('configure', this.makeMenuButton(260, 500, 268, 'Flight setup', 'configure', () => this.setSetupOpen(!this.setupOpen)));
 
     this.installMenuFocusInput();
     void import('../game/engagement').then((module) => {
@@ -538,15 +539,15 @@ export class MenuScene extends Phaser.Scene implements FlywaySceneHost {
       button.setPosition(x,y);
       (button.getData('labelObject') as Phaser.GameObjects.Text)?.setPosition(x,y);
     };
-    move('primaryRun', this.setupOpen ? 1050 : 260, this.setupOpen ? 642 : this.menuHasSavedRun ? 444 : 426);
-    move('secondaryRun', this.setupOpen ? 790 : 260, this.setupOpen ? 642 : 512);
-    move('configure', 260, this.setupOpen ? 642 : this.menuHasSavedRun ? 580 : 502);
+    move('primaryRun', this.setupOpen ? 1066 : 260, this.setupOpen ? 642 : this.menuHasSavedRun ? 444 : 426);
+    move('secondaryRun', this.setupOpen ? 782 : 260, this.setupOpen ? 642 : 512);
+    move('configure', this.setupOpen ? 214 : 260, this.setupOpen ? 642 : this.menuHasSavedRun ? 580 : 500);
     const configure = this.menuFocusTargets.get('configure');
     const configureLabel = this.setupOpen ? 'Back to home' : 'Flight setup';
     configure?.setData('fullLabel', configureLabel);
     (configure?.getData('labelObject') as Phaser.GameObjects.Text)?.setText(configureLabel);
     for (const [index, focus] of (['howToPlay','settings','codex','profile'] as MenuFocus[]).entries()) {
-      const positions = [[260, this.menuHasSavedRun ? 648 : 574], [1168, 48], [964, 662], [1152, 662]];
+      const positions = [[260, this.menuHasSavedRun ? 648 : 574], [1156, 42], [964, 660], [1152, 660]];
       move(focus, positions[index][0], positions[index][1]);
       const button = this.menuFocusTargets.get(focus)!;
       button.setVisible(!this.setupOpen);
@@ -596,7 +597,8 @@ export class MenuScene extends Phaser.Scene implements FlywaySceneHost {
   }
 
   private renderTopUtilityButton(x: number, y: number, label: string, focus: MenuFocus, onClick: () => void) {
-    return quietButton(this, { x, y, width: focus === 'howToPlay' ? 286 : 164, label, name: 'title-utility-hit', kind: 'utility',
+    const width = focus === 'howToPlay' ? 268 : focus === 'settings' ? 192 : 176;
+    return quietButton(this, { x, y, width, label, name: 'title-utility-hit', kind: 'utility',
       onActivate: () => {
         if (this.settingsOverlay || this.helpOverlay || this.titleRunLaunchPending || this.setupOpen) return;
         this.menuFocus = focus; playUiSound('confirm'); onClick();
@@ -728,11 +730,11 @@ export class MenuScene extends Phaser.Scene implements FlywaySceneHost {
     });
   }
 
-  private startRunAnimated(confirmAlreadyPlayed = false, x = 780, y = 642, w = 286) {
+  private startRunAnimated(confirmAlreadyPlayed = false, x = 1066, y = 642, w = 268) {
     this.runTitleLaunch(false, confirmAlreadyPlayed, x, y, w);
   }
 
-  private continueRunAnimated(confirmAlreadyPlayed = false, x = 676, y = 642, w = 252) {
+  private continueRunAnimated(confirmAlreadyPlayed = false, x = 1066, y = 642, w = 268) {
     this.runTitleLaunch(true, confirmAlreadyPlayed, x, y, w);
   }
 

@@ -23,12 +23,13 @@ function draw(entry: Dressed, pressed: boolean) {
   const flat = hit.fillAlpha < 0.5 || !enabled;
   const kind = String(hit.getData('controlKind'));
   const step = Math.round(hover * 20);
-  const signature = [flat, step, pressed, kind, hit.width, hit.height].join();
+  const w = hit.displayWidth, h = hit.displayHeight;
+  const signature = [flat, step, pressed, kind, w, h].join();
   if (signature === entry.signature) return;
   entry.signature = signature;
   bevel.clear();
   if (flat) return;
-  const w = hit.width, h = hit.height, left = -w / 2, top = -h / 2;
+  const left = -w / 2, top = -h / 2;
   const radius = Math.min(8, h / 3);
   if (pressed) {
     // Sunk: the lip is gone and the top edge falls into shadow.

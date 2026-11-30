@@ -113,3 +113,13 @@ export function writeCeremonyQueue(queue: readonly string[]) {
 
 export const thousands = (value: number) => Math.round(value).toLocaleString('en-US');
 export const leaderUnlocked = (leaderId: string) => loadAccount().unlockedLeaders.includes(leaderId);
+
+export function cornerBrackets(scene: Phaser.Scene, cx: number, cy: number, w: number, h: number, accent: number, arm = 12, topBar = true, padY = 8) {
+  const g = scene.add.graphics(), l = cx - w / 2, t = cy - h / 2;
+  if (topBar) g.fillStyle(accent, 0.82).fillRect(l + 12, t + 2, w - 24, 3);
+  g.lineStyle(1.3, accent, 0.65);
+  for (const [bx, by, sx, sy] of [[l + 9, t + padY, 1, 1], [l + w - 9, t + padY, -1, 1], [l + 9, t + h - 9, 1, -1], [l + w - 9, t + h - 9, -1, -1]] as const) {
+    g.lineBetween(bx, by, bx + sx * arm, by).lineBetween(bx, by, bx, by + sy * arm);
+  }
+  return g;
+}

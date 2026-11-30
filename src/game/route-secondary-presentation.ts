@@ -158,9 +158,10 @@ export function renderCardPickerOverlay(this: RouteScene) {
         strokeThickness: 2
       }).setOrigin(0.5);
     }
-    const back = quietButton(this, { x: 228, y: 610, width: 176,
+    const back = quietButton(this, { x: 238, y: 610, width: 196,
       label: isMarketPicker ? 'Back to Market' : isDistrictPreen ? (remainingPicks > 1 ? 'Skip Remaining' : 'Skip Preen') : 'Cancel',
-      name: 'route-event-cancel-hit', onActivate: () => isMarketPicker ? this.cancelMarketCardPicker() : this.cancelRouteCardPicker() });
+      name: 'route-event-cancel-hit', onActivate: () => isMarketPicker ? this.cancelMarketCardPicker() : this.cancelRouteCardPicker() })
+      .setDisplaySize(196, 64);
     back.getData('labelObject').setName('card-picker-back-label');
     this.renderRouteCardArtRetry(1060, 118);
     this.cardHoverDetailModule?.renderCardPickerInspection(
@@ -246,12 +247,13 @@ export function renderMarketSectionHeader(this: RouteScene, x: number, y: number
   }
 
 export function renderMarketVendorTitle(this: RouteScene, frame: { cx: number; top: number }) {
-    const x = this.marketCategory === 'catalog' ? frame.cx : 858;
-    const y = frame.top + 38;
+    const catalog = this.marketCategory === 'catalog';
+    const x = catalog ? frame.cx : 880;
+    const y = catalog ? frame.top + 38 : 124;
     const w = 408;
     const h = 48;
     const key = uiIconAssets['market-vendor-title-plaque'].key;
-    const hasPlaque = this.marketCategory === 'catalog' && this.textures.exists(key);
+    const hasPlaque = catalog && this.textures.exists(key);
     if (hasPlaque) {
       setTextureFilter(this.textures.get(key), Phaser.Textures.FilterMode.LINEAR);
       this.add.image(x, y - 2, key)
@@ -260,9 +262,12 @@ export function renderMarketVendorTitle(this: RouteScene, frame: { cx: number; t
         .setName('market-vendor-title-plaque');
       this.add.rectangle(x, y + 1, w - 48, h - 14, 0x020409, 0.14);
     } else {
-      this.add.rectangle(x, y, 642, 64, 0x0b151f, 1).setName('market-vendor-title-surface');
+      this.add.rectangle(x, y, catalog ? 642 : 654, 64, 0x0b151f, 0.98)
+        .setStrokeStyle(1.2, 0xc9b079, 0.62)
+        .setName('market-vendor-title-surface');
     }
-    this.add.text(x, y - 16, 'Veyra Tallybright', {
+    const textX = catalog ? x : 836;
+    this.add.text(textX, y - (catalog ? 16 : 24), 'Veyra Tallybright', {
       fontFamily: UI_FONT,
       fontSize: '24px',
       fontStyle: UI_BOLD,
@@ -271,7 +276,7 @@ export function renderMarketVendorTitle(this: RouteScene, frame: { cx: number; t
       strokeThickness: 0,
       align: 'center'
     }).setOrigin(0.5, 0);
-    this.add.text(x, y + 14, 'Canal curator', {
+    this.add.text(textX, y + (catalog ? 14 : 4), 'Canal curator', {
       fontFamily: UI_FONT,
       fontSize: '18px',
       fontStyle: UI_BOLD,
@@ -336,9 +341,14 @@ export function renderMarketSceneBackdrop(this: RouteScene, frame: { left: numbe
 
 export function renderMarketVendor(this: RouteScene, frame: { left: number; top: number; bottom: number }) {
     const catalog = this.marketCategory === 'catalog';
-    const x = catalog ? frame.left + 90 : 492;
-    const y = catalog ? frame.bottom : 164;
+    const x = catalog ? frame.left + 90 : 508;
+    const y = catalog ? frame.bottom : 160;
     const shopkeeperKey = MARKET_KIT_ASSETS.shopkeeper.key;
+    if (!catalog) {
+      this.add.rectangle(508, 124, 78, 76, 0x091521, 0.98)
+        .setStrokeStyle(1.4, 0xd8bc77, 0.78)
+        .setDepth(19);
+    }
     if (this.textures.exists(shopkeeperKey)) {
       const texture = this.textures.get(shopkeeperKey);
       // Authored head-and-shoulders region of the 768x960 resident export.
@@ -351,7 +361,7 @@ export function renderMarketVendor(this: RouteScene, frame: { left: number; top:
         .setAlpha(1)
         .setDepth(20);
       vendor.setName('market-vendor-shopkeeper');
-      this.fitImageInside(vendor, catalog ? 300 : 82, catalog ? 460 : 80);
+      this.fitImageInside(vendor, catalog ? 300 : 72, catalog ? 460 : 72);
       if (catalog && !prefersReducedMotion()) this.animateMarketVendorIdle(vendor);
       return;
     }

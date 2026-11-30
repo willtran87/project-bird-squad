@@ -23,16 +23,26 @@ const LEADER_ACCENTS: Record<string, number> = {
 /** One content view at a time. Small-screen readability is authored, not shrunk. */
 export function renderProfileDashboard(scene: Phaser.Scene, view: ProfileDashboardView) {
   scene.add.rectangle(640, 360, 1160, 656, DECISION_UI.surface, 1)
+    .setStrokeStyle(1.2, 0xc9b079, 0.52)
     .setName('profile-dashboard-surface');
   const trim = scene.add.graphics().setName('profile-dashboard-trim');
   if ('fillGradientStyle' in trim) {
     trim.fillGradientStyle(0x1f3648, 0x1f3648, DECISION_UI.surface, DECISION_UI.surface, 0.36, 0.36, 0, 0)
       .fillRect(61, 33, 1158, 128);
   }
-  trim.fillStyle(0xd8bc77, 0.72).fillRect(92, 36, 1096, 2);
+  trim.fillStyle(0xd8bc77, 0.78).fillRect(92, 36, 1096, 2);
+  trim.fillStyle(DECISION_UI.surface, 1).fillRect(626, 33, 28, 8);
+  for (const [dx, r, col, a] of [[0, 6.5, 0xffe6a8, 0.94], [-14, 2.8, 0xd8bc77, 0.82], [14, 2.8, 0xd8bc77, 0.82]] as const) {
+    const x = 640 + dx, y = 37;
+    trim.fillStyle(col, a).fillTriangle(x, y - r, x + r, y, x, y + r).fillTriangle(x, y - r, x - r, y, x, y + r);
+  }
+  trim.lineStyle(1.4, 0xd8bc77, 0.68);
+  for (const [bx, by, sx, sy] of [[70, 42, 1, 1], [1210, 42, -1, 1], [70, 678, 1, -1], [1210, 678, -1, -1]] as const) {
+    trim.lineBetween(bx, by, bx + sx * 16, by).lineBetween(bx, by, bx, by + sy * 16);
+  }
   quietText(scene, 92, 58, 'Flock Record', 700, 38, '#eee8d8').setFontFamily(TOKEN_DISPLAY_FONT);
-  quietButton(scene, { x: 1100, y: 82, width: 168, label: 'Back to home', name: 'profile-return-hit',
-    kind: 'utility', focused: view.focus === 'return', onActivate: view.onBack });
+  quietButton(scene, { x: 1104, y: 82, width: 168, label: 'Back to home', name: 'profile-return-hit',
+    kind: 'secondary', focused: view.focus === 'return', onActivate: view.onBack });
   view.stats.forEach((stat, index) => {
     const x = 94 + index * 219;
     quietText(scene, x, 128, stat.label, 202, 20, DECISION_UI.secondary).setName('profile-stat-label');
@@ -45,13 +55,17 @@ export function renderProfileDashboard(scene: Phaser.Scene, view: ProfileDashboa
     quietText(scene, 94, y, progress.label, 260, 20, DECISION_UI.secondary);
     quietText(scene, 358, y, `${progress.value}/${progress.total}`, 104, 20)
       .setOrigin(1, 0).setName('profile-progress-value');
-    scene.add.rectangle(226, y + 39, 264, 5, 0x29414d);
+    scene.add.rectangle(226, y + 39, 264, 10, 0x09131d, 0.96).setStrokeStyle(1, 0x3b5868, 0.72);
     const width = 264 * Phaser.Math.Clamp(progress.value / Math.max(1, progress.total), 0, 1);
-    if (width > 0) scene.add.rectangle(94 + width / 2, y + 39, width, 5, 0x86b1be);
+    if (width > 0) {
+      const fillCol = index === 1 ? 0xd8bc77 : 0x7bc2d4;
+      scene.add.rectangle(94 + width / 2, y + 39, Math.max(6, width - 2), 8, fillCol, 0.95);
+      scene.add.rectangle(94 + width / 2, y + 36.5, Math.max(6, width - 4), 2, 0xffffff, 0.24);
+    }
   });
   quietButton(scene, { x: 226, y: 589, width: 264, label: `Flight Log · ${view.historyCount}`,
     name: 'profile-flight-log-hit', enabled: view.historyCount > 0, focused: view.focus === 'flightLog', onActivate: view.onHistory });
-  quietButton(scene, { x: 226, y: 655, width: 264, label: 'Manage save data', kind: 'utility',
+  quietButton(scene, { x: 226, y: 655, width: 264, label: 'Manage save data', kind: 'secondary',
     name: 'profile-save-data-hit', focused: view.focus === 'saveData', onActivate: view.onSave });
   const tabs: Array<{ id: Tab; label: string }> = [
     { id: 'leaders', label: 'Leaders' }, { id: 'achievements', label: 'Badges' },
@@ -59,6 +73,7 @@ export function renderProfileDashboard(scene: Phaser.Scene, view: ProfileDashboa
   ];
   tabs.forEach((tab, index) => {
     const x = 475 + index * 157;
+    if (view.tab !== tab.id) trim.lineStyle(1, 0x3a5464, 0.46).strokeRoundedRect(x - 74, 211, 148, 48, 6);
     // y 235: leaves the Folios commands below the row 8 units clear.
     quietButton(scene, { x, y: 235, width: 149, label: tab.label, name: `profile-${tab.id}-tab-hit`,
       kind: 'utility', selected: view.tab === tab.id, focused: view.focus === tab.id,

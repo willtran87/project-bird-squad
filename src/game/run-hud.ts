@@ -6,9 +6,9 @@ import { canonicalKeyword, keywordIconId } from './keyword-definitions';
 import { renderPracticeBadge, practiceHudOffset } from './practice-session';
 
 export function renderRouteDistrictBanner(scene: Phaser.Scene, title: string) {
-  scene.add.rectangle(382, 158, 650, 42, 0x07101a, 0.96)
-    .setStrokeStyle(1, UI_FIELD.brass, 0.58).setName('route-district-banner');
-  scene.add.text(382, 158, title, {
+  scene.add.rectangle(382, 156, 650, 42, 0x091622, 0.96)
+    .setStrokeStyle(1.2, UI_FIELD.brass, 0.68).setName('route-district-banner');
+  scene.add.text(382, 156, title, {
     fontFamily: TOKEN_DISPLAY_FONT, fontSize: '21px', fontStyle: UI_BOLD,
     color: UI_GOLD, align: 'center', fixedWidth: 626, maxLines: 1,
   }).setOrigin(0.5);

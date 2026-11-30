@@ -57,7 +57,7 @@ export function renderOutcomeScene(raw: BattleScene) {
     scene.root.add(scene.add.rectangle(cx, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x020409, 0.82));
     const reportFrameLoaded = false;
     const surface = scene.add.rectangle(cx, panelY, panelW, panelH, 0x0d1420, 0.98)
-      .setStrokeStyle(1, 0x7795ab, 0.28).setName('run-outcome-surface');
+      .setStrokeStyle(1.4, accent, 0.44).setName('run-outcome-surface');
     scene.root.add(surface);
     const trim = scene.add.graphics().setName('run-outcome-corner-trim');
     if ('fillGradientStyle' in trim) {
@@ -70,7 +70,10 @@ export function renderOutcomeScene(raw: BattleScene) {
       trim.lineBetween(bx, by, bx + sx * 16, by).lineBetween(bx, by, bx, by + sy * 16);
     }
     scene.root.add(trim);
-    scene.root.add(scene.add.rectangle(cx, panelTop + 24, panelW - 64, 2, accent, 0.65));
+    scene.root.add([
+      scene.add.rectangle(cx, panelTop + 24, panelW - 64, 2, accent, 0.65),
+      scene.add.rectangle(cx, panelTop + 24, 9, 9, accent, 0.92).setRotation(Math.PI / 4),
+    ]);
     const unlockHighlights = scene.outcomeUnlockHighlights();
     const hasUnlocks = unlockHighlights.length > 0;
     scene.root.add(scene.add.text(cx, 170, memoryStorageSessionActive() ? 'Practice Complete' : win ? 'Run Complete' : 'Flock Scattered', {

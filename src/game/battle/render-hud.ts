@@ -237,40 +237,38 @@ function textureReady(scene: Phaser.Scene, key: string) {
 
 function renderPile(context: BattleHudRenderContext, pile: BattleHudPileView) {
   const { scene, root, assets, fontFamily, boldFontStyle } = context;
-  const { x, y, count, label, onInspect } = pile;
-  const hit = scene.add.rectangle(x, y - 3, 104, 106, 0x08121b, 0.36)
-    .setStrokeStyle(1, 0x83979e, 0.22)
+  const { x, y, count, label, onInspect, accent } = pile;
+  const draw = label === 'DRAW';
+  const hit = scene.add.rectangle(x, y - 3, 110, 106, 0x0a1722, 0.62)
     .setName('combat-pile-hit').setInteractive({ useHandCursor: true });
-  hit.on('pointerdown', onInspect);
-  hit.on('pointerover', () => hit.setFillStyle(0x162b36, 0.92).setStrokeStyle(1, 0x8bd0d6, 0.8));
-  hit.on('pointerout', () => hit.setFillStyle(0x08121b, 0.36).setStrokeStyle(1, 0x83979e, 0.22));
-  context.attachTooltip(hit, label === 'DRAW' ? 'Draw Pile' : 'Discard Pile',
-    label === 'DRAW' ? 'Cards left to draw. Click to inspect them.' : 'Cards already discarded. Click to inspect them.');
+  const paint = (hot: boolean) => hit.setFillStyle(hot ? 0x162b36 : 0x0a1722, hot ? 0.92 : 0.62)
+    .setStrokeStyle(hot ? 1.5 : 1.2, hot ? 0x8bd0d6 : accent, hot ? 0.88 : count ? 0.48 : 0.24);
+  paint(false);
+  hit.on('pointerdown', onInspect).on('pointerover', () => paint(true)).on('pointerout', () => paint(false));
+  context.attachTooltip(hit, draw ? 'Draw Pile' : 'Discard Pile',
+    `Cards ${draw ? 'left to draw' : 'already discarded'}. Click to inspect them.`);
   root.add(hit);
-  if (textureReady(scene, assets.cardBack)) root.add(scene.add.image(x - 21, y - 9, assets.cardBack)
-    .setDisplaySize(30, 42).setAlpha(count ? 0.88 : 0.35).setName('combat-card-back'));
-  root.add(scene.add.text(x + 21, y - 9, `${count}`, {
-    fontFamily, fontSize: '25px', fontStyle: boldFontStyle, color: count ? '#e4eff2' : '#889ba5', resolution: 2
-  }).setOrigin(0.5).setName('combat-pile-count').setData('pile', label));
-  root.add(scene.add.text(x, y + 30, label, {
-    fontFamily, fontSize: '18px', fontStyle: boldFontStyle, color: '#bdcbd2', resolution: 2
-  }).setOrigin(0.5).setName('combat-pile-label'));
+  if (textureReady(scene, assets.cardBack)) {
+    for (let i = count >= 7 ? 2 : count >= 3 ? 1 : 0; i >= 1; i -= 1) {
+      root.add(scene.add.image(x - 21 - i * 2.5, y - 9 + i * 2, assets.cardBack).setDisplaySize(30, 42).setTint(0x8ea4b5).setAlpha(0.45));
+    }
+    root.add(scene.add.image(x - 21, y - 9, assets.cardBack).setDisplaySize(30, 42).setAlpha(count ? 0.94 : 0.35).setName('combat-card-back'));
+  }
+  const txt = (tx: number, ty: number, val: string, size: string, color: string, name: string) =>
+    scene.add.text(tx, ty, val, { fontFamily, fontSize: size, fontStyle: boldFontStyle, color, resolution: 2 }).setOrigin(0.5).setName(name);
+  root.add([txt(x + 21, y - 9, `${count}`, '25px', count ? '#eef6f9' : '#889ba5', 'combat-pile-count').setData('pile', label),
+    txt(x, y + 30, label, '18px', '#d0dfe6', 'combat-pile-label')]);
 }
 
 function renderCombatLog(context: BattleHudRenderContext) {
-  const { scene, root, fontFamily } = context;
-  const x = 1204, y = 687;
-  const hit = scene.add.rectangle(x, y, 120, MIN_SUPPORTED_TOUCH_TARGET, 0x08121b, 0.22)
+  const { scene, root, fontFamily, log } = context;
+  const hit = scene.add.rectangle(1204, 687, 120, MIN_SUPPORTED_TOUCH_TARGET, 0x08121b, 0.22)
     .setInteractive({ useHandCursor: true }).setName('combat-log-hit');
-  context.attachTooltip(hit, 'Combat history', `${context.log.tooltip}\n${context.log.historyLabel}. Review up to 256 recent events without changing your selection.`);
-  hit.on('pointerdown', context.log.onHistory);
-  hit.on('pointerover', () => hit.setFillStyle(0x162b36, 0.95));
-  hit.on('pointerout', () => hit.setFillStyle(0x08121b, 0.22));
-  root.add(hit);
-  root.add(scene.add.text(x, y, 'Combat history', {
-    fontFamily, fontSize: UI_TYPE.secondary, color: '#b7c8d0', resolution: 2,
-    wordWrap: { width: 108 }, maxLines: 2, align: 'center'
-  }).setOrigin(0.5).setName('combat-log-latest'));
+  context.attachTooltip(hit, 'Combat history', `${log.tooltip}\n${log.historyLabel}. Review up to 256 recent events without changing your selection.`);
+  hit.on('pointerdown', log.onHistory).on('pointerover', () => hit.setFillStyle(0x162b36, 0.95)).on('pointerout', () => hit.setFillStyle(0x08121b, 0.22));
+  root.add([hit, scene.add.text(1204, 687, 'Combat history', {
+    fontFamily, fontSize: UI_TYPE.secondary, color: '#b7c8d0', resolution: 2, wordWrap: { width: 108 }, maxLines: 2, align: 'center',
+  }).setOrigin(0.5).setName('combat-log-latest')]);
 }
 
 export function renderBattleBeatBadge(context: BattleHudRenderContext) {
@@ -358,8 +356,9 @@ function renderCommandStrip(context: BattleHudRenderContext) {
   // re-register a deliberately disabled control with the input manager.
   if (!busy) context.attachTooltip(hit, 'End Turn', context.roostDetail ?? 'Roost and let enemies act.');
 
-  root.add([hit, hit.getData('labelObject').setY(y - 27).setName('combat-roost-label')]);
-  root.add(scene.add.text(x, y + 12, busy ? 'Enemies act\nHand returns' : context.roostPreview ?? 'Enemies act next', {
+  root.add([hit, hit.getData('labelObject').setY(y - 26).setName('combat-roost-label')]);
+  if (!busy) root.add(scene.add.rectangle(x, y - 10, 136, 1, 0x0b151f, 0.24));
+  root.add(scene.add.text(x, y + 14, busy ? 'Enemies act\nHand returns' : context.roostPreview ?? 'Enemies act next', {
     fontFamily: context.fontFamily, fontSize: UI_TYPE.secondary, color: busy ? '#a2b1ba' : '#0b151f', resolution: 2,
     wordWrap: { width: 152 }, align: 'center',
   }).setOrigin(0.5).setName('combat-roost-preview'));

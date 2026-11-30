@@ -97,11 +97,28 @@ export function installFlyway(raw: FlywaySceneHost) {
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
     const battle = scene.scene.key === 'BattleScene';
+    const outcome = battle && (scene.mode === 'runComplete' || scene.mode === 'defeat');
     const menu = scene.scene.key === 'MenuScene';
-    const left = `${rect.left + (battle ? 14 : menu ? 110 : 16) * rect.width / 1280}px`;
-    const top = `${rect.top + (battle ? 255 : menu ? 18 : 640) * rect.height / 720}px`;
+    const sx = rect.width / 1280, sy = rect.height / 720;
+    const left = `${rect.left + (outcome ? 24 : battle ? 14 : menu ? 92 : 16) * sx}px`;
+    const top = `${rect.top + (outcome ? 20 : battle ? 255 : menu ? 15 : 640) * sy}px`;
     if (launch.style.left !== left) launch.style.left = left;
     if (launch.style.top !== top) launch.style.top = top;
+    const kind = menu ? 'menu' : battle ? 'battle' : 'route';
+    if (launch.dataset.scene !== kind) launch.dataset.scene = kind;
+    if (menu) {
+      launch.style.width = `${Math.round(192 * sx)}px`;
+      launch.style.height = `${Math.max(44, Math.round(54 * sy))}px`;
+      launch.style.fontSize = `${Math.max(15, Math.round(20 * sy * 10) / 10)}px`;
+    } else if (battle) {
+      launch.style.width = `${Math.round((outcome ? 168 : 138) * sx)}px`;
+      launch.style.height = `${Math.max(44, Math.floor((outcome ? 48 : 50) * sy))}px`;
+      launch.style.fontSize = `${Math.max(12, Math.round(15 * sy * 10) / 10)}px`;
+    } else {
+      launch.style.width = `${Math.round(148 * sx)}px`;
+      launch.style.height = `${Math.max(44, Math.round(48 * sy))}px`;
+      launch.style.fontSize = `${Math.max(13, Math.round(16 * sy * 10) / 10)}px`;
+    }
     const key = shortcutCode() === 'KeyJ' ? 'J' : 'F8';
     const shortcut = ` · ${key}`;
     const accessible = `Open Flyway journal, Leader call and Flight Stories. Keyboard ${key}; controller View or Select.`;
@@ -180,7 +197,12 @@ export function installFlyway(raw: FlywaySceneHost) {
     if (!pendingPreen) for (const [id, label] of [['flight','This flight'],['crew','Flock & combinations'],['city','City & crossings'],['stories','Flight Stories'],['journal','Flight journal'],['workshop','Practice & feedback']] as Array<[Page,string]>) {
       const tab = button(label, () => { page = id; render(); }); tab.setAttribute('aria-pressed', String(page === id)); nav.append(tab);
     }
-    nav.append(button(pendingPreen ? 'Cancel' : 'Return to game', close)); header.append(nav); dialog.append(header);
+    const closeBtn = button(pendingPreen ? 'Cancel' : 'Return to game', close);
+    closeBtn.className = 'flyway-close';
+    if (pendingPreen) nav.append(closeBtn);
+    header.append(nav);
+    if (!pendingPreen) header.append(closeBtn);
+    dialog.append(header);
     const body = element('main'); dialog.append(body);
     const status = element('p'); status.setAttribute('role', 'status'); status.setAttribute('aria-live','polite'); body.append(status);
     if (pendingPreen) renderPreen(body);

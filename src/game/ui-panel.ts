@@ -69,33 +69,33 @@ export function panel(scene: Phaser.Scene, spec: PanelSpec, addTo?: (object: Pha
   const accent = spec.accent ?? UI_FIELD.gold;
   const layout = panelLayout(spec);
   const { frame } = layout;
+  const { left: L, top: T, right: R, bottom: B, width: FW, height: FH, cx: CX, cy: CY } = frame;
   const { width: W, height: H } = scene.scale.gameSize;
   if (spec.scrim !== undefined && spec.scrim !== false) {
     const scrim = add(scene.add.rectangle(W / 2, H / 2, W, H, 0x0a121c, spec.scrim).setName(`${spec.name}-scrim`));
     if (spec.modal) scrim.setInteractive();
   }
-  add(scene.add.rectangle(frame.cx + 8, frame.cy + 10, frame.width, frame.height, 0x020409, 0.46).setName(`${spec.name}-shadow`));
-  add(scene.add.rectangle(frame.cx, frame.cy, frame.width, frame.height, spec.fill ?? UI_FIELD.panel, spec.fillAlpha ?? 0.985)
+  add(scene.add.rectangle(CX + 8, CY + 10, FW, FH, 0x020409, 0.46).setName(`${spec.name}-shadow`));
+  add(scene.add.rectangle(CX, CY, FW, FH, spec.fill ?? UI_FIELD.panel, spec.fillAlpha ?? 0.985)
     .setStrokeStyle(1, accent, 0.46).setName(spec.frameName ?? `${spec.name}-frame`));
   if (spec.ornate !== false) {
     const ink = add(scene.add.graphics().setName(`${spec.name}-ornament`));
     if (typeof ink.fillGradientStyle === 'function') {
-      const topH = Math.min(130, Math.round(frame.height * 0.36)), botH = Math.min(96, Math.round(frame.height * 0.28));
-      ink.fillGradientStyle(0xdcf6ff, 0xdcf6ff, 0xdcf6ff, 0xdcf6ff, 0.055, 0.055, 0, 0)
-        .fillRect(frame.left + 2, frame.top + 2, frame.width - 4, topH);
-      ink.fillGradientStyle(0x010308, 0x010308, 0x010308, 0x010308, 0, 0, 0.2, 0.2)
-        .fillRect(frame.left + 2, frame.bottom - botH - 2, frame.width - 4, botH);
+      const topH = Math.min(130, Math.round(FH * 0.36)), botH = Math.min(96, Math.round(FH * 0.28));
+      ink.fillGradientStyle(0xdcf6ff, 0xdcf6ff, 0xdcf6ff, 0xdcf6ff, 0.055, 0.055, 0, 0).fillRect(L + 2, T + 2, FW - 4, topH);
+      ink.fillGradientStyle(0x010308, 0x010308, 0x010308, 0x010308, 0, 0, 0.2, 0.2).fillRect(L + 2, B - botH - 2, FW - 4, botH);
     }
-    ink.lineStyle(1, 0xffffff, 0.065).strokeRect(frame.left + 6, frame.top + 6, frame.width - 12, frame.height - 12);
-    ink.fillStyle(accent, 0.76).fillRect(frame.left + 17, frame.top + 13, frame.width - 34, 2);
-    ink.fillStyle(0xfff4d4, 0.45).fillRect(frame.cx - 4, frame.top + 11, 8, 6);
-    ink.fillStyle(0xffffff, 0.09).fillRect(frame.left + 17, frame.bottom - 14, frame.width - 34, 1);
-    const c = 28, i = 15;
-    for (const [x, y, sx, sy] of [[frame.left + i, frame.top + i, 1, 1], [frame.right - i, frame.top + i, -1, 1],
-      [frame.left + i, frame.bottom - i, 1, -1], [frame.right - i, frame.bottom - i, -1, -1]] as const) {
-      ink.fillStyle(accent, 0.76);
-      ink.fillRect(sx > 0 ? x : x - c, sy > 0 ? y : y - 2, c, 2);
-      ink.fillRect(sx > 0 ? x : x - 2, sy > 0 ? y : y - c, 2, c);
+    ink.lineStyle(1, 0xffffff, 0.065).strokeRect(L + 6, T + 6, FW - 12, FH - 12);
+    ink.fillStyle(accent, 0.76).fillRect(L + 17, T + 13, FW - 34, 2);
+    ink.fillStyle(0x0b1723, 1).fillRect(CX - 12, T + 11, 24, 6);
+    const dia = (dx: number, r: number, col: number, a: number) => {
+      const x = CX + dx, y = T + 14;
+      ink.fillStyle(col, a).fillTriangle(x, y - r, x + r, y, x, y + r).fillTriangle(x, y - r, x - r, y, x, y + r);
+    };
+    dia(0, 6, 0xffe6a8, 0.92); dia(-13, 2.5, accent, 0.8); dia(13, 2.5, accent, 0.8);
+    ink.fillStyle(0xffffff, 0.09).fillRect(L + 17, B - 14, FW - 34, 1);
+    for (const [x, y, sx, sy] of [[L + 15, T + 15, 1, 1], [R - 15, T + 15, -1, 1], [L + 15, B - 15, 1, -1], [R - 15, B - 15, -1, -1]] as const) {
+      ink.fillStyle(accent, 0.76).fillRect(sx > 0 ? x : x - 28, sy > 0 ? y : y - 2, 28, 2).fillRect(sx > 0 ? x : x - 2, sy > 0 ? y : y - 28, 2, 28);
     }
   }
   const textWidth = frame.width - PAD * 2 - 12;

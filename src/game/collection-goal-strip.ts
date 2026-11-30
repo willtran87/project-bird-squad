@@ -42,8 +42,8 @@ export function renderCollectionGoalStrip(
   const newCardId = newestUnreviewedCardId();
   const compact = width < 350;
   const plateHeight = MIN_SUPPORTED_TOUCH_TARGET;
-  const plate = scene.add.rectangle(x, y, width, plateHeight, 0x07131f, compact ? 0.88 : 0.94)
-    .setStrokeStyle(compact ? 1.5 : 2, 0xc9a6ff, compact ? 0.56 : 0.68)
+  const plate = scene.add.rectangle(x, y, width, plateHeight, 0x0a1826, compact ? 0.92 : 0.96)
+    .setStrokeStyle(compact ? 1.3 : 1.8, newCardId ? 0xf0c36f : 0xc9b079, compact ? 0.68 : 0.78)
     .setName(`${name}-plate`);
   const hit = scene.add.rectangle(x, y, width, MIN_SUPPORTED_TOUCH_TARGET, 0x020409, 0.001)
     .setInteractive({ useHandCursor: true })
@@ -77,8 +77,8 @@ export function renderCollectionGoalStrip(
   }).setResolution(2).setOrigin(0, 0.5).setName(`${name}-label`);
   hit.on('pointerover', () => plate.setFillStyle(0x10263a, compact ? 0.98 : 1).setStrokeStyle(2, 0x7ab8d6, 0.96));
   hit.on('pointerout', () => plate
-    .setFillStyle(0x07131f, compact ? 0.88 : 0.94)
-    .setStrokeStyle(compact ? 1.5 : 2, 0xc9a6ff, compact ? 0.56 : 0.68));
+    .setFillStyle(0x0a1826, compact ? 0.92 : 0.96)
+    .setStrokeStyle(compact ? 1.3 : 1.8, newCardId ? 0xf0c36f : 0xc9b079, compact ? 0.68 : 0.78));
   hit.on('pointerdown', () => {
     dependencies.playConfirm();
     onOpen(newCardId);
