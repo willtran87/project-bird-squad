@@ -427,6 +427,7 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
     birdAudio.play('district.enter', { district: activeMapIndex });
     this.routeArtworkRefreshPending = false;
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.cancelDeckSave();
       this.game.events.off(Phaser.Core.Events.STEP, this.flushRouteArtwork);
       this.events.off(Phaser.Scenes.Events.RESUME, this.resumeRouteArtwork);
       this.routeArtworkRefreshPending = false;
@@ -1936,17 +1937,17 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
 
   private renderDistrictContractChoice() {
     const choices = this.districtContractChoices();
-    this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x020409, 0.72)
+    this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x020409, 0.86)
       .setInteractive()
       .setDepth(24000)
       .setName('district-contract-choice');
     this.routeMapRendererModule?.renderDistrictFraming(this, activeMapIndex);
-    this.add.rectangle(GAME_WIDTH / 2, 356, 1120, 438, DECISION_UI.surface, 1)
-      .setStrokeStyle(1, DECISION_UI.border, 0.8)
-      .setDepth(24001)
-      .setName('district-contract-choice');
+    this.add.rectangle(GAME_WIDTH / 2, 356, 1120, 444, 0x08111b, 1)
+      .setRounded(12).setStrokeStyle(1.5, 0xc9b079, 0.78).setDepth(24001).setName('district-contract-choice');
+    this.add.rectangle(GAME_WIDTH / 2, 356, 1104, 428, 0, 0)
+      .setRounded(9).setStrokeStyle(1, 0xdcc084, 0.24).setDepth(24001);
     this.add.text(GAME_WIDTH / 2, 178, 'Choose A District Contract', {
-      fontFamily: TOKEN_DISPLAY_FONT, fontSize: '30px', fontStyle: UI_BOLD, color: UI_GOLD
+      fontFamily: TOKEN_DISPLAY_FONT, fontSize: '30px', fontStyle: UI_BOLD, color: UI_GOLD, resolution: 2
     }).setOrigin(0.5).setDepth(24002);
     this.add.text(GAME_WIDTH / 2, 222, 'Choose a goal for this district. Earn its Scrap and record badge on completion.', {
       fontFamily: UI_FONT, fontSize: '20px', color: DECISION_UI.secondary, resolution: DECISION_UI.resolution,
@@ -1955,24 +1956,27 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
     choices.forEach((choice, index) => {
       const x = 310 + index * 330;
       const focused = index === this.districtContractFocusIndex;
-      const hit = this.add.rectangle(x, 388, 306, 244, DECISION_UI.raised, 1)
-        .setStrokeStyle(focused ? 3 : 1, focused ? DECISION_UI.accent : DECISION_UI.border, 1)
+      const hit = this.add.rectangle(x, 388, 306, 244, focused ? 0x132838 : 0x0c1824, 1)
+        .setRounded(10)
+        .setStrokeStyle(focused ? 2.5 : 1.2, focused ? UI_FIELD.gold : 0x456072, 1)
         .setInteractive({ useHandCursor: true })
         .setDepth(24002)
         .setName('district-contract-option').setData('index', index).setData('focused', focused);
-      this.add.text(x, 310, choice.name, {
-        fontFamily: UI_FONT, fontSize: '22px', fontStyle: UI_BOLD, color: DECISION_UI.text, resolution: 2,
+      this.add.rectangle(x, 274, 266, 2, focused ? UI_FIELD.gold : 0xc9b079, focused ? 0.9 : 0.4).setDepth(24003);
+      this.add.text(x, 308, choice.name, {
+        fontFamily: UI_FONT, fontSize: '22px', fontStyle: UI_BOLD, color: focused ? '#fff3d4' : DECISION_UI.text, resolution: 2,
         fixedWidth: 278, align: 'center', wordWrap: { width: 278 }
       }).setOrigin(0.5).setDepth(24003).setName('district-contract-option-name');
       this.add.text(x, 372, choice.goal, {
         fontFamily: UI_FONT, fontSize: '20px', color: DECISION_UI.text, resolution: 2,
         fixedWidth: 278, align: 'center', wordWrap: { width: 278 }
       }).setOrigin(0.5).setDepth(24003).setName('district-contract-option-goal');
+      this.add.rectangle(x, 446, 220, 32, 0x091d19, 0.92).setRounded(7).setStrokeStyle(1, 0x62b884, 0.55).setDepth(24002);
       this.add.text(x, 446, `REWARD  +${choice.rewardScrap} Scrap`, {
         fontFamily: UI_FONT, fontSize: '20px', fontStyle: UI_BOLD, color: '#bff4d0', resolution: 2
       }).setOrigin(0.5).setDepth(24003).setName('district-contract-option-reward');
-      this.add.text(x, 486, 'SELECTED', {
-        fontFamily: UI_FONT, fontSize: '19px', color: DECISION_UI.secondary, resolution: 2
+      this.add.text(x, 488, 'SELECTED', {
+        fontFamily: UI_FONT, fontSize: '18px', fontStyle: UI_BOLD, color: '#ffe1a3', resolution: 2
       }).setOrigin(0.5).setDepth(24003).setName('district-contract-focus-label').setData('index', index).setVisible(focused);
       hit.on('pointerover', () => this.focusDistrictContract(index));
       hit.on('pointerdown', () => this.chooseDistrictContract(choice.id));
@@ -2014,13 +2018,18 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
     if (!progress) return;
     const x = 975;
     const y = 104;
+    const accent = progress.completed ? UI_FIELD.green : UI_FIELD.gold;
     this.add.rectangle(x, y, 510, 48, 0x06111a, 0.96)
-      .setStrokeStyle(1, progress.completed ? UI_FIELD.green : UI_FIELD.gold, 0.65)
+      .setRounded(8)
+      .setStrokeStyle(1.2, accent, 0.72)
       .setName('district-contract');
+    const ratio = Phaser.Math.Clamp(progress.current / Math.max(1, progress.target), 0, 1);
+    this.add.rectangle(x, y + 21, 486, 3, 0x102230, 0.9);
+    if (ratio > 0) this.add.rectangle(x - 243 + (486 * ratio) / 2, y + 21, Math.max(4, 486 * ratio), 3, accent, 0.92);
     this.add.text(x - 239, y - 21, `${progress.completed ? 'COMPLETE' : 'CONTRACT'}  ${progress.name}  ${progress.current}/${progress.target}`, {
       fontFamily: UI_FONT, fontSize: '18px', fontStyle: UI_BOLD, color: progress.completed ? '#bff4d0' : '#ffe7a8'
     }).setResolution(2).setName('district-contract-title');
-    this.add.text(x - 239, y + 2, `${progress.goal}  /  +${progress.rewardScrap} Scrap`, {
+    this.add.text(x - 239, y + 1, `${progress.goal}  /  +${progress.rewardScrap} Scrap`, {
       fontFamily: UI_FONT, fontSize: '16px', color: '#d2dce5'
     }).setResolution(2).setName('district-contract-goal');
   }
@@ -3334,6 +3343,10 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
       this.cardHoverDetailModule = loaded;
       this.cardHoverDetailLoading = false;
       request(loaded);
+    }).catch((error) => {
+      console.warn(LAZY_LOAD_FAILED, error);
+      this.cardHoverDetailLoading = false;
+      if (this.sys.settings.active) this.renderAll();
     });
   }
 
@@ -4714,7 +4727,9 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
   private renderRouteChoiceDecisionFrame(x: number, y: number, width: number, height: number) {
     const w = Math.min(width, 2 * (GAME_WIDTH - x - 24));
     this.add.rectangle(x, y, w, height, 0x08121b, 0.97)
-      .setStrokeStyle(1, 0x66818c, 0.3).setName('route-choice-decision-frame');
+      .setRounded(10)
+      .setStrokeStyle(1.3, 0xc9b079, 0.56).setName('route-choice-decision-frame');
+    this.add.rectangle(x, y - height / 2 + 2, w - 28, 1.5, 0xf2d398, 0.34);
   }
 
   routeChoiceDecisionFrameState() {

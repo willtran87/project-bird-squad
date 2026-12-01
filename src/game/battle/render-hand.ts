@@ -500,7 +500,7 @@ function renderCard(
       iconOnly: true,
     });
   }
-  target.add(scene.add.rectangle(centerX, bottom - panelHeight / 2 - CARD_ART_INSET, cardWidth - CARD_ART_INSET * 2, panelHeight, 0x081624, 0.95)
+  target.add(scene.add.rectangle(centerX, bottom - panelHeight / 2 - CARD_ART_INSET, cardWidth - CARD_ART_INSET * 2, panelHeight, 0x081624, 0.99)
     .setName('combat-card-rules-panel'));
   target.add(scene.add.rectangle(centerX, bottom - panelHeight - CARD_ART_INSET, cardWidth - CARD_ART_INSET * 2, 2, card.accent, card.canPay ? 0.9 : 0.4)
     .setName('combat-card-rules-rule'));
@@ -697,7 +697,7 @@ function renderCombatCardDossier(context: BattleHandPreviewContext) {
   if (!context.onInspect) throw new Error('Missing card inspection action.');
   const { scene: s, fontFamily, boldFontStyle } = context, res = DECISION_UI.resolution;
   const hit = s.add.rectangle(62, 33, 124, MIN_SUPPORTED_TOUCH_TARGET, 0x0e1f2b, 0.98)
-    .setStrokeStyle(1.2, 0xc9b079, 0.86).setInteractive({ useHandCursor: true }).setName('combat-card-inspect-hit');
+    .setRounded(8).setStrokeStyle(1.2, 0xc9b079, 0.86).setInteractive({ useHandCursor: true }).setName('combat-card-inspect-hit');
   hit.on('pointerover', () => hit.setStrokeStyle(2, DECISION_UI.accent, 1))
     .on('pointerout', () => hit.setStrokeStyle(1.2, 0xc9b079, 0.86)).on('pointerdown', context.onInspect);
   const container = s.add.container(26, 472, [hit,

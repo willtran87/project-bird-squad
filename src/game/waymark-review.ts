@@ -22,11 +22,10 @@ export interface SceneWaymarkDrawerView extends Omit<SceneWaymarkReviewView, 'se
 
 type Reading = { page: number; total: number; headings: string[]; bodies: string[] };
 const positions = new WeakMap<Phaser.Scene, { key: string; page: number }>();
-const blocked = (scene: WaymarkSceneHost) => !scene.waymarkDrawerOpen || Boolean(scene.pauseOverlayOpen) || Boolean(scene.settingsOverlayOpen);
-const readerPanel = (scene: WaymarkSceneHost) => scene.root?.getByName('route-waymark-review-panel')
-  ?? scene.children.getByName('route-waymark-review-panel');
-const text = (scene: Phaser.Scene, x: number, y: number, value: string, width: number, size = 18, color = '#dce8f2') =>
-  decisionText(scene, x, y, value, width, size, color);
+const blocked = (s: WaymarkSceneHost) => !s.waymarkDrawerOpen || !!(s.pauseOverlayOpen || s.settingsOverlayOpen);
+const readerPanel = (s: WaymarkSceneHost) => (s.root ?? s.children).getByName('route-waymark-review-panel');
+const text = (s: Phaser.Scene, x: number, y: number, v: string, w: number, sz = 18, c = '#dce8f2') => decisionText(s, x, y, v, w, sz, c);
+const box = (s: Phaser.Scene, x: number, y: number, w: number, h: number, c: number, a = 1) => s.add.rectangle(x, y, w, h, c, a);
 
 function art(scene: Phaser.Scene, entry: SceneWaymarkReviewEntry, x: number, y: number, size: number) {
   scene.events.emit('waymark-curio', entry.accent, x, y, size);
@@ -37,14 +36,12 @@ function art(scene: Phaser.Scene, entry: SceneWaymarkReviewEntry, x: number, y: 
 }
 
 export function changeWaymarkPage(scene: WaymarkSceneHost, delta: number) {
-  if (blocked(scene)) return;
-  readerPanel(scene)?.getData('turnRulesPage')?.(delta);
+  if (!blocked(scene)) readerPanel(scene)?.getData('turnRulesPage')?.(delta);
 }
 
-export function handleWaymarkWheel(scene: WaymarkSceneHost, pointer: Phaser.Input.Pointer, delta: number) {
-  const panel = readerPanel(scene) as Phaser.GameObjects.Rectangle | null;
-  const world = document.documentElement.dataset.layout === 'compact';
-  if (!panel?.getBounds().contains(world ? pointer.worldX : pointer.x, world ? pointer.worldY : pointer.y)) return false;
+export function handleWaymarkWheel(scene: WaymarkSceneHost, p: Phaser.Input.Pointer, delta: number) {
+  const w = document.documentElement.dataset.layout === 'compact';
+  if (!(readerPanel(scene) as Phaser.GameObjects.Rectangle | null)?.getBounds().contains(w ? p.worldX : p.x, w ? p.worldY : p.y)) return false;
   changeWaymarkPage(scene, delta > 0 ? 1 : -1);
   return true;
 }
@@ -52,74 +49,61 @@ export function handleWaymarkWheel(scene: WaymarkSceneHost, pointer: Phaser.Inpu
 export function renderSceneWaymarkReview(scene: WaymarkSceneHost, view: SceneWaymarkReviewView) {
   const comparing = Boolean(view.pinned && view.pinned.id !== view.selected.id);
   const entries = comparing ? [view.pinned!, view.selected] : [view.selected];
-  const panel = scene.add.rectangle(640, 511, 1008, 256, 0x070d15, 0.98)
-    .setStrokeStyle(1, 0xc9a6ff, 0.4).setName('route-waymark-review-panel');
-  if (comparing) scene.add.rectangle(636, 488, 1, 184, 0xc9a6ff, 0.28).setName('route-waymark-compare-divider');
+  const panel = box(scene, 640, 511, 1008, 256, 0x07101b, 0.98)
+    .setRounded(10).setStrokeStyle(1.3, 0xc9a6ff, 0.52).setName('route-waymark-review-panel');
+  if (comparing) box(scene, 636, 488, 1, 184, 0xc9a6ff, 0.34).setName('route-waymark-compare-divider');
   const key = entries.map(e => e.id).join('|');
-  let position = positions.get(scene);
-  if (!position || position.key !== key) { position = { key, page: 0 }; positions.set(scene, position); }
+  let pos = positions.get(scene);
+  if (!pos || pos.key !== key) positions.set(scene, pos = { key, page: 0 });
   const bodies: Phaser.GameObjects.Text[] = [], headings: Phaser.GameObjects.Text[] = [];
-  const entrySections = entries.map(entry => {
-    const sections = [
-      { title: 'EFFECT ORDER', text: entry.effects.map((effect, i) => `${i + 1}. ${effect}`).join('\n') || 'No additional effects.' },
-      { title: 'TRIGGER', text: entry.trigger },
-      { title: 'DESCRIPTION', text: entry.description },
-      { title: 'DETAILS', text: `${entry.name}\n${entry.meta}\n${entry.tags.join(' / ') || 'General'}` },
-      { title: 'FLAVOR', text: entry.flavorText },
-    ];
-    sections.push(...itemKeywordSections([
-      { title: 'EFFECT', text: entry.description },
-      { title: 'RULES', text: entry.summary },
-    ]));
-    return sections;
-  });
-  const sectionNames = [...new Set(entrySections.flatMap(sections => sections.map(section => section.title)))];
-  const columns: string[][][] = [];
-  entries.forEach((entry, index) => {
-    const left = comparing ? 156 + index * 490 : 268;
-    const width = comparing ? 444 : 844;
-    art(scene, entry, comparing ? left + 25 : 198, comparing ? 419 : 510, comparing ? 50 : 100);
-    const nameX = comparing ? left + 62 : left;
-    decisionExcerpt(text(scene, nameX, comparing ? 414 : 402, entry.name,
-      comparing ? width - 62 : width, comparing ? 20 : 24, '#ffe1a3').setFontStyle('bold'), 30);
-    if (comparing) text(scene, nameX, 391, index === 0 ? 'PINNED' : 'SELECTED', width - 62, 16, index === 0 ? '#ffc9f5' : '#8df4ff');
-    headings.push(text(scene, left, 449, '', width, 16, '#abc4d4'));
-    const body = text(scene, left, 477, '', width, comparing ? 18 : 22).setName('route-waymark-reader-body');
+  const entrySections = entries.map(e => [
+    { title: 'EFFECT ORDER', text: e.effects.map((ef, i) => `${i + 1}. ${ef}`).join('\n') || 'No additional effects.' },
+    { title: 'TRIGGER', text: e.trigger },
+    { title: 'DESCRIPTION', text: e.description },
+    { title: 'DETAILS', text: `${e.name}\n${e.meta}\n${e.tags.join(' / ') || 'General'}` },
+    { title: 'FLAVOR', text: e.flavorText },
+    ...itemKeywordSections([{ title: 'EFFECT', text: e.description }, { title: 'RULES', text: e.summary }]),
+  ]);
+  const names = [...new Set(entrySections.flatMap(s => s.map(x => x.title)))];
+  const cols = entries.map((e, idx) => {
+    const left = comparing ? 156 + idx * 490 : 268, w = comparing ? 444 : 844, nx = comparing ? left + 62 : left;
+    art(scene, e, comparing ? left + 25 : 198, comparing ? 419 : 510, comparing ? 50 : 100);
+    decisionExcerpt(text(scene, nx, comparing ? 414 : 402, e.name, comparing ? w - 62 : w, comparing ? 20 : 24, '#ffe1a3').setFontStyle('bold'), 30);
+    if (comparing) text(scene, nx, 391, idx ? 'SELECTED' : 'PINNED', w - 62, 16, idx ? '#8df4ff' : '#ffc9f5');
+    headings.push(text(scene, left, 449, '', w, 16, '#abc4d4'));
+    const body = text(scene, left, 477, '', w, comparing ? 18 : 22).setName('route-waymark-reader-body');
     bodies.push(body);
-    const sections = new Map(entrySections[index].map(section => [section.title, section.text]));
-    columns.push(sectionNames.map(heading => {
-      const value = sections.get(heading) ?? 'Not used by this Waymark.';
-      const pages: string[] = []; let lines: string[] = [];
-      for (const line of body.getWrappedText(value)) {
-        body.setText([...lines, line].join('\n'));
-        if (body.getBounds().bottom > 566 && lines.length) { pages.push(lines.join('\n')); lines = []; }
-        lines.push(line);
+    const map = new Map(entrySections[idx].map(s => [s.title, s.text]));
+    return names.map(h => {
+      const val = map.get(h) ?? 'Not used by this Waymark.', p: string[] = [];
+      let lines: string[] = [];
+      for (const l of body.getWrappedText(val)) {
+        body.setText([...lines, l].join('\n'));
+        if (body.getBounds().bottom > 566 && lines.length) { p.push(lines.join('\n')); lines = []; }
+        lines.push(l);
       }
-      if (lines.length && lines.join('').length) pages.push(lines.join('\n'));
-      return pages;
-    }));
+      if (lines.join('').length) p.push(lines.join('\n'));
+      return p;
+    });
   });
-  // Align comparison sections even when one item needs more pages.
   const pages: Array<{ heading: string; bodies: string[] }> = [];
-  sectionNames.forEach((heading, section) => {
-    const count = Math.max(...columns.map(column => column[section].length));
-    for (let page = 0; page < count; page++) pages.push({ heading,
-      bodies: columns.map(column => column[section][page] ?? 'Section complete.') });
+  names.forEach((heading, s) => {
+    const n = Math.max(...cols.map(c => c[s].length));
+    for (let p = 0; p < n; p++) pages.push({ heading, bodies: cols.map(c => c[s][p] ?? 'Section complete.') });
   });
   const label = text(scene, 640, 601, '', 190, 18, '#abc4d4').setOrigin(0.5);
-  const show = (delta: number) => {
-    if (delta && (blocked(scene) || !panel.active)) return;
-    position!.page = (position!.page + delta + pages.length) % pages.length;
-    const page = pages[position!.page];
-    headings.forEach(heading => heading.setText(page.heading));
-    bodies.forEach((body, i) => body.setText(page.bodies[i]));
-    label.setText(`${position!.page + 1} / ${pages.length}`);
-    panel.setData('reading', { page: position!.page + 1, total: pages.length,
-      headings: entries.map(e => `${e.name} · ${page.heading}`), bodies: page.bodies } satisfies Reading);
-    if (delta) scene.updateTextState?.();
+  const show = (d: number) => {
+    if (d && (blocked(scene) || !panel.active)) return;
+    pos!.page = (pos!.page + d + pages.length) % pages.length;
+    const p = pages[pos!.page];
+    headings.forEach(h => h.setText(p.heading)); bodies.forEach((b, i) => b.setText(p.bodies[i]));
+    label.setText(`${pos!.page + 1} / ${pages.length}`);
+    panel.setData('reading', { page: pos!.page + 1, total: pages.length, headings: entries.map(e => `${e.name} · ${p.heading}`), bodies: p.bodies } satisfies Reading);
+    if (d) scene.updateTextState?.();
   };
-  decisionButton(scene, 392, 601, 230, '← Previous', 'route-waymark-reader-previous', () => show(-1));
-  decisionButton(scene, 880, 601, 230, 'Next →', 'route-waymark-reader-next', () => show(1));
+  for (const [x, d, lbl, slug] of [[392, -1, '← Previous', 'previous'], [880, 1, 'Next →', 'next']] as const) {
+    decisionButton(scene, x, 601, 230, lbl, `route-waymark-reader-${slug}`, () => show(d));
+  }
   panel.setData('turnRulesPage', show); show(0);
 }
 
@@ -131,57 +115,50 @@ export function renderSceneWaymarkDrawer(scene: WaymarkSceneHost, view: SceneWay
 }
 
 function renderDrawer(scene: WaymarkSceneHost, view: SceneWaymarkDrawerView) {
-  scene.add.rectangle(640, 360, 1280, 720, 0x020409, 0.88).setInteractive();
-  scene.add.rectangle(640, 384, 1060, 618, 0x0b121d, 1)
-    .setStrokeStyle(1, 0x8874a9, 0.7).setName('route-waymark-drawer-panel');
-  const frame = { left: 110, top: 75, right: 1170 };
-  text(scene, 148, 110, 'Found Waymarks', 650, 30, '#ffe1a3').setFontStyle('bold');
-  text(scene, 148, 156, `${view.entries.length} Waymark${view.entries.length === 1 ? '' : 's'} carried this run`, 650, 18, '#abc4d4');
-  const [, back] = decisionButton(scene, 1068, 159, 152, 'Back', 'route-waymark-close-hit',
+  const empty = !view.entries.length, cy = empty ? 344 : 380, h = empty ? 328 : 622, top = cy - h / 2;
+  box(scene, 640, 360, 1280, 720, 0x020409, 0.93).setInteractive();
+  box(scene, 640, cy, 1060, h, 0x09121d).setRounded(12).setStrokeStyle(1.5, 0xc9b079, 0.76).setName('route-waymark-drawer-panel');
+  box(scene, 640, cy, 1044, h - 16, 0, 0).setRounded(9).setStrokeStyle(1, 0xdcc084, 0.24);
+  text(scene, 148, top + 28, 'Found Waymarks', 650, 30, '#ffe1a3').setFontStyle('bold');
+  text(scene, 148, top + 72, `${view.entries.length} Waymark${view.entries.length === 1 ? '' : 's'} carried this run`, 650, 18, '#abc4d4');
+  const [, back] = decisionButton(scene, 1068, top + 58, 152, 'Back', 'route-waymark-close-hit',
     () => { if (!blocked(scene)) view.onClose(); });
-  bindChoiceHint(scene, back, mode => mode === 'pointer' ? 'Back'
-    : `Back · ${mode === 'controller' ? 'B' : controlBindingLabel('back')}`);
-  if (!view.entries.length) { text(scene, 200, 260, 'No Waymarks found yet. Discover them along your route.', 820, 22); return; }
-  const columns = 3, visibleRows = 2, tileW = 252, tileH = 80;
-  const startX = frame.left + 64, startY = frame.top + 128;
-  const totalRows = Math.ceil(view.entries.length / columns), maxScrollRows = Math.max(0, totalRows - visibleRows);
-  const scrollRow = Phaser.Math.Clamp(Math.round(view.scrollRow), 0, maxScrollRows);
-  view.entries.slice(scrollRow * columns, (scrollRow + visibleRows) * columns).forEach((entry, index) => {
-    const x = startX + index % columns * 272, y = startY + Math.floor(index / columns) * 88;
-    const selected = view.selected?.id === entry.id;
-    scene.add.rectangle(x + tileW / 2, y + tileH / 2, tileW, tileH, selected ? 0x18303b : 0x0b1520, 1)
-      .setStrokeStyle(selected ? 3 : 1, selected ? entry.accent : 0x38505e, 1)
+  bindChoiceHint(scene, back, m => m === 'pointer' ? 'Back' : `Back · ${m === 'controller' ? 'B' : controlBindingLabel('back')}`);
+  if (empty) {
+    scene.add.circle(640, 326, 22, 0x10202e, 0.9).setStrokeStyle(1.5, 0xc9a6ff, 0.6);
+    text(scene, 640, 372, 'No Waymarks found yet. Discover them along your route.', 820, 22).setOrigin(0.5, 0).setAlign('center');
+    return;
+  }
+  const cols = 3, vis = 2, tileW = 252, startX = 174, startY = 203;
+  const rows = Math.ceil(view.entries.length / cols), maxRow = Math.max(0, rows - vis);
+  const row = Phaser.Math.Clamp(Math.round(view.scrollRow), 0, maxRow);
+  view.entries.slice(row * cols, (row + vis) * cols).forEach((entry, i) => {
+    const x = startX + i % cols * 272, y = startY + Math.floor(i / cols) * 88, sel = view.selected?.id === entry.id;
+    scene.add.rectangle(x + tileW / 2, y + 40, tileW, 80, sel ? 0x18303b : 0x0c1723, 1)
+      .setRounded(8).setStrokeStyle(sel ? 2.5 : 1.2, sel ? entry.accent : 0x3b5362, 1)
       .setName(`route-waymark-tile-${entry.id}`).setInteractive({ useHandCursor: true })
       .on('pointerdown', () => { if (!blocked(scene)) view.onSelect(entry.id); });
-    art(scene, entry, x + 35, y + 40, 56);
-    decisionExcerpt(text(scene, x + 72, y + 14, entry.name, tileW - 84, 18, '#ffe1a3').setFontStyle('bold')
-      .setName('route-waymark-tile-name'), 50);
-    if (view.pinned?.id === entry.id) text(scene, x + 10, y + 2, '●', 24, 16, '#ffc9f5');
+    art(scene, entry, x + 36, y + 40, 54);
+    const nm = decisionExcerpt(text(scene, x + 74, y + 8, entry.name, 166, 18, '#ffe1a3').setFontStyle('bold').setName('route-waymark-tile-name'), 22);
+    if (entry.tileMeta && nm.getBounds().bottom <= y + 40) decisionExcerpt(text(scene, x + 74, y + 44, entry.tileMeta, 166, 18, '#9cb6c6'), 20);
+    if (view.pinned?.id === entry.id) scene.add.circle(x + 14, y + 14, 5, 0xffc9f5, 0.96).setStrokeStyle(1.5, 0x0c1723, 1);
   });
-  if (maxScrollRows > 0) {
-    for (const [delta, y, label] of [[-1, 232, '↑ Earlier'], [1, 342, 'Later ↓']] as const) {
-      const enabled = delta < 0 ? scrollRow > 0 : scrollRow < maxScrollRows;
-      const [hit, caption] = decisionButton(scene, 1052, y, 128, label,
-        `route-waymark-shelf-${delta < 0 ? 'previous' : 'next'}`, () => {
-          if (enabled && !blocked(scene)) view.onScroll(delta);
-        });
-      hit.setData('enabled', enabled);
+  if (maxRow > 0) {
+    for (const [d, y, lbl, slug] of [[-1, 232, '↑ Earlier', 'previous'], [1, 342, 'Later ↓', 'next']] as const) {
+      const on = d < 0 ? row > 0 : row < maxRow;
+      decisionButton(scene, 1052, y, 128, lbl, `route-waymark-shelf-${slug}`, () => { if (on && !blocked(scene)) view.onScroll(d); })[0].setData('enabled', on);
     }
-    text(scene, 1052, 287, `${scrollRow * columns + 1}–${Math.min(view.entries.length, (scrollRow + visibleRows) * columns)} / ${view.entries.length}`,
+    text(scene, 1052, 287, `${row * cols + 1}–${Math.min(view.entries.length, (row + vis) * cols)} / ${view.entries.length}`,
       144, 18, '#abc4d4').setOrigin(0.5).setName('route-waymark-shelf-position');
-    // The generated frame adds 58px of end caps; keep those inside the shelf.
-    const shelfH = visibleRows * 88 - 8, trackH = shelfH - 58;
-    const trackX = frame.right - 38, trackY = startY + shelfH / 2;
-    const thumbH = Math.max(34, trackH * (visibleRows / totalRows));
-    const thumbY = trackY - trackH / 2 + thumbH / 2 + scrollRow / maxScrollRows * (trackH - thumbH);
-    addRouteWaymarkScrollRailFrame(scene, () => {}, trackX, trackY, trackH, thumbY, thumbH);
+    const shelfH = 168, trackH = 110, trackY = startY + shelfH / 2, thumbH = Math.max(34, trackH * (vis / rows));
+    addRouteWaymarkScrollRailFrame(scene, () => {}, 1132, trackY, trackH, trackY - trackH / 2 + thumbH / 2 + row / maxRow * (trackH - thumbH), thumbH);
   }
   const pin = view.pinned?.id === view.selected?.id;
-  decisionButton(scene, 926, 159, 112, pin ? 'Unpin' : 'Pin', 'route-waymark-pin-hit', () => { if (!blocked(scene)) view.onPin(); });
+  decisionButton(scene, 926, top + 58, 112, pin ? 'Unpin' : 'Pin', 'route-waymark-pin-hit', () => { if (!blocked(scene)) view.onPin(); });
   if (view.selected) renderSceneWaymarkReview(scene, { selected: view.selected, pinned: view.pinned, onPin: view.onPin });
   bindChoiceHint(scene, text(scene, 148, 650, '', 1020, 18, '#abc4d4').setName('route-waymark-reader-hints'),
-    mode => mode === 'pointer' ? 'Choose a Waymark to read · Pin one to compare'
-      : mode === 'controller' ? 'D-pad: choose · X: pin · LB / RB: rules · B: back'
+    m => m === 'pointer' ? 'Choose a Waymark to read · Pin one to compare'
+      : m === 'controller' ? 'D-pad: choose · X: pin · LB / RB: rules · B: back'
         : `${controlBindingLabel('previous')} / ${controlBindingLabel('next')}: choose · ${controlBindingLabel('roost')}: pin · PgUp / PgDn: rules · ${controlBindingLabel('back')}: back`);
 }
 
@@ -192,52 +169,44 @@ export function resetBattleWaymarks(scene: Phaser.Scene) { battles.delete(scene)
 
 export function battleWaymarkAction(scene: BattleWaymarkSceneHost, action: 'choose' | 'pin' | 'page', delta = 1) {
   if (blocked(scene)) return;
-  if (action === 'page') { changeWaymarkPage(scene, delta); return; }
-  const state = battles.get(scene);
-  if (!state?.entries.length) return;
-  if (action === 'pin') state.pinned = state.pinned === state.selected ? undefined : state.selected;
+  if (action === 'page') return changeWaymarkPage(scene, delta);
+  const st = battles.get(scene), n = st?.entries.length ?? 0;
+  if (!st || !n) return;
+  if (action === 'pin') st.pinned = st.pinned === st.selected ? undefined : st.selected;
   else {
-    const index = Math.max(0, state.entries.findIndex(entry => entry.id === state.selected));
-    state.selected = state.entries[(index + delta % state.entries.length + state.entries.length) % state.entries.length].id;
-    const row = Math.floor(state.entries.findIndex(entry => entry.id === state.selected) / 3);
-    scene.waymarkDrawerScroll = Phaser.Math.Clamp(scene.waymarkDrawerScroll, Math.max(0, row - 1), row);
+    const next = (Math.max(0, st.entries.findIndex(e => e.id === st.selected)) + delta % n + n) % n;
+    st.selected = st.entries[next].id;
+    const r = Math.floor(next / 3);
+    scene.waymarkDrawerScroll = Phaser.Math.Clamp(scene.waymarkDrawerScroll, Math.max(0, r - 1), r);
   }
   playUiSound('confirm'); scene.requestBattleRender();
 }
 
 export function battleWaymarkReading(scene: WaymarkSceneHost & { waymarkDrawerScroll: number }) {
-  const state = battles.get(scene);
-  if (!scene.waymarkDrawerOpen || !state) return undefined;
+  const st = battles.get(scene);
+  if (!scene.waymarkDrawerOpen || !st) return undefined;
   const entry = (id?: string) => {
-    const item = state.entries.find(entry => entry.id === id);
-    return item && { id: item.id, name: item.name, trigger: item.trigger,
-      family: item.family ?? '', rarity: item.rarity ?? '', source: item.source ?? '',
-      description: item.description, tags: item.tags,
-      effects: item.effects.map((text, index) => ({ order: index + 1, text, grammar: item.grammar?.[index] ?? '' })) };
+    const it = st.entries.find(e => e.id === id);
+    return it && { id: it.id, name: it.name, trigger: it.trigger, family: it.family ?? '', rarity: it.rarity ?? '',
+      source: it.source ?? '', description: it.description, tags: it.tags,
+      effects: it.effects.map((t, i) => ({ order: i + 1, text: t, grammar: it.grammar?.[i] ?? '' })) };
   };
-  return { open: true, count: state.entries.length,
-    scrollRow: scene.waymarkDrawerScroll,
-    selectedIndex: Math.max(0, state.entries.findIndex(entry => entry.id === state.selected)),
-    selected: entry(state.selected), pinned: entry(state.pinned),
-    comparing: Boolean(state.pinned && state.pinned !== state.selected),
+  return { open: true, count: st.entries.length, scrollRow: scene.waymarkDrawerScroll,
+    selectedIndex: Math.max(0, st.entries.findIndex(e => e.id === st.selected)),
+    selected: entry(st.selected), pinned: entry(st.pinned), comparing: Boolean(st.pinned && st.pinned !== st.selected),
     reading: readerPanel(scene)?.getData('reading'), renderer: { requested: true, loaded: true, failed: false },
     controls: { select: 'Arrow keys / Tab / pointer', pin: controlBindingLabel('roost'), pinController: 'X', close: controlBindingLabel('back') } };
 }
 
 export function renderBattleWaymarks(scene: BattleWaymarkSceneHost, entries: SceneWaymarkReviewEntry[], onClose: () => void) {
-  let state = battles.get(scene);
-  if (!state) { state = { entries }; battles.set(scene, state); }
-  state.entries = entries;
-  if (!entries.some(entry => entry.id === state!.selected)) state.selected = entries[0]?.id;
-  if (!entries.some(entry => entry.id === state!.pinned)) state.pinned = undefined;
-  renderSceneWaymarkDrawer(scene, { entries,
-    selected: entries.find(entry => entry.id === state!.selected),
-    pinned: entries.find(entry => entry.id === state!.pinned), scrollRow: scene.waymarkDrawerScroll,
-    onClose, onPin: () => battleWaymarkAction(scene, 'pin'),
-    onScroll: rows => scene.scrollWaymarkDrawer(rows),
-    onSelect: id => {
-      if (blocked(scene) || state!.selected === id) return;
-      state!.selected = id; playUiSound('confirm'); scene.requestBattleRender();
-    },
+  let st = battles.get(scene);
+  if (!st) battles.set(scene, st = { entries });
+  st.entries = entries;
+  if (!entries.some(e => e.id === st!.selected)) st.selected = entries[0]?.id;
+  if (!entries.some(e => e.id === st!.pinned)) st.pinned = undefined;
+  renderSceneWaymarkDrawer(scene, { entries, selected: entries.find(e => e.id === st!.selected),
+    pinned: entries.find(e => e.id === st!.pinned), scrollRow: scene.waymarkDrawerScroll,
+    onClose, onPin: () => battleWaymarkAction(scene, 'pin'), onScroll: r => scene.scrollWaymarkDrawer(r),
+    onSelect: id => { if (!blocked(scene) && st!.selected !== id) { st!.selected = id; playUiSound('confirm'); scene.requestBattleRender(); } },
   }, scene.root);
 }

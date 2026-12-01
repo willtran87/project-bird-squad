@@ -182,15 +182,24 @@ export function addRouteGlyph(scene: Phaser.Scene, type: string, x: number, y: n
  * px tall, no wider than `maxWidth` (the numeral alone when space is short).
  * Returns undefined for cards that carry no mark (Snags).
  */
+let tarotProbeCtx: CanvasRenderingContext2D | null | undefined;
+const tarotWidthCache = new Map<string, number>();
+
 export function addTarotMark(scene: Phaser.Scene, cardId: string, x: number, y: number, height: number, maxWidth = 200) {
   const mark = tarotMark(cardId);
   if (!mark) return undefined;
   const color = TAROT_COLORS[mark.suit];
-  const font = `bold ${Math.round(height * 0.62)}px ${UI_DISPLAY_FONT}`;
-  const probe = document.createElement('canvas').getContext('2d');
-  if (!probe) return undefined;
-  probe.font = font;
-  const textW = Math.ceil(probe.measureText(mark.numeral).width);
+  const fontPx = Math.round(height * 0.62);
+  const font = `bold ${fontPx}px ${UI_DISPLAY_FONT}`;
+  const wKey = `${fontPx}:${mark.numeral}`;
+  let textW = tarotWidthCache.get(wKey);
+  if (textW === undefined) {
+    tarotProbeCtx ??= document.createElement('canvas').getContext('2d');
+    if (!tarotProbeCtx) return undefined;
+    tarotProbeCtx.font = font;
+    textW = Math.ceil(tarotProbeCtx.measureText(mark.numeral).width);
+    tarotWidthCache.set(wKey, textW);
+  }
   const pad = height * 0.32, sigil = height * 0.72, gap = height * 0.18;
   const withSigil = pad * 2 + sigil + gap + textW <= maxWidth;
   const width = Math.min(maxWidth, Math.ceil(withSigil ? pad * 2 + sigil + gap + textW : pad * 2 + textW));

@@ -272,7 +272,7 @@ export class BattleScene extends Phaser.Scene implements FlywaySceneHost, Battle
   combatAnimationPending = false;
   private playerCardFxBaseline?: Set<Phaser.GameObjects.GameObject>;
   private playerCardFxLastRetired = 0;
-  private combatEnemyTurnBeat: EnemyTurnBeat = 'idle';
+  combatEnemyTurnBeat: EnemyTurnBeat = 'idle';
   private combatEnemyTurnMove = '';
   private combatEnemyTurnBeatStartedAtMs = 0;
   combatEnemyTurnBeatDurationMs = 0;
@@ -3416,6 +3416,7 @@ private playBattleIntro(onComplete?: () => void) {
 
     void withRuntimeLoadTimeout(loadCombatFxAssetsModule(), 'Essential combat FX')
       .then((module) => {
+        if (!this.sys.settings.active) return;
         const { essentialCombatFxImageAssets, combatFxSpritesheetAssets } = module;
         this.combatFxModule = module;
         module.initEnemyTurnAcceleration(this, () => this.refreshBeatProgressBadge());
@@ -3433,6 +3434,7 @@ private playBattleIntro(onComplete?: () => void) {
     this.combatOptionalFxAssetsRequested = true;
     void withRuntimeLoadTimeout(loadCombatFxAssetsModule(), 'Optional combat FX')
       .then(({ optionalCombatFxImageAssets }) => {
+        if (!this.sys.settings.active) return;
         this.queueCombatFxAssetBatch(optionalCombatFxImageAssets, [], onReady);
       })
       .catch((error) => {
@@ -3449,6 +3451,7 @@ private playBattleIntro(onComplete?: () => void) {
     this.combatEnemyTurnFxAssetsRequested = true;
     void withRuntimeLoadTimeout(loadCombatFxAssetsModule(), 'Enemy-turn combat FX')
       .then(({ enemyTurnCombatFxImageAssets }) => {
+        if (!this.sys.settings.active) return;
         this.queueCombatFxAssetBatch(enemyTurnCombatFxImageAssets, [], onReady);
       })
       .catch((error) => {
@@ -3465,6 +3468,7 @@ private playBattleIntro(onComplete?: () => void) {
     this.combatOutcomeFxAssetsRequested = true;
     void withRuntimeLoadTimeout(loadCombatFxAssetsModule(), 'Outcome combat FX')
       .then(({ outcomeCombatFxImageAssets }) => {
+        if (!this.sys.settings.active) return;
         this.queueCombatFxAssetBatch(outcomeCombatFxImageAssets, [], onReady);
       })
       .catch((error) => {
@@ -3570,20 +3574,20 @@ private playBattleIntro(onComplete?: () => void) {
   }
 
   private enemyTextureVisibleBounds(key: string): TextureVisibleBounds {
-    const cached = this.enemyTextureBoundsCache.get(key);
+    const cached = sharedEnemyTextureBoundsCache.get(key) ?? this.enemyTextureBoundsCache.get(key);
     if (cached) return cached;
 
     const src = this.textures.get(key).getSourceImage() as CanvasImageSource & { width?: number; height?: number };
-    const width = Math.max(1, Number(src.width ?? 1));
-    const height = Math.max(1, Number(src.height ?? 1));
+    const srcW = Math.max(1, Number(src.width ?? 1));
+    const srcH = Math.max(1, Number(src.height ?? 1));
+    const width = Math.min(srcW, 192);
+    const height = Math.max(1, Math.round((srcH * width) / srcW));
     let bounds: TextureVisibleBounds = { left: 0, right: 1, top: 0, bottom: 1 };
 
     try {
-      const canvas = document.createElement('canvas');
-      canvas.width = width;
-      canvas.height = height;
-      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      const ctx = ensureEnemyBoundsContext(width, height);
       if (ctx) {
+        ctx.clearRect(0, 0, width, height);
         ctx.drawImage(src, 0, 0, width, height);
         const alpha = ctx.getImageData(0, 0, width, height).data;
         let minX = width;
@@ -3594,10 +3598,10 @@ private playBattleIntro(onComplete?: () => void) {
         for (let y = 0; y < height; y += 1) {
           for (let x = 0; x < width; x += 1) {
             if (alpha[(y * width + x) * 4 + 3] <= alphaThreshold) continue;
-            minX = Math.min(minX, x);
-            minY = Math.min(minY, y);
-            maxX = Math.max(maxX, x);
-            maxY = Math.max(maxY, y);
+            if (x < minX) minX = x;
+            if (y < minY) minY = y;
+            if (x > maxX) maxX = x;
+            if (y > maxY) maxY = y;
           }
         }
         if (maxX >= minX && maxY >= minY) {
@@ -3613,6 +3617,7 @@ private playBattleIntro(onComplete?: () => void) {
       // Fall back to the full texture box if pixel reads are unavailable.
     }
 
+    sharedEnemyTextureBoundsCache.set(key, bounds);
     this.enemyTextureBoundsCache.set(key, bounds);
     return bounds;
   }
@@ -8287,8 +8292,25 @@ private playBattleIntro(onComplete?: () => void) {
     return this.enemyDamageProjection(this.enemies, this.flock, false, enemy.id).total;
   }
 
-  private incomingFlockDamagePreview() {
-    return this.enemyDamageProjection(this.enemies, this.flock, !this.combatAnimationPending);
+  private incomingPreviewCache?: { key: string; value: ReturnType<BattleScene['enemyDamageProjection']> };
+
+  incomingFlockDamagePreview() {
+    const f = this.flock;
+    const roost = !this.combatAnimationPending;
+    let key = `${roost ? 1 : 0}|${this.turn}|${this.cardsPlayedThisTurn}|${this.zeroCostThisTurn}|${this.firstAttackThisTurn ? 1 : 0}|${this.runDifficulty}|${this.runLeaderId}|${this.markFirstOpenSkyConsumed ? 1 : 0}|${this.routeMarks.join(',')}|${this.markFiredThisTurn.size}|${this.leaderSignatureUsed.size}|${this.flyway?.relic ?? ''}|${this.flyway?.condition ?? ''}|${f.hp},${f.maxHp},${f.block},${f.weak},${f.exposed ? 1 : 0},${f.molt ? 1 : 0},${f.openSkyGuard},${f.openSkyReduction},${f.flow},${f.flowMax}|`;
+    for (let i = 0; i < this.hand.length; i += 1) {
+      const c = this.hand[i];
+      key += `${c.id}:${c.upgraded ? 1 : 0}:${c.preenBranch ?? ''},`;
+    }
+    key += '|';
+    for (let i = 0; i < this.enemies.length; i += 1) {
+      const e = this.enemies[i];
+      key += `${e.id}:${e.hp}:${e.maxHp}:${e.block}:${e.weak}:${e.hitThisTurn ? 1 : 0}:${e.phase}:${e.intentIndex}:${e.nextAttackBonus}:${e.damageBonus}:${e.solo ? 1 : 0}:${e.flywayBroken ? 1 : 0},`;
+    }
+    if (this.incomingPreviewCache?.key === key) return this.incomingPreviewCache.value;
+    const value = this.enemyDamageProjection(this.enemies, this.flock, roost);
+    this.incomingPreviewCache = { key, value };
+    return value;
   }
 
   private incomingNextAttackDamage(enemies = this.enemies, flock = this.flock) {
@@ -9477,4 +9499,15 @@ private playBattleIntro(onComplete?: () => void) {
   private flockStatRows() {
     return buildFlockStatRows(this.allDeckCards(), this.flock.maxHp, this.nextTurnEnergyBonus, this.flock.openSkyGuard);
   }
+}
+
+const sharedEnemyTextureBoundsCache = new Map<string, TextureVisibleBounds>();
+let enemyBoundsCanvas: HTMLCanvasElement | undefined;
+let enemyBoundsCtx: CanvasRenderingContext2D | null | undefined;
+function ensureEnemyBoundsContext(width: number, height: number) {
+  enemyBoundsCanvas ??= document.createElement('canvas');
+  if (enemyBoundsCanvas.width !== width) enemyBoundsCanvas.width = width;
+  if (enemyBoundsCanvas.height !== height) enemyBoundsCanvas.height = height;
+  enemyBoundsCtx ??= enemyBoundsCanvas.getContext('2d', { willReadFrequently: true });
+  return enemyBoundsCtx;
 }

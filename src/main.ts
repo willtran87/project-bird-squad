@@ -19,8 +19,6 @@ import { RouteScene } from './scenes/route-scene';
 import { BattleSceneLoader, ensureBattleScene } from './scenes/battle-scene-loader';
 import { showKwTooltip } from './game/shared/ui-helpers';
 
-export * from './game/shared/runtime-bridge';
-
 declare global {
   interface Window {
     render_game_to_text?: () => string;

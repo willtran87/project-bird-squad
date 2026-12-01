@@ -6,7 +6,7 @@ const failedModules = new Set<string>();
 // Resume hover selection only after a fresh pointer movement outside the dialog.
 export let recoveryPointerBlocked = false;
 addEventListener('pointermove', () => {
-  if (!document.getElementById('update-recovery')) recoveryPointerBlocked = false;
+  if (recoveryPointerBlocked && !document.getElementById('update-recovery')) recoveryPointerBlocked = false;
 });
 addEventListener('error', event => {
   const link = event.target;

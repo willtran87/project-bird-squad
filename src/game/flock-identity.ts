@@ -84,7 +84,11 @@ export function installIdentity(scene: Scene, blocked: () => boolean, openCall: 
     const perfHost = scene as LivingPerformancesSceneHost;
     void import('./living-performances').then(module => { if (alive) performances = module.installLivingPerformances(perfHost); }).catch(() => {});
   }
-  const update = () => {
+  let cachedRect: DOMRect | undefined;
+  const clearCachedRect = () => { cachedRect = undefined; };
+  window.addEventListener('resize', clearCachedRect);
+  scene.scale?.on('resize', clearCachedRect);
+  const update = (passedRect?: DOMRect) => {
     const now = performance.now(), dt = Math.min(500, now - last); last = now;
     const enemies = scene.enemies ?? [];
     const paused = scene.sys.isPaused() || !scene.sys.isActive() || document.hidden || Boolean(scene.pauseOverlayOpen) || Boolean(scene.settingsOverlayOpen);
@@ -124,7 +128,8 @@ export function installIdentity(scene: Scene, blocked: () => boolean, openCall: 
     fight.hidden = hidden || !phase || !!scene.selectedInstanceId || !!focus || Boolean(scene.combatAnimationPending)
       || !!resolving;
     if (hidden || !scene.game?.canvas || !scene.flightCombat || !scene.flyway) { scene.combatReading = undefined; return; }
-    const r = scene.game.canvas.getBoundingClientRect(), scale = r.width / 1280;
+    const r = passedRect ?? ((cachedRect && cachedRect.width > 0) ? cachedRect : (cachedRect = scene.game.canvas.getBoundingClientRect()));
+    const scale = r.width / 1280;
     Object.assign(fight.style, { left: `${r.left + 370 * scale}px`, top: `${r.top + 372 * scale}px`, width: `${625 * scale}px`, fontSize: `${Math.max(12, 16 * scale)}px`, borderLeft: `4px solid ${phase?.phase === 3 ? '#90d4b5' : '#edba72'}` });
     const phaseText = phase ? `${phase.name} · ${phase.text}` : '';
     if (fight.textContent !== phaseText) fight.textContent = phaseText;
@@ -219,6 +224,8 @@ export function installIdentity(scene: Scene, blocked: () => boolean, openCall: 
     deferred.clear(); performances?.destroy();
     callButton.remove(); sequence.remove(); fight.remove();
     delete scene.motionFocus; delete scene.motionPayoff; delete scene.combatReading; delete scene.lastFlockCard; delete scene.flockCombination;
+    window.removeEventListener('resize', clearCachedRect);
+    scene.scale?.off('resize', clearCachedRect);
     window.removeEventListener('keydown', key, true);
     scene.events.off('flyway-call', onCall); scene.events.off('flyway-combination', onCombo); scene.events.off('flyway-card', onCard);
   };

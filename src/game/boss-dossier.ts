@@ -777,15 +777,24 @@ export function renderOutcomeFlightDetails(
     onClose: () => void;
   }
 ) {
-  root.add(scene.add.rectangle(640, 360, 1280, 720, 0x020409, 0.94)
+  root.add(scene.add.rectangle(640, 360, 1280, 720, 0x020409, 0.95)
     .setInteractive()
     .setName('run-flight-details-blocker'));
-  root.add(scene.add.rectangle(640, 360, 1120, 620, 0x08111c, 0.99)
-    .setStrokeStyle(3, 0x8df4ff, 0.72)
+  root.add(scene.add.rectangle(640, 360, 1140, 648, 0x08111c, 0.99)
+    .setRounded(12)
+    .setStrokeStyle(1.6, 0xc9b079, 0.78)
     .setName('run-flight-details-panel'));
-  root.add(scene.add.rectangle(640, 89, 1060, 84, 0x0d1a29, 0.98)
-    .setStrokeStyle(1, 0xe8b830, 0.58));
-  root.add(scene.add.text(118, 61, options.title, {
+  const trim = scene.add.graphics();
+  trim.lineStyle(1, 0xdcc084, 0.24).strokeRoundedRect(78, 44, 1124, 632, 9);
+  trim.lineStyle(1.6, 0xf2d398, 0.76);
+  for (const [bx, by, sx, sy] of [[85, 51, 1, 1], [1195, 51, -1, 1], [85, 669, 1, -1], [1195, 669, -1, -1]] as const) {
+    trim.lineBetween(bx, by, bx + sx * 16, by).lineBetween(bx, by, bx, by + sy * 16);
+  }
+  trim.fillStyle(0xf2d398, 0.95).fillTriangle(640, 39, 646, 44, 640, 49).fillTriangle(640, 39, 634, 44, 640, 49);
+  trim.fillStyle(0x0c1826, 0.94).lineStyle(1.2, 0xc9b079, 0.36)
+    .fillRoundedRect(104, 138, 1072, 380, 10).strokeRoundedRect(104, 138, 1072, 380, 10);
+  root.add(trim);
+  root.add(scene.add.text(114, 58, options.title, {
     fontFamily: TOKEN_DISPLAY_FONT,
     fontSize: '32px',
     fontStyle: options.boldStyle,
@@ -793,7 +802,7 @@ export function renderOutcomeFlightDetails(
     stroke: '#020409',
     strokeThickness: 4,
   }).setName('run-flight-details-title'));
-  const subtitle = fitTextExcerpt(scene.add.text(120, 101, '', {
+  const subtitle = fitTextExcerpt(scene.add.text(116, 100, '', {
     fontFamily: options.fontFamily,
     fontSize: '19px',
     fontStyle: options.boldStyle,
@@ -877,7 +886,7 @@ export function renderOutcomeFlightDetails(
   }).setName('run-flight-details-input-hint'));
   if (options.onCopy) {
     const copyX = 834;
-    const copyY = 640;
+    const copyY = 632;
     const copyWidth = 238;
     const copyLabel = options.copyStatus === 'copied'
       ? 'Flight Link Copied'
@@ -891,6 +900,7 @@ export function renderOutcomeFlightDetails(
     root.add(copyHit);
     if (options.focused && options.focusedAction === 'copy') {
       root.add(scene.add.rectangle(copyX, copyY, copyWidth + 10, 64, 0x06151b, 0.03)
+        .setRounded(9)
         .setStrokeStyle(3, 0x8df4ff, 0.98)
         .setName('run-flight-details-input-focus-ring')
         .setData('action', 'copy'));
@@ -898,13 +908,14 @@ export function renderOutcomeFlightDetails(
     root.add(copyHit.getData('labelObject').setName('run-flight-details-copy-label'));
   }
   const closeX = 1082;
-  const closeY = 640;
+  const closeY = 632;
   const closeWidth = 190;
   const closeHit = quietButton(scene, { x: closeX, y: closeY, width: closeWidth, label: 'Close Review',
     name: 'run-flight-details-close-hit', onActivate: options.onClose }).setData('label', 'Close Flight Details');
   root.add(closeHit);
   if (options.focused && (!hasCopy || options.focusedAction !== 'copy')) {
     root.add(scene.add.rectangle(closeX, closeY, closeWidth + 10, 64, 0x06151b, 0.03)
+      .setRounded(9)
       .setStrokeStyle(3, 0x8df4ff, 0.98)
       .setName('run-flight-details-input-focus-ring')
       .setData('action', 'close'));

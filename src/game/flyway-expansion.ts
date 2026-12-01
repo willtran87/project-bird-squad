@@ -79,23 +79,31 @@ export function installFlyway(raw: FlywaySceneHost) {
   let dialog: HTMLDialogElement | undefined;
   let page: Page = 'flight';
   let pendingPreen: { card: PreenCandidateCard; accept: (branch: PreenBranch) => void; isCurrent: () => boolean } | undefined;
-  let frame = 0, polling = false, refreshTimer: number | undefined, lastPad = new Set<number>();
+  let frame = 0, polling = false, refreshTimer: number | undefined, lastPad = 0;
+  let cachedCanvasRect: DOMRect | undefined;
   const pressedButtons = () => {
-    const pad = [...(navigator.getGamepads?.() ?? [])].find(Boolean);
-    const pressed = new Set<number>();
-    pad?.buttons.forEach((entry, index) => { if (entry.pressed) pressed.add(index); });
-    return pressed;
+    const pads = navigator.getGamepads?.();
+    if (!pads) return 0;
+    for (let p = 0; p < pads.length; p += 1) {
+      const pad = pads[p];
+      if (!pad) continue;
+      let mask = 0;
+      const buttons = pad.buttons;
+      for (let i = 0; i < buttons.length && i < 31; i += 1) if (buttons[i]?.pressed) mask |= 1 << i;
+      return mask;
+    }
+    return 0;
   };
   let previousFocus: HTMLElement | null = null;
-  const launch = button(scene.scene.key === 'MenuScene' ? 'Flight Stories · J' : 'Flyway · J', () => open());
+  const launch = button(scene.scene.key === 'MenuScene' ? 'Flight Stories' : 'Flyway · J', () => open());
   launch.className = 'flyway-launch'; launch.id = 'flyway-launch';
   const shortcutCode = () => Object.values(controlBindingsSnapshot()).includes('KeyJ') ? 'F8' : 'KeyJ';
-  document.body.append(launch);
+  if (!scene.sys.isSleeping()) document.body.append(launch);
   const position = () => {
-    identityHud?.update();
     const canvas = scene.game?.canvas;
-    if (!canvas) return;
-    const rect = canvas.getBoundingClientRect();
+    if (!canvas) { identityHud?.update(); return; }
+    const rect = (cachedCanvasRect && cachedCanvasRect.width > 0) ? cachedCanvasRect : (cachedCanvasRect = canvas.getBoundingClientRect());
+    identityHud?.update(rect);
     const battle = scene.scene.key === 'BattleScene';
     const outcome = battle && (scene.mode === 'runComplete' || scene.mode === 'defeat');
     const menu = scene.scene.key === 'MenuScene';
@@ -124,7 +132,7 @@ export function installFlyway(raw: FlywaySceneHost) {
     const accessible = `Open Flyway journal, Leader call and Flight Stories. Keyboard ${key}; controller View or Select.`;
     if (launch.getAttribute('aria-label') !== accessible) launch.setAttribute('aria-label', accessible);
     const label = menu ? 'Flight Stories' : scene.runState?.flyway?.restored.includes(1) && !scene.runState.flyway.capstone ? 'Canal gift' : scene.runState?.mapIndex === 0 && !scene.runState.flyway?.rooftopPlan ? 'Strategy' : 'Flyway';
-    let caption = `${label}${shortcut}`;
+    let caption = menu ? label : `${label}${shortcut}`;
     const hidden = Boolean(isBusy(scene) || !scene.sys.isActive() || scene.routeCheckpointIndicator?.active
       || scene.mode && scene.mode !== 'battle' && !['runComplete', 'defeat'].includes(scene.mode));
     if (launch.hidden !== hidden) launch.hidden = hidden;
@@ -143,10 +151,10 @@ export function installFlyway(raw: FlywaySceneHost) {
     }
   };
   position();
-  const resize = () => position(); window.addEventListener('resize', resize);
+  const resize = () => { cachedCanvasRect = undefined; position(); }; window.addEventListener('resize', resize);
   // Phaser can apply its canvas size after the window resize event. Anchor DOM
   // controls to the completed canvas layout rather than the next polling tick.
-  const canvasResize = new ResizeObserver(position);
+  const canvasResize = new ResizeObserver(() => { cachedCanvasRect = undefined; position(); });
   function close() {
     if (!dialog) return;
     dialog.close(); dialog.remove(); dialog = undefined; pendingPreen = undefined;
@@ -429,7 +437,7 @@ export function installFlyway(raw: FlywaySceneHost) {
   const poll = () => {
     if (!alive || !polling) return;
     const pressed = pressedButtons();
-    const hit = (id: number) => pressed.has(id) && !lastPad.has(id);
+    const hit = (id: number) => Boolean((pressed & (1 << id)) && !(lastPad & (1 << id)));
     if (!dialog && hit(8) && scene.sys.isActive() && !isBusy(scene)) open(scene.scene.key==='BattleScene'&&scene.mode==='battle'?'call':undefined);
     else if (dialog) {
       if (hit(1)) close();

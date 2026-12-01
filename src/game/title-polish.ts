@@ -82,12 +82,16 @@ function bindGamePainters(game: Phaser.Game) {
     ctx.stroke();
     mark();
   });
+  let scanCanvas: HTMLCanvasElement | undefined;
+  let scanCtx: CanvasRenderingContext2D | null | undefined;
   game.events.on('scan-lit-windows', (src: CanvasImageSource | undefined, found: Array<[number, number, number]>) => {
     if (!src) return;
     try {
-      const canvas = Object.assign(document.createElement('canvas'), { width: 128, height: 72 });
-      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      scanCanvas ??= Object.assign(document.createElement('canvas'), { width: 128, height: 72 });
+      scanCtx ??= scanCanvas.getContext('2d', { willReadFrequently: true });
+      const ctx = scanCtx;
       if (!ctx) return;
+      ctx.clearRect(0, 0, 128, 72);
       ctx.drawImage(src, 0, 0, 128, 72);
       const { data } = ctx.getImageData(0, 0, 128, 72);
       const w = (x: number, y: number) => {
@@ -112,19 +116,21 @@ export function dressScenePolish(scene: Phaser.Scene) {
     scene.data?.set('wing-trail-bound', true);
     const armedBtns: Phaser.GameObjects.Rectangle[] = [];
     const onBtn = (hit: Phaser.GameObjects.Rectangle) => { armedBtns.push(hit); };
-    const armLayer = scene.add.graphics().setDepth(9999).setName('armed-button-halo');
+    let armLayer = scene.add.graphics().setDepth(9999).setName('armed-button-halo');
     let nextAirAt = wallNow() + 14000;
     const AIR_CUES = ['rooftopAir', 'canalAir', 'spireAir', 'roostAir'] as const;
     eachFrame(scene, () => {
+      if (!armLayer.active) armLayer = scene.add.graphics().setDepth(9999).setName('armed-button-halo');
       armLayer.clear();
-      if (motion() === 'lean') return;
+      const mode = motion();
+      if (mode === 'lean') return;
       const nowW = wallNow();
-      if (nowW >= nextAirAt && !scene.time.paused) {
+      if (scene.scene.key !== 'BattleScene' && nowW >= nextAirAt && !scene.time.paused) {
         nextAirAt = nowW + 13000 + Math.floor(Math.random() * 6000);
         const idx = scene.scene.key === 'MenuScene' ? 0 : ((scene as unknown as { runState?: { mapIndex?: number } }).runState?.mapIndex ?? 0);
         birdAudio.play(AIR_CUES[idx] ?? 'rooftopAir', 0.85);
       }
-      const pulse = motion() === 'full' ? 0.5 + 0.5 * Math.sin(wallNow() * 0.007) : 0.6;
+      const pulse = mode === 'full' ? 0.5 + 0.5 * Math.sin(nowW * 0.007) : 0.6;
       for (let i = armedBtns.length - 1; i >= 0; i -= 1) {
         const hit = armedBtns[i];
         if (!hit.active) { armedBtns.splice(i, 1); continue; }
@@ -135,6 +141,8 @@ export function dressScenePolish(scene: Phaser.Scene) {
           armLayer.lineBetween(cx, cy, cx + sx * 7, cy).lineBetween(cx, cy, cx, cy + sy * 7);
         }
       }
+      const sysState = scene as unknown as { pauseOverlayOpen?: boolean; settingsOverlayOpen?: boolean; settingsOverlay?: { active?: boolean } };
+      if (!sysState.pauseOverlayOpen && !sysState.settingsOverlayOpen && !sysState.settingsOverlay?.active) return;
       const captureAct = String(scene.registry.get(controlCaptureRegistryKey(scene)) ?? '');
       const ptr = scene.input?.activePointer;
       const visitSys = (obj: Phaser.GameObjects.GameObject, depth: number) => {
@@ -144,10 +152,7 @@ export function dressScenePolish(scene: Phaser.Scene) {
           const dIdx = (scene as unknown as { runState?: { mapIndex?: number } }).runState?.mapIndex ?? 0;
           const dc = ([0x8abed8, 0xf0b865, 0x8df4ff, 0xffe094] as const)[dIdx] ?? 0xd8bc77;
           armLayer.fillStyle(dc, 0.72).fillRect(450, 92, 380, 2);
-          armLayer.fillStyle(dc, 0.92).fillPoints([
-            new Phaser.Math.Vector2(640, 86), new Phaser.Math.Vector2(647, 93),
-            new Phaser.Math.Vector2(640, 100), new Phaser.Math.Vector2(633, 93),
-          ], true);
+          armLayer.fillStyle(dc, 0.92).fillTriangle(640, 86, 647, 93, 640, 100).fillTriangle(640, 86, 633, 93, 640, 100);
           armLayer.lineStyle(1.4, 0xffe1a3, 0.24 + 0.22 * pulse).strokeRoundedRect(488, 414, 304, 48, 7);
         } else if (nm.startsWith('system-settings-') && nm.endsWith('-slider-hit')) {
           const sRect = obj as Phaser.GameObjects.Rectangle;
@@ -268,7 +273,7 @@ export function dressScenePolish(scene: Phaser.Scene) {
       bridge.fillStyle(0x0b1622, 0.96).fillCircle(826, 268, 13).lineStyle(1.5, 0xffe1a3, 0.85).strokeCircle(826, 268, 13)
         .lineBetween(821, 268, 831, 268).lineBetween(827, 264, 831, 268).lineBetween(827, 272, 831, 268)
         .lineStyle(1.2, 0x8df4ff, 0.36).strokeRoundedRect(838, 204, 286, 108, 6);
-      renderPose(bridge, () => (divider.visible ? undefined : { alpha: 0 }), 'bridge-vis');
+      renderPose(bridge, () => (divider.visible ? {} : { alpha: 0 }), 'bridge-vis');
     };
     const onCopy = () => {
       birdAudio.play('ui.confirm');
@@ -513,6 +518,7 @@ export function dressScenePolish(scene: Phaser.Scene) {
       if (existing) onCeremony(existing, 0xe8b830);
     }
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      scene.data?.remove('wing-trail-bound');
       scene.events.off('quiet-button', onBtn);
       scene.events.off('wing-trail', onTrail);
       scene.events.off('waymark-curio', onCurio);
@@ -539,10 +545,10 @@ export function dressScenePolish(scene: Phaser.Scene) {
       if (child.name === 'route-node-icon' && (st === 'selectable' || st === 'selected')) {
         const p = idx++ * 0.9, node = child as Phaser.GameObjects.GameObject & { x: number; y: number };
         renderPose(child, () => {
-          if (motion() !== 'full') return undefined;
+          if (motion() !== 'full') return {};
           const ptr = scene.input?.activePointer;
           const hov = Boolean(ptr && Math.hypot(ptr.worldX - node.x, ptr.worldY - node.y) < 38);
-          return { dy: Math.sin(sceneNow(scene) / 680 + p) * 1.8 - (hov ? 3.5 : 0), ...(hov ? { sx: 1.08, sy: 1.08 } : {}) };
+          return { dy: Math.sin(sceneNow(scene) / 680 + p) * 1.8 - (hov ? 3.5 : 0), ...(hov ? { scale: 1.08 } : {}) };
         }, 'float');
       }
     }
@@ -734,11 +740,11 @@ function dressDailyPolish(scene: Phaser.Scene) {
     if (!pImg) return;
     portraitTiltBound = true;
     renderPose(pImg, () => {
-      if (motion() !== 'full') return undefined;
+      if (motion() !== 'full') return {};
       const ptr = scene.input?.activePointer;
-      if (!ptr || Math.abs(ptr.worldX - pImg.x) > 84 || Math.abs(ptr.worldY - pImg.y) > 116) return undefined;
+      if (!ptr || Math.abs(ptr.worldX - pImg.x) > 84 || Math.abs(ptr.worldY - pImg.y) > 116) return {};
       const nx = (ptr.worldX - pImg.x) / 84;
-      return { dy: -3, sx: 1.025, sy: 1.025, rot: nx * 0.025 };
+      return { dy: -3, scale: 1.025, rot: nx * 0.025 };
     }, 'daily-tilt');
   });
 }
@@ -771,7 +777,7 @@ export function dressTitlePolish(scene: MenuScene) {
     if (!entry.unlocked) return;
     let hov = false;
     entry.rect.on('pointerover', () => { hov = true; }).on('pointerout', () => { hov = false; });
-    renderPose(entry.rect, () => (hov && motion() === 'full' ? { dy: -3 } : undefined), 'leader-hover');
+    renderPose(entry.rect, () => (hov && motion() === 'full' ? { dy: -3 } : {}), 'leader-hover');
   });
   const ornament = scene.add.graphics().setDepth(5).setName('title-leader-tarot-ornament');
   const halo = scene.add.graphics().setDepth(99).setName('title-focus-halo');

@@ -2,6 +2,8 @@ export const GAME_WIDTH = 1280;
 
 export const GAME_HEIGHT = 720;
 
+export const COMBAT_INTRO_MIN_DISMISS_MS = 600;
+
 export const HUD_MENU_PANEL = {
   w: 1060,
   h: 570,

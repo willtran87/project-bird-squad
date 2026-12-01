@@ -4325,10 +4325,24 @@ function folioReaderText(scene: Phaser.Scene, x: number, y: number, value: strin
     resolution: UI_TYPE.resolution, wordWrap: { width, useAdvancedWrap: true }, lineSpacing: 3 });
 }
 
+function profileModalFrame(scene: Phaser.Scene, cx: number, cy: number, w: number, h: number, name?: string) {
+  const l = cx - w / 2, r = cx + w / 2, t = cy - h / 2, b = cy + h / 2;
+  const surface = scene.add.rectangle(cx, cy, w, h, 0x08111b, 1)
+    .setRounded(12).setStrokeStyle(1.5, 0xc9b079, 0.76);
+  if (name) surface.setName(name);
+  const g = scene.add.graphics();
+  g.lineStyle(1, 0xdcc084, 0.24).strokeRoundedRect(l + 8, t + 8, w - 16, h - 16, 9);
+  g.lineStyle(1.6, 0xf2d398, 0.76);
+  for (const [bx, by, sx, sy] of [[l + 15, t + 15, 1, 1], [r - 15, t + 15, -1, 1], [l + 15, b - 15, 1, -1], [r - 15, b - 15, -1, -1]] as const) {
+    g.lineBetween(bx, by, bx + sx * 16, by).lineBetween(bx, by, bx, by + sy * 16);
+  }
+  g.fillStyle(0xf2d398, 0.95).fillTriangle(cx, t + 3, cx + 6, t + 8, cx, t + 13).fillTriangle(cx, t + 3, cx - 6, t + 8, cx, t + 13);
+  return surface;
+}
+
 function folioReaderShell(scene: Phaser.Scene, kind: string, title: string, deck: SavedDeckRecord, hint?: string) {
   scene.add.rectangle(640, 360, 1280, 720, 0x02050a, 0.94).setInteractive().setName(`profile-folio-${kind}-scrim`);
-  scene.add.rectangle(640, 360, 1160, 656, UI_FIELD.panel, 1)
-    .setStrokeStyle(1, UI_FIELD.cyan, 0.5).setName(`profile-folio-${kind}-frame`);
+  profileModalFrame(scene, 640, 360, 1160, 656, `profile-folio-${kind}-frame`);
   folioReaderText(scene, 92, 58, title, 1096, 32, UI_FIELD.warm).setName(`profile-folio-${kind}-title`);
   const name = folioReaderText(scene, 92, 102, `${deck.name} · Revision ${deck.revision}`, 1096);
   name.setName(`profile-folio-${kind}-deck-name`);
@@ -4342,7 +4356,7 @@ function folioReaderShell(scene: Phaser.Scene, kind: string, title: string, deck
 
 function folioEditorCurtain(scene: Phaser.Scene, title: string) {
   scene.add.rectangle(640, 360, 1280, 720, 0x02050a, 0.94).setInteractive().setName('profile-folio-editor-scrim');
-  scene.add.rectangle(640, 360, 920, document.getElementById('folio-editor-error') ? 450 : 330, UI_FIELD.panel, 1).setStrokeStyle(1, UI_FIELD.cyan, 0.6);
+  profileModalFrame(scene, 640, 360, 920, document.getElementById('folio-editor-error') ? 450 : 330);
   folioReaderText(scene, 640, 252, title, 824, UI_TYPE.title, UI_FIELD.warm).setOrigin(0.5, 0);
 }
 
@@ -4486,8 +4500,7 @@ function renderSavedDeckIdentity(
 
 function renderSavedDeckCodePrompt(scene: Phaser.Scene) {
   scene.add.rectangle(640, 360, 1280, 720, 0x02050a, 0.94).setInteractive().setName('profile-folio-import-scrim');
-  scene.add.rectangle(640, 360, 920, document.getElementById('folio-editor-error') ? 450 : 360, UI_FIELD.panel, 1)
-    .setStrokeStyle(1, UI_FIELD.cyan, 0.6).setName('profile-folio-import-prompt-frame');
+  profileModalFrame(scene, 640, 360, 920, document.getElementById('folio-editor-error') ? 450 : 360, 'profile-folio-import-prompt-frame');
   folioReaderText(scene, 640, 232, `Import BSF${SAVED_DECK_CODE_VERSION} flight code`, 824, 32, UI_FIELD.warm)
     .setOrigin(0.5, 0).setName('profile-folio-import-prompt-title');
   if (!document.getElementById('folio-editor-error')) folioReaderText(scene, 640, 496,
@@ -4630,7 +4643,7 @@ function renderSavedDeckLab(
 
 function folioToolShell(scene: Phaser.Scene, prefix: string, title: string, subtitle: string, context: string, hint: string) {
   scene.add.rectangle(640, 360, 1280, 720, 0x02050a, 0.94).setInteractive().setName(`${prefix}-scrim`);
-  scene.add.rectangle(640, 360, 1160, 656, UI_FIELD.panel, 1).setStrokeStyle(1, UI_FIELD.cyan, 0.5).setName(`${prefix}-frame`);
+  profileModalFrame(scene, 640, 360, 1160, 656, `${prefix}-frame`);
   folioReaderText(scene, 92, 58, title, 1096, 32, UI_FIELD.warm).setName(`${prefix}-title`);
   const name = folioReaderText(scene, 92, 102, subtitle, 1096).setName(`${prefix}-deck-name`);
   fitTextExcerpt(name, subtitle, 1);
@@ -5020,12 +5033,12 @@ function renderSavedFlightFolios(
   importHit.setName('profile-folio-import-hit');
 
   if (allDecks.length === 0) {
-    scene.add.rectangle(x + 375, top + 376, 750, 174, 0x0b1420, 0.88)
-      .setStrokeStyle(1, UI_FIELD.violet, 0.52)
+    scene.add.rectangle(x + 375, top + 396, 750, 180, 0x0b1522, 0.92)
+      .setRounded(10).setStrokeStyle(1.3, 0xc9b079, 0.48)
       .setName('profile-folios-empty-frame');
     scene.add.text(
       x + 375,
-      top + 376,
+      top + 396,
       state.savedDeckArchiveView
         ? `Archive is empty.\n\nArchive an active folio without deleting it.\nRestore when an active slot is open.\nV / controller Select returns to Active.`
         : `No active Folios yet.\n\nBuild one from an owned leader starter,\nsave a flight from Route Deck Review,\nor import a checksum-validated BSF${SAVED_DECK_CODE_VERSION} code.`,
@@ -5039,7 +5052,7 @@ function renderSavedFlightFolios(
       },
     ).setResolution(2).setOrigin(0.5).setName('profile-folios-empty');
     if (state.savedDeckStatus === 'restored' || state.savedDeckStatus === 'archived') {
-      scene.add.text(x + 375, top + 486, state.savedDeckStatus === 'restored'
+      scene.add.text(x + 375, top + 508, state.savedDeckStatus === 'restored'
         ? 'FOLIO RESTORED TO ACTIVE'
         : 'FOLIO ARCHIVED WITHOUT DELETION', {
         fontFamily: UI_FONT,
@@ -5053,7 +5066,7 @@ function renderSavedFlightFolios(
 
   visibleDecks.forEach((deck, visibleIndex) => {
     const index = visibleStart + visibleIndex;
-    const y = top + 334 + visibleIndex * 82;
+    const y = top + 340 + visibleIndex * 82;
     const selected = index === state.savedDeckIndex;
     const leader = flockLeaders.find((candidate) => candidate.id === deck.leaderId)?.name ?? deck.leaderId;
     const cardNames = deck.cards.slice(0, 3).map((saved) => (
@@ -5062,12 +5075,13 @@ function renderSavedFlightFolios(
     const folderLabel = SAVED_DECK_FOLDERS.find((folder) => folder.id === (deck.folder ?? 'unfiled'))?.label
       ?? 'Open Shelf';
     const tagLabels = (deck.tags ?? []).map(
-      (id) => SAVED_DECK_TAGS.find((tag) => tag.id === id)?.label ?? id,
+      (id) => SAVED_DECK_TAGS.find((tag) => id === tag.id)?.label ?? id,
     );
     const sleeve = SAVED_DECK_SLEEVES.find((candidate) => candidate.id === (deck.sleeve ?? 'field'))
       ?? SAVED_DECK_SLEEVES[0];
-    const hit = scene.add.rectangle(x + 375, y, 750, 80, selected ? 0x183451 : 0x0d1420, 0.94)
-      .setStrokeStyle(selected ? 3 : 1, selected ? UI_FIELD.cyan : deck.favorite ? UI_FIELD.gold : UI_FIELD.violet, selected ? 0.98 : 0.52)
+    const hit = scene.add.rectangle(x + 375, y, 750, 76, selected ? 0x183451 : 0x0d1522, 0.95)
+      .setRounded(8)
+      .setStrokeStyle(selected ? 2.5 : 1.2, selected ? UI_FIELD.cyan : deck.favorite ? UI_FIELD.gold : UI_FIELD.violet, selected ? 0.98 : 0.56)
       .setInteractive({ useHandCursor: true })
       .setName('profile-folio-row-hit')
       .setData('deckId', deck.id)
@@ -5370,23 +5384,23 @@ function renderFlightLogOverlay(
   const quantity = (count: number, noun: string) => `${count} ${noun}${count === 1 ? '' : 's'}`;
   scene.add.rectangle(640, 360, 1280, 720, 0x020408, 0.94)
     .setInteractive().setName('profile-flight-log-blocker');
-  scene.add.rectangle(640, 360, 1160, 656, UI_FIELD.panel, 1)
-    .setStrokeStyle(1, UI_FIELD.cyan, 0.5).setName('profile-flight-log-panel');
+  profileModalFrame(scene, 640, 360, 1160, 656, 'profile-flight-log-panel');
   const text = (x: number, y: number, value: string, width: number, size = 21, color = UI_FIELD.text) =>
     scene.add.text(x, y, value, { fontFamily: UI_FONT, fontSize: size, color, resolution: 2,
       wordWrap: { width, useAdvancedWrap: true }, lineSpacing: 3 });
   text(92, 58, 'Flight Log', 700, 32, UI_FIELD.warm).setName('profile-flight-log-title');
-  quietButton(scene, { x: 1100, y: 82, width: 168, label: 'Back', name: 'profile-flight-log-close',
+  quietButton(scene, { x: 1094, y: 82, width: 156, label: 'Back', name: 'profile-flight-log-close',
     onActivate: () => closeFlightLog(scene, state, dependencies) });
   text(92, 104, 'Your last 50 flights stay on this device and are included in backups.', 1096, 19, UI_SOFT);
   text(92, 134, `Tab: actions · ${controlBindingLabel('previous')} / ${controlBindingLabel('next')}: flight · PgUp / PgDn: page · ${controlBindingLabel('confirm')}: activate · ${controlBindingLabel('back')}: back`,
     1096, 19, UI_SOFT).setName('profile-flight-log-input-hint');
-  scene.add.rectangle(307, 391, 430, 462, 0x07101a, 1).setName('profile-flight-log-list-panel');
+  scene.add.rectangle(307, 391, 434, 462, 0x07101a, 0.94)
+    .setRounded(10).setStrokeStyle(1, 0x2d4354, 0.55).setName('profile-flight-log-list-panel');
   pageEntries.forEach((entry, index) => {
     const globalIndex = pageStart + index, y = 193 + index * 66;
     const selected = globalIndex === state.flightLogIndex;
-    const row = scene.add.rectangle(307, y, 430, 58, selected ? 0x203b48 : 0x10212c, 1)
-      .setStrokeStyle(selected ? 2 : 1, selected ? UI_FIELD.cyan : 0x344b5b)
+    const row = scene.add.rectangle(307, y, 422, 58, selected ? 0x1a3442 : 0x0e1e29, 1)
+      .setRounded(7).setStrokeStyle(selected ? 2 : 1, selected ? UI_FIELD.cyan : 0x344b5b)
       .setInteractive({ useHandCursor: true }).setName(`profile-flight-log-row-${globalIndex}`).setData('runId', entry.id)
       .setData('selected', selected)
       .on('pointerdown', () => {
@@ -5395,32 +5409,33 @@ function renderFlightLogOverlay(
         state.flightLogIndex = globalIndex;
         openSelectedFlight(scene, state, dependencies);
       });
+    scene.add.rectangle(101, y, 3, 42, entry.result === 'win' ? 0x8fd6a0 : 0xff8f78, 0.9);
     folioChoiceControl(row, `Review flight ${entry.seed}`);
-    text(108, y - 24, `${entry.result === 'win' ? 'Win' : 'Loss'} · ${entry.difficulty} · ${entry.runMode === 'quick' ? 'Quick' : 'Full'}`, 398, 21,
+    text(114, y - 24, `${entry.result === 'win' ? 'Win' : 'Loss'} · ${entry.difficulty} · ${entry.runMode === 'quick' ? 'Quick' : 'Full'}`, 390, 21,
       entry.result === 'win' ? '#a9f4b7' : '#ffb8ad').setName('profile-history-result');
-    text(108, y + 3, `${entry.leader} · ${quantity(entry.deckSize, 'card')} · ${quantity(entry.stops, 'stop')}`, 398, 19, UI_SOFT)
+    text(114, y + 3, `${entry.leader} · ${quantity(entry.deckSize, 'card')} · ${quantity(entry.stops, 'stop')}`, 390, 19, UI_SOFT)
       .setName('profile-history-row-detail');
   });
-  const newer = quietButton(scene, { x: 158, y: 655, width: 132, label: 'Newer', name: 'profile-flight-log-page-newer',
+  const newer = quietButton(scene, { x: 162, y: 648, width: 132, label: 'Newer', name: 'profile-flight-log-page-newer',
     enabled: page > 0, onActivate: () => pageFlightHistory(scene, state, dependencies, -1) });
-  const older = quietButton(scene, { x: 456, y: 655, width: 132, label: 'Older', name: 'profile-flight-log-page-older',
+  const older = quietButton(scene, { x: 452, y: 648, width: 132, label: 'Older', name: 'profile-flight-log-page-older',
     enabled: page < pageCount - 1, onActivate: () => pageFlightHistory(scene, state, dependencies, 1) });
   newer.setData('page', Math.max(1, page)); older.setData('page', Math.min(pageCount, page + 2));
   [newer, older].forEach(hit => hit.getData('labelObject').setName('profile-history-page-action'));
-  text(307, 655, `${page + 1} / ${pageCount}`, 130, 19, UI_SOFT).setOrigin(0.5).setName('profile-history-page-count');
+  text(307, 648, `${page + 1} / ${pageCount}`, 130, 19, UI_SOFT).setOrigin(0.5).setName('profile-history-page-count');
   const selected = history[state.flightLogIndex];
-  scene.add.rectangle(867, 434, 634, 500, 0x07101a, 1)
-    .setStrokeStyle(1, UI_FIELD.cyan, 0.3).setName('profile-flight-log-preview');
+  scene.add.rectangle(867, 424, 634, 496, 0x07101a, 0.96)
+    .setRounded(10).setStrokeStyle(1.2, 0xc9b079, 0.38).setName('profile-flight-log-preview');
   if (!selected) {
     text(867, 410, 'No completed flights yet.', 560, 21, UI_SOFT).setOrigin(0.5);
   } else {
     const seconds = Math.max(0, Math.round(selected.durationMs / 1000));
     const duration = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-    text(578, 204, selected.result === 'win' ? 'Completed flight' : 'Scattered flight', 578, 26,
+    text(578, 198, selected.result === 'win' ? 'Completed flight' : 'Scattered flight', 578, 26,
       selected.result === 'win' ? '#a9f4b7' : '#ffb8ad').setName('profile-history-result-title');
-    const seed = text(578, 246, `Flight ${selected.seed}`, 578, 21, UI_FIELD.warm).setName('profile-history-seed');
+    const seed = text(578, 238, `Flight ${selected.seed}`, 578, 21, UI_FIELD.warm).setName('profile-history-seed');
     fitTextExcerpt(seed, `Flight ${selected.seed}`, 1);
-    text(578, 280, `${selected.leader} · ${selected.difficulty} · ${selected.runMode === 'quick' ? 'Quick' : 'Full'}`, 578, 19, UI_SOFT);
+    text(578, 272, `${selected.leader} · ${selected.difficulty} · ${selected.runMode === 'quick' ? 'Quick' : 'Full'}`, 578, 19, UI_SOFT);
     const rows = [
       ['Recorded', formatFlightDate(selected.completedAtMs)], ['Duration', duration],
       ['Cohesion', `${selected.currentCohesion}/${selected.maxCohesion}`], ['Beats', String(selected.turns)],
@@ -5428,13 +5443,13 @@ function renderFlightLogOverlay(
       ['Waymarks', String(selected.waymarks)], ['Supplies used', String(selected.supplies)],
     ];
     rows.forEach(([label, value], i) => {
-      text(578, 324 + i * 32, label, 230, 19, UI_SOFT).setName('profile-history-stat-label');
-      text(1156, 324 + i * 32, value, 330).setOrigin(1, 0).setName('profile-history-stat-value');
+      text(578, 316 + i * 31, label, 230, 19, UI_SOFT).setName('profile-history-stat-label');
+      text(1156, 316 + i * 31, value, 330).setOrigin(1, 0).setName('profile-history-stat-value');
     });
     const failed = !state.flightReviewLoading && Boolean(state.flightLogMessage);
-    text(578, 588, state.flightLogMessage || 'Review the full deck, route and decisions.', 578, 19,
+    text(578, 574, state.flightLogMessage || 'Review the full deck, route and decisions.', 578, 19,
       failed ? '#ffb8ad' : UI_SOFT).setName('profile-history-message');
-    const review = quietButton(scene, { x: 867, y: 650, width: 578, label: 'Review flight', kind: 'primary', name: 'profile-history-review',
+    const review = quietButton(scene, { x: 867, y: 634, width: 340, label: 'Review flight', kind: 'primary', name: 'profile-history-review',
       onActivate: () => openSelectedFlight(scene, state, dependencies) });
     review.setData('statusLabel', state.flightReviewLoading ? 'Opening review…' : 'Retry review')
       .setData('status', state.flightReviewLoading ? 'loading' : failed ? 'error' : 'idle');
@@ -5469,39 +5484,45 @@ function renderSavedDeckTemplatePicker(
 ) {
   const selectedIndex = Phaser.Math.Clamp(state.savedDeckTemplateIndex ?? 0, 0, options.length - 1);
   const selected = options[selectedIndex];
+  const leaderSpines: Record<string, number> = {
+    fledgling: 0xf2c97d, spark_caller: 0xff9d4d, talon: 0xd8e0ea, tidewarden: 0x7ab8d6, roostkeeper: 0x8fd6a0,
+  };
   scene.add.rectangle(640, 360, 1280, 720, 0x02050a, 0.94).setInteractive().setName('profile-folio-template-blocker');
-  scene.add.rectangle(640, 360, 1160, 656, UI_FIELD.panel, 1)
-    .setStrokeStyle(1, UI_FIELD.cyan, 0.5).setName('profile-folio-template-frame');
+  profileModalFrame(scene, 640, 360, 1160, 656, 'profile-folio-template-frame');
   folioReaderText(scene, 92, 58, 'Build a starter Folio', 1096, 32, UI_FIELD.warm).setName('profile-folio-template-title');
   folioReaderText(scene, 92, 110, 'Use cards you already own. Building a Folio never grants cards or changes collection history.',
     1096, UI_TYPE.secondary, UI_SOFT).setName('profile-folio-template-subtitle');
   folioReaderText(scene, 92, 157, 'Choose a leader', 624, UI_TYPE.primary, UI_FIELD.warm);
   folioReaderText(scene, 760, 157, 'Before you build', 428, UI_TYPE.primary, UI_FIELD.warm);
+  scene.add.rectangle(970, 376, 452, 376, 0x0b1522, 0.92).setRounded(10).setStrokeStyle(1.2, 0xc9b079, 0.36);
   options.forEach((option, index) => {
-    const y = 222 + index * 78, focused = index === selectedIndex;
-    const hit = scene.add.rectangle(404, y, 624, 70, focused ? 0x173247 : 0x0b1420, 1)
-      .setStrokeStyle(focused ? 3 : 1, focused ? UI_FIELD.gold : UI_FIELD.cyan, focused ? 1 : 0.5)
+    const y = 222 + index * 76, focused = index === selectedIndex;
+    const spine = leaderSpines[option.leader.id] ?? UI_FIELD.gold;
+    const hit = scene.add.rectangle(404, y, 624, 66, focused ? 0x173247 : 0x0c1623, 1)
+      .setRounded(8)
+      .setStrokeStyle(focused ? 2.5 : 1.2, focused ? UI_FIELD.gold : 0x365063, focused ? 1 : 0.65)
       .setInteractive({ useHandCursor: true }).setName('profile-folio-template-row')
       .setData('leaderId', option.leader.id).setData('index', index)
       .setData('available', option.available).setData('missing', option.missing).setData('focused', focused);
+    scene.add.rectangle(99, y, 4, 48, spine, option.unlocked ? 0.94 : 0.34);
     hit.on('pointerdown', () => {
       state.savedDeckTemplateIndex = index; state.savedDeckStatus = 'idle';
       dependencies.playUiSound('confirm'); renderProfileScene(scene, state, dependencies);
     });
     folioChoiceControl(hit, `Review ${option.leader.name} starter`);
-    folioReaderText(scene, 110, y - 26, option.leader.name, 370, UI_TYPE.primary,
+    folioReaderText(scene, 114, y - 25, option.leader.name, 370, UI_TYPE.primary,
       focused ? UI_FIELD.warm : UI_FIELD.text).setName('profile-folio-template-leader').setData('leaderId', option.leader.id);
-    folioReaderText(scene, 110, y + 3, `${option.leader.bird} · ${option.leader.suit}`, 580, UI_TYPE.secondary, UI_SOFT);
-    folioReaderText(scene, 696, y - 26, option.available ? 'Ready' : !option.unlocked ? 'Locked' : 'Unavailable',
+    folioReaderText(scene, 114, y + 3, `${option.leader.bird} · ${option.leader.suit}`, 572, UI_TYPE.secondary, UI_SOFT);
+    folioReaderText(scene, 696, y - 25, option.available ? 'Ready' : !option.unlocked ? 'Locked' : 'Unavailable',
       180, UI_TYPE.secondary, option.available ? '#b9ffdb' : '#ffd7a0').setOrigin(1, 0);
   });
-  const title = folioReaderText(scene, 760, 202, selected?.leader.name ?? 'No starter available', 428,
+  const title = folioReaderText(scene, 766, 206, selected?.leader.name ?? 'No starter available', 408,
     UI_TYPE.title, UI_FIELD.warm).setName('profile-folio-template-selected');
   fitTextExcerpt(title, title.text, 2);
-  folioReaderText(scene, 760, 278,
+  folioReaderText(scene, 766, 280,
     selected ? `${selected.owned}/${selected.leader.startingDeckIds.length} starter cards owned` : 'No starter cards',
-    428, UI_TYPE.primary).setName('profile-folio-template-owned');
-  folioReaderText(scene, 760, 316, selected?.reason ?? 'Choose a leader template.', 428,
+    408, UI_TYPE.primary).setName('profile-folio-template-owned');
+  folioReaderText(scene, 766, 318, selected?.reason ?? 'Choose a leader template.', 408,
     UI_TYPE.primary, selected?.available ? '#b9ffdb' : '#ffd7a0').setName('profile-folio-template-reason');
   const missingNames = [...new Set(selected?.missingNames ?? [])];
   const detail = state.savedDeckStatus === 'failed'
@@ -5515,16 +5536,16 @@ function renderSavedDeckTemplatePicker(
           : missingNames.length
             ? `Still to claim: ${missingNames.join(', ')}. Repeated starter copies use the same ownership unlock.`
             : 'Choose a leader to review its requirements.';
-  const body = folioReaderText(scene, 760, 358, detail, 428, UI_TYPE.secondary,
+  const body = folioReaderText(scene, 766, 360, detail, 408, UI_TYPE.secondary,
     state.savedDeckStatus === 'failed' ? '#ffb8ad' : UI_SOFT).setName('profile-folio-template-detail');
   fitTextExcerpt(body, detail, 8);
-  quietButton(scene, { x: 300, y: 622, width: 390, label: 'Build Folio', name: 'profile-folio-template-build-hit',
+  quietButton(scene, { x: 266, y: 618, width: 320, label: 'Build Folio', name: 'profile-folio-template-build-hit',
     kind: selected?.available ? 'primary' : 'secondary', enabled: Boolean(selected?.available),
     onActivate: () => createSavedDeckFromTemplate(scene, state, dependencies) })
     .setData('leaderId', selected?.leader.id ?? null).setData('available', selected?.available ?? false);
-  quietButton(scene, { x: 980, y: 622, width: 390, label: 'Back to Folios', name: 'profile-folio-template-cancel-hit',
+  quietButton(scene, { x: 1014, y: 618, width: 320, label: 'Back to Folios', name: 'profile-folio-template-cancel-hit',
     onActivate: () => closeSavedDeckTemplate(scene, state, dependencies) });
-  folioReaderText(scene, 92, 661,
+  folioReaderText(scene, 92, 659,
     `Tab / D-pad left/right: focus · Up/down: browse · ${controlBindingLabel('confirm')} / A: activate · ${controlBindingLabel('back')} / B: back`,
     1096, UI_TYPE.secondary, UI_SOFT).setName('profile-folio-template-input-hint');
 }
@@ -5536,10 +5557,11 @@ function renderSaveDataOverlay(
   playtestMode: boolean,
   playtestRunCount: number,
 ) {
+  const compact = !playtestMode && !state.pendingRestore;
+  const cy = compact ? 352 : 360, h = compact ? 456 : 640, top = cy - h / 2, bot = cy + h / 2;
   scene.add.rectangle(640, 360, 1280, 720, 0x020408, 0.94)
     .setInteractive().setName('profile-save-data-blocker');
-  scene.add.rectangle(640, 360, 1040, 640, UI_FIELD.panel, 1)
-    .setStrokeStyle(1, UI_FIELD.cyan, 0.5).setName('profile-save-data-panel');
+  profileModalFrame(scene, 640, cy, 1040, h, 'profile-save-data-panel');
   const text = (x: number, y: number, value: string, width = 920, size = 21, color = UI_FIELD.text) =>
     scene.add.text(x, y, value, { fontFamily: UI_FONT, fontSize: size, color, resolution: 2,
       wordWrap: { width, useAdvancedWrap: true }, lineSpacing: 4 }).setName('profile-save-copy');
@@ -5552,17 +5574,17 @@ function renderSaveDataOverlay(
         onActivate();
       },
     }).setData('profileFocus', focus);
-  text(156, 68, 'Save Data', 760, 32, UI_FIELD.warm).setName('profile-save-data-title');
-  quietButton(scene, { x: 1060, y: 94, width: 140, label: 'Back', name: 'profile-save-close',
+  text(156, top + 30, 'Save Data', 760, 32, UI_FIELD.warm).setName('profile-save-data-title');
+  quietButton(scene, { x: 1056, y: top + 56, width: 140, label: 'Back', name: 'profile-save-close',
     onActivate: () => {
       dependencies.playUiSound('close');
       if (state.pendingRestore) cancelSaveRestore(scene, state, dependencies);
       else closeSaveData(scene, state, dependencies);
     } });
   const split = playtestMode && !state.pendingRestore;
-  text(156, 122, 'Keep a local copy of your flock record, active flight, tutorial progress, controls and settings.',
+  text(156, top + 84, 'Keep a local copy of your flock record, active flight, tutorial progress, controls and settings.',
     split ? 440 : 928, 19, UI_SOFT);
-  text(156, 640, `${controlBindingLabel('previous')} / ${controlBindingLabel('next')}: navigate · ${controlBindingLabel('confirm')}: select · ${controlBindingLabel('back')}: close`,
+  text(156, bot - 42, `${controlBindingLabel('previous')} / ${controlBindingLabel('next')}: navigate · ${controlBindingLabel('confirm')}: select · ${controlBindingLabel('back')}: close`,
     928, 19, UI_SOFT).setName('profile-save-input-hint');
   if (state.pendingRestore) {
     const pending = state.pendingRestore;
@@ -5580,18 +5602,21 @@ function renderSaveDataOverlay(
       () => cancelSaveRestore(scene, state, dependencies));
     return;
   }
-  action(split ? 370 : 420, 260, split ? 428 : 380, 'Download Backup',
+  if (compact) {
+    scene.add.rectangle(640, top + 244, 928, 176, 0x0c1724, 0.92).setRounded(10).setStrokeStyle(1.2, 0xc9b079, 0.36);
+  }
+  action(split ? 370 : 426, compact ? top + 214 : 260, split ? 428 : 368, 'Download Backup',
     'profile-save-download-hit', 'saveDownload', () => downloadFullSave(scene, state, dependencies));
-  const restore = action(split ? 370 : 860, split ? 336 : 260, split ? 428 : 380, 'Restore Backup',
+  const restore = action(split ? 370 : 854, split ? 336 : compact ? top + 214 : 260, split ? 428 : 368, 'Restore Backup',
     'profile-save-restore-file-hit', 'saveRestore', () => selectSaveToRestore(scene, state, dependencies));
   if (state.saveFileCancel) restore.setData('statusLabel', 'Reading backup…').setData('status', 'loading');
   else if (state.focus === 'saveRestore' && ['invalid', 'restoreFailed'].includes(state.saveDataStatus))
     restore.setData({statusLabel: 'Retry Restore Backup', status: 'error'});
   const statusColor = state.saveDataStatus === 'invalid' || state.saveDataStatus === 'restoreFailed'
     ? '#ffb8ad' : state.saveDataStatus === 'restored' ? '#a9f4b7' : UI_FIELD.cyanText;
-  text(split ? 156 : 196, split ? 398 : 334,
+  text(split ? 156 : 640, split ? 398 : compact ? top + 286 : 334,
     state.saveDataMessage || 'Backups stay on your device. Nothing is uploaded.',
-    split ? 428 : 888, 21, statusColor).setName('profile-save-data-status');
+    split ? 428 : 860, 21, statusColor).setOrigin(split ? 0 : 0.5, 0).setAlign(split ? 'left' : 'center').setName('profile-save-data-status');
   if (playtestMode) {
     scene.add.rectangle(624, 370, 1, 442, 0x496471, 0.6);
     text(660, 154, 'Latest run ratings', 464, 21, UI_FIELD.warm).setName('profile-playtest-rating-header');

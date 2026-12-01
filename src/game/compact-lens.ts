@@ -35,6 +35,7 @@ interface SceneLens {
   cx: number; cy: number; key: string; settled: boolean; plannedAt: number; plan?: Plan;
   manual?: { x: number; y: number };
   pan?: { id: number; x: number; y: number; cx: number; cy: number; moved: boolean };
+  detach?: () => void;
 }
 type AnyObject = Phaser.GameObjects.GameObject & {
   list?: AnyObject[]; visible?: boolean; alpha?: number; text?: string;
@@ -73,7 +74,8 @@ const proxyTarget = (objects: AnyObject[], index: number) => {
 const LARGER_SCREEN = new Set(['CodexScene', 'ProfileScene']);
 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
-const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reducedMotionQuery = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : undefined;
+const reducedMotion = () => Boolean(reducedMotionQuery?.matches);
 
 function shortLabel(object: AnyObject, fallback: string) {
   const label = String(object.getData?.('fullLabel') ?? fallback);
@@ -93,8 +95,14 @@ function boundsOf(object: AnyObject): Rect | undefined {
   return rect.right > rect.left && rect.bottom > rect.top ? rect : undefined;
 }
 
-function walk(list: AnyObject[]): AnyObject[] {
-  return list.flatMap(o => o.visible !== false && o.alpha !== 0 ? [o, ...walk(o.list ?? [])] : []);
+function walk(list: AnyObject[], out: AnyObject[] = []): AnyObject[] {
+  for (let i = 0; i < list.length; i += 1) {
+    const o = list[i];
+    if (o.visible === false || o.alpha === 0) continue;
+    out.push(o);
+    if (o.list?.length) walk(o.list, out);
+  }
+  return out;
 }
 
 function findNamed(scene: Phaser.Scene, name: string) {
@@ -113,10 +121,10 @@ function backdrop(o: AnyObject) {
 }
 
 /** Objects above the topmost backdrop: what an overlay leaves reachable. */
-function reachable(scene: Phaser.Scene) {
-  const all = walk(scene.children.list as AnyObject[]);
+function reachable(scene: Phaser.Scene, prewalked?: AnyObject[]) {
+  const all = prewalked ?? walk(scene.children.list as AnyObject[]);
   let modal = -1;
-  all.forEach((o, index) => { if (backdrop(o)) modal = index; });
+  for (let i = 0; i < all.length; i += 1) if (backdrop(all[i])) modal = i;
   return { modal: modal >= 0 ? all[modal].name || 'modal' : '', objects: all.slice(modal + 1) };
 }
 
@@ -196,23 +204,29 @@ function attach(scene: Phaser.Scene): SceneLens {
   const lens: SceneLens = { cx: WORLD_W / 2, cy: WORLD_H / 2, key: '', settled: false, plannedAt: -Infinity };
   lenses.set(scene, lens);
   const input = scene.input;
-  input.on('pointerdown', (pointer: Phaser.Input.Pointer, over: unknown[]) => {
+  const onDown = (pointer: Phaser.Input.Pointer, over: unknown[]) => {
     // Empty space or an overlay's scrim pans; a control keeps the press.
     if (!active || overview || !(over as AnyObject[]).every(backdrop)) return;
     lens.pan = { id: pointer.id, x: pointer.x, y: pointer.y, cx: lens.cx, cy: lens.cy, moved: false };
-  });
-  input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
+  };
+  const onMove = (pointer: Phaser.Input.Pointer) => {
     const pan = lens.pan;
     if (!pan || pointer.id !== pan.id || !pointer.isDown) return;
     const dx = pointer.x - pan.x, dy = pointer.y - pan.y;
     if (!pan.moved && Math.hypot(dx, dy) < 12) return;
     pan.moved = true;
     lens.manual = { x: pan.cx - dx / zoom, y: pan.cy - dy / zoom };
-  });
+  };
   const release = () => { lens.pan = undefined; };
-  input.on('pointerup', release).on('pointerupoutside', release).on('gameout', release);
-  scene.events.once('shutdown', () => lenses.delete(scene));
-  scene.events.once('destroy', () => lenses.delete(scene));
+  const drop = () => { lens.detach?.(); lenses.delete(scene); };
+  lens.detach = () => {
+    lens.detach = undefined;
+    input.off('pointerdown', onDown).off('pointermove', onMove).off('pointerup', release).off('pointerupoutside', release).off('gameout', release);
+    scene.events.off('shutdown', drop).off('destroy', drop);
+  };
+  input.on('pointerdown', onDown).on('pointermove', onMove).on('pointerup', release).on('pointerupoutside', release).on('gameout', release);
+  scene.events.once('shutdown', drop);
+  scene.events.once('destroy', drop);
   return lens;
 }
 
@@ -259,13 +273,21 @@ function escapeHtml(value: string) {
   return value.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 }
 
+let cachedCanvasRect: DOMRect | undefined;
+function readCanvasRect(g: Phaser.Game) {
+  if (!cachedCanvasRect || !cachedCanvasRect.width) cachedCanvasRect = g.canvas.getBoundingClientRect();
+  return cachedCanvasRect;
+}
+function invalidateCanvasRect() { cachedCanvasRect = undefined; }
+
 function renderRails() {
   if (!railLeft || !railRight) return;
   const scene = topScene();
   const objects = scene ? walk(scene.children.list as AnyObject[]) : [];
-  const named = new Map(objects.filter(o => o.name).map(o => [o.name, o] as const));
+  const named = new Map<string, AnyObject>();
+  for (let i = 0; i < objects.length; i += 1) if (objects[i].name) named.set(objects[i].name, objects[i]);
   // Only controls an open overlay leaves reachable get a rail shortcut.
-  const open = scene ? reachable(scene).objects : [];
+  const open = scene ? reachable(scene, objects).objects : [];
   const stats = STATS.map(([name, label]) => {
     const text = named.get(name)?.text?.replace(/\s+/g, ' ').trim();
     return [label, text?.startsWith(label) ? text.slice(label.length).trim() : text] as const;
@@ -324,7 +346,7 @@ function syncRailWidth() {
 
 function step() {
   if (!active || !game) return;
-  const rect = game.canvas.getBoundingClientRect();
+  const rect = readCanvasRect(game);
   const css = rect.height / WORLD_H || 1;
   zoom = overview ? 1 : clamp(COMPACT_SCALE / css, 1, 2.4);
   const now = performance.now();
@@ -333,6 +355,7 @@ function step() {
 }
 
 function onResize() {
+  invalidateCanvasRect();
   syncRailWidth();
   if (overview) setOverview(false);
   game?.scale.refresh();
@@ -357,20 +380,24 @@ export function syncCompactLens(next: Phaser.Game, compact: boolean) {
   game = next;
   if (compact === active) return;
   active = compact;
+  invalidateCanvasRect();
   if (compact) {
     syncRailWidth();
     mountRails();
     addEventListener('resize', onResize);
+    next.scale.on('resize', invalidateCanvasRect);
     next.events.on('poststep', step);
   } else {
     setOverview(false);
     removeEventListener('resize', onResize);
+    next.scale.off('resize', invalidateCanvasRect);
     next.events.off('poststep', step);
     railLeft?.remove(); railRight?.remove();
     railLeft = railRight = undefined;
     railSignature = '';
     document.documentElement.style.removeProperty('--compact-rail');
-    for (const scene of lenses.keys()) {
+    for (const [scene, lens] of lenses.entries()) {
+      lens.detach?.();
       scene.cameras?.main?.setZoom(1).setScroll(0, 0);
     }
     lenses.clear();

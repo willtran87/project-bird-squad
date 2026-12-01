@@ -10,7 +10,8 @@ export const COMBAT_TARGET_LOCK_PULSE_TEXTURE = 'combat-target-lock-pulse';
 
 export const COMBAT_ENCOUNTER_INTRO_TEXTURE = 'combat-encounter-intro';
 
-export const COMBAT_INTRO_MIN_DISMISS_MS = 600;
+import { COMBAT_INTRO_MIN_DISMISS_MS } from './layout-constants';
+export { COMBAT_INTRO_MIN_DISMISS_MS };
 
 export const COMBAT_TURN_BANNER_TEXTURE = 'combat-turn-banner';
 

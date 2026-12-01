@@ -20,6 +20,18 @@ export interface BattleFlockStatsContext extends RouteFlockStatsContext {
   battleRows: Array<[string, string]>;
 }
 
+function trimBox(scene: Phaser.Scene, parent: Phaser.GameObjects.Container, cx: number, cy: number, w: number, h: number) {
+  const l = cx - w / 2, r = cx + w / 2, t = cy - h / 2, b = cy + h / 2;
+  const g = scene.add.graphics();
+  g.lineStyle(1, 0xdcc084, 0.24).strokeRoundedRect(l + 8, t + 8, w - 16, h - 16, 9);
+  g.lineStyle(1.6, 0xf2d398, 0.76);
+  for (const [bx, by, sx, sy] of [[l + 15, t + 15, 1, 1], [r - 15, t + 15, -1, 1], [l + 15, b - 15, 1, -1], [r - 15, b - 15, -1, -1]] as const) {
+    g.lineBetween(bx, by, bx + sx * 16, by).lineBetween(bx, by, bx, by + sy * 16);
+  }
+  g.fillStyle(0xf2d398, 0.95).fillTriangle(cx, t + 3, cx + 6, t + 8, cx, t + 13).fillTriangle(cx, t + 3, cx - 6, t + 8, cx, t + 13);
+  parent.add(g);
+}
+
 function renderStats(context: RouteFlockStatsContext, battleRows?: Array<[string, string]>) {
   const { scene, rows, onClose } = context;
   const combat = !!battleRows;
@@ -31,12 +43,13 @@ function renderStats(context: RouteFlockStatsContext, battleRows?: Array<[string
       resolution: 2, wordWrap: { width: wrap, useAdvancedWrap: true }, lineSpacing: 2 });
     panel.add(label); return label;
   };
-  panel.add(scene.add.rectangle(640, 360, 1280, 720, 0x020409, 0.88).setInteractive());
-  panel.add(scene.add.rectangle(640, 360, width, 640, 0x070d15, 1)
-    .setStrokeStyle(1, 0x536574, 0.8).setName('flock-stats-panel'));
-  text(left + 32, 88, 'Flock Stats', width - 64, 32, '#ffe1a3');
-  text(left + 32, 146, combat ? 'Deck bonuses and current combat values.' : 'Passive bonuses from your whole deck.', width - 64, 20, '#abc4d4');
-  const tableLeft = left + 32, tableWidth = combat ? 546 : 776;
+  panel.add(scene.add.rectangle(640, 360, 1280, 720, 0x020409, 0.92).setInteractive());
+  panel.add(scene.add.rectangle(640, 360, width, 640, 0x08111b, 1)
+    .setRounded(12).setStrokeStyle(1.5, 0xc9b079, 0.76).setName('flock-stats-panel'));
+  trimBox(scene, panel, 640, 360, width, 640);
+  text(left + 36, 78, 'Flock Stats', width - 72, 32, '#ffe1a3');
+  text(left + 36, 130, combat ? 'Deck bonuses and current combat values.' : 'Passive bonuses from your whole deck.', width - 72, 20, '#abc4d4');
+  const tableLeft = left + 36, tableWidth = combat ? 542 : 768;
   const rowName = (label: string) => combat && label === 'Cohesion' ? 'Max Cohesion' : combat && label === 'Wingbeats' ? 'Next Wingbeats' : label;
   panel.setData('summary', 'Flock Stats. Reading only. ' + rows.map(row =>
     rowName(row.label) + ': base ' + row.base + ', bonus ' + row.bonus + ', total ' + row.total + '.').join(' ') +
@@ -44,20 +57,21 @@ function renderStats(context: RouteFlockStatsContext, battleRows?: Array<[string
     ' Back or controller B closes this view without changing your decision.');
   const columns = [tableLeft, tableLeft + tableWidth - 218, tableLeft + tableWidth - 110, tableLeft + tableWidth];
   ['Stat', 'Base', 'Bonus', 'Total'].forEach((value, i) =>
-    text(columns[i], 194, value, i ? 96 : 240, 18, '#abc4d4').setOrigin(i ? 1 : 0, 0));
-  panel.add(scene.add.rectangle(tableLeft + tableWidth / 2, 220, tableWidth, 1, 0x536574, 0.7));
+    text(columns[i], 178, value, i ? 96 : 240, 18, '#c9b079').setOrigin(i ? 1 : 0, 0));
+  panel.add(scene.add.rectangle(tableLeft + tableWidth / 2, 208, tableWidth, 1, 0xc9b079, 0.42));
   const bars = scene.add.graphics().setName('flock-stats-bars');
   panel.add(bars);
   rows.forEach((row, index) => {
-    const y = 230 + index * 36;
-    if (index % 2 === 0) panel.add(scene.add.rectangle(tableLeft + tableWidth / 2, y + 12, tableWidth, 34, 0x14232e, 0.42));
+    const y = 216 + index * 37;
+    if (index % 2 === 0) panel.add(scene.add.rectangle(tableLeft + tableWidth / 2, y + 16, tableWidth, 35, 0x11202c, 0.48).setRounded(5));
     const cap = Math.max(1, row.total, row.base + Math.abs(row.bonus), row.label === 'Cohesion' ? 100 : 10);
-    const barW = Math.min(180, tableWidth - 350), baseW = Math.max(4, Math.min(barW, (row.base / cap) * barW));
-    bars.fillStyle(0x0c1824, 0.85).fillRect(tableLeft, y + 26, barW, 3);
-    bars.fillStyle(0x52829e, 0.72).fillRect(tableLeft, y + 26, baseW, 3);
+    const barW = Math.min(184, tableWidth - 350), baseW = Math.max(4, Math.min(barW, (row.base / cap) * barW));
+    bars.fillStyle(0x0c1926, 0.92).fillRoundedRect(tableLeft, y + 29, barW, 4, 2);
+    if (row.base > 0) bars.fillStyle(0x5c8fae, 0.85).fillRoundedRect(tableLeft, y + 29, baseW, 4, 2);
     if (row.bonus > 0) {
-      const bonW = Math.min(barW - baseW, (row.bonus / cap) * barW);
-      bars.fillStyle(0x8df4ff, 0.92).fillRect(tableLeft + baseW, y + 26, Math.max(3, bonW), 3);
+      const bonX = row.base > 0 ? tableLeft + baseW : tableLeft;
+      const bonW = Math.min(barW - (row.base > 0 ? baseW : 0), (row.bonus / cap) * barW);
+      bars.fillStyle(0x8df4ff, 0.95).fillRoundedRect(bonX, y + 29, Math.max(4, bonW), 4, 2);
     }
     const name = rowName(row.label);
     const values = [name, String(row.base), row.bonus > 0 ? '+' + row.bonus : String(row.bonus), String(row.total)];
@@ -66,18 +80,18 @@ function renderStats(context: RouteFlockStatsContext, battleRows?: Array<[string
       .setOrigin(i ? 1 : 0, 0).setName('flock-stats-cell-' + index + '-' + i));
   });
   if (battleRows) {
-    panel.add(scene.add.rectangle(726, 385, 1, 382, 0x536574, 0.5));
-    text(758, 194, 'THIS COMBAT', 380, 18, '#abc4d4');
+    panel.add(scene.add.rectangle(726, 385, 1, 382, 0xc9b079, 0.34));
+    text(758, 178, 'THIS COMBAT', 380, 18, '#c9b079');
     battleRows.forEach(([label, value], index) => {
-      const y = 230 + index * 42;
+      const y = 218 + index * 42;
       text(758, y, label, 260, 22).setName('flock-stats-combat-label-' + index);
-      text(1138, y, value, 110, 22, '#ffe1a3').setOrigin(1, 0).setName('flock-stats-combat-value-' + index);
+      text(1134, y, value, 110, 22, '#ffe1a3').setOrigin(1, 0).setName('flock-stats-combat-value-' + index);
     });
-    text(758, 504, 'Next Wingbeats: starting energy next turn.\nOpen Sky Guard: remaining charges.', 380, 18, '#abc4d4');
+    text(758, 496, 'Next Wingbeats: starting energy next turn.\nOpen Sky Guard: remaining charges.', 376, 18, '#abc4d4');
   }
-  text(left + 32, 602, 'Card bonuses change when cards join,\nleave or are Preened.', width - 400, 18, '#abc4d4');
-  const closeX = left + width - 172;
-  const close = quietButton(scene, { x: closeX, y: 628, width: 280, label: 'Back',
+  text(left + 36, 598, 'Card bonuses change when cards join,\nleave or are Preened.', width - 320, 18, '#abc4d4');
+  const closeX = left + width - 134;
+  const close = quietButton(scene, { x: closeX, y: 624, width: 196, label: 'Back',
     name: 'flock-stats-close', onActivate: onClose });
   panel.add([close, close.getData('labelObject')]);
   bindChoiceHint(scene, close.getData('labelObject'), mode =>
@@ -103,8 +117,9 @@ export function renderBossPrep(context: {
   const root = scene.add.container(0, 0).setName('flock-stats-reader');
   root.setData('bossPrep', true);
   root.add(scene.add.rectangle(640, 360, 1280, 720, 0x020409, 0.94).setInteractive());
-  root.add(scene.add.rectangle(640, 360, 1040, 640, UI_FIELD.panel, 1)
-    .setStrokeStyle(1, UI_FIELD.cyan, 0.55).setName('boss-prep-reader-panel'));
+  root.add(scene.add.rectangle(640, 360, 1040, 640, 0x08111b, 1)
+    .setRounded(12).setStrokeStyle(1.5, 0xc9b079, 0.76).setName('boss-prep-reader-panel'));
+  trimBox(scene, root, 640, 360, 1040, 640);
   const text = (parent: Phaser.GameObjects.Container, x: number, y: number, value: string,
     width = 920, size: number = UI_TYPE.primary, color = UI_FIELD.text) => {
     const label = scene.add.text(x, y, value, { fontFamily: UI_FONT, fontSize: size,
@@ -138,7 +153,12 @@ export function renderBossPrep(context: {
     context.onPage(page);
     root.setData('page', page);
     body.removeAll(true);
-    tabs.forEach((tab, i) => tab.setData('selected', i === page));
+    tabs.forEach((tab, i) => {
+      const active = i === page;
+      tab.setData('selected', active).setFillStyle(active ? 0x163142 : 0x0d1a26, 0.98)
+        .setStrokeStyle(active ? 1.8 : 1.2, active ? 0x8df4ff : 0x567082, active ? 0.98 : 0.65);
+      (tab.getData('labelObject') as Phaser.GameObjects.Text | undefined)?.setColor(active ? '#fff4d4' : '#dce8f2');
+    });
     scene.tweens.killTweensOf(tabBar);
     scene.tweens.add({ targets: tabBar, x: 340 + page * 300, duration: 115, ease: 'Cubic.easeOut' });
     const lines: string[] = [];

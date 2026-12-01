@@ -96,17 +96,18 @@ function renderZoneCount(
 ) {
   const y = 146;
   const active = context.mode === mode;
-  context.target.add(context.scene.add.rectangle(x, y, 236, 58, active ? 0x102736 : 0x07101c, active ? 0.98 : 0.64)
-    .setStrokeStyle(active ? 2 : 1, active ? 0x8df4ff : accent, active ? 0.96 : 0.34)
+  context.target.add(context.scene.add.rectangle(x, y, 236, 54, active ? 0x102736 : 0x09131f, active ? 0.98 : 0.78)
+    .setRounded(8)
+    .setStrokeStyle(active ? 2 : 1.2, active ? 0x8df4ff : accent, active ? 0.96 : 0.42)
     .setName(`combat-pile-zone-${mode}-frame`));
   context.target.add(context.scene.add.text(x, y, `${label} · ${value}`, {
     fontFamily: context.fontFamily,
     fontSize: '20px', resolution: 2,
     fontStyle: context.boldFontStyle,
-    color: '#ffffff',
+    color: active ? '#fff6dc' : '#dce8f2',
   }).setOrigin(0.5).setName(`combat-pile-zone-${mode}-label`));
   if (active) {
-    const bar = context.scene.add.rectangle(x, y + 26, 212, 3, 0x8df4ff, 1);
+    const bar = context.scene.add.rectangle(x, y + 24, 206, 3, 0x8df4ff, 1);
     const prev = prevZoneTabX.get(context.scene);
     prevZoneTabX.set(context.scene, x);
     if (prev !== undefined && prev !== x && !prefersReducedMotion()) {
@@ -129,18 +130,19 @@ function renderZoneCount(
 }
 
 function renderHeader(context: BattleInspectRenderContext) {
-  const close = context.scene.add.rectangle(1048, 78, 176, 58, 0x14232e, 1)
-    .setStrokeStyle(1, 0x536574, 1).setInteractive({ useHandCursor: true }).setName('combat-pile-close-hit');
+  const close = context.scene.add.rectangle(1062, 78, 148, 58, 0x10202c, 0.98)
+    .setRounded(8)
+    .setStrokeStyle(1.3, 0xc9b079, 0.78).setInteractive({ useHandCursor: true }).setName('combat-pile-close-hit');
   close.on('pointerdown', context.onClose);
-  close.on('pointerover', () => close.setStrokeStyle(2, 0x8df4ff, 1));
-  close.on('pointerout', () => close.setStrokeStyle(1, 0x536574, 1));
+  close.on('pointerover', () => close.setFillStyle(0x183040, 1).setStrokeStyle(2, 0x8df4ff, 1));
+  close.on('pointerout', () => close.setFillStyle(0x10202c, 0.98).setStrokeStyle(1.3, 0xc9b079, 0.78));
   context.target.add(close);
-  const back = context.scene.add.text(1048, 78, '', {
-    fontFamily: context.fontFamily, fontSize: '20px', resolution: 2, color: '#edf3f6',
+  const back = context.scene.add.text(1062, 78, '', {
+    fontFamily: context.fontFamily, fontSize: '20px', fontStyle: context.boldFontStyle, resolution: 2, color: '#f3ede0',
   }).setOrigin(0.5).setName('combat-pile-close-label');
   context.target.add(back);
   bindChoiceHint(context.scene, back, mode => mode === 'pointer' ? 'Back' : `Back · ${mode === 'controller' ? 'B' : controlBindingLabel('back')}`);
-  context.target.add(context.scene.add.text(142, 61, context.title, {
+  context.target.add(context.scene.add.text(142, 63, context.title, {
     fontFamily: context.fontFamily,
     fontSize: '30px', resolution: 2,
     fontStyle: context.boldFontStyle,
@@ -150,11 +152,11 @@ function renderHeader(context: BattleInspectRenderContext) {
   renderZoneCount(context, 'draw', 'Draw', context.drawCount, 510, 0x8df4ff);
   renderZoneCount(context, 'discard', 'Discard', context.discardCount, 768, 0xffb86b);
   renderZoneCount(context, 'cleared', 'Cleared', context.clearedCount, 1026, 0xc98bff);
-  const hint = context.scene.add.text(546, 609, '', {
+  const hint = context.scene.add.text(548, 608, '', {
     fontFamily: context.fontFamily,
     fontSize: '18px', resolution: 2,
     color: '#b9c9d8',
-    wordWrap: { width: 590, useAdvancedWrap: true }, lineSpacing: 3,
+    wordWrap: { width: 580, useAdvancedWrap: true }, lineSpacing: 3,
   }).setName('combat-pile-input-hint');
   context.target.add(hint);
   bindChoiceHint(context.scene, hint, mode => mode === 'pointer'
@@ -171,44 +173,58 @@ function renderScrollButton(
   enabled: boolean,
 ) {
   const accent = enabled ? 0xd8a840 : 0x3f4c58;
-  const button = context.scene.add.rectangle(x, y, 58, 58, enabled ? 0x0d1420 : 0x0a0e15, enabled ? 0.94 : 0.7)
-    .setStrokeStyle(1.5, accent, enabled ? 0.82 : 0.46);
+  const button = context.scene.add.rectangle(x, y, 54, 54, enabled ? 0x0f1c28 : 0x090f17, enabled ? 0.96 : 0.62)
+    .setRounded(8)
+    .setStrokeStyle(1.4, accent, enabled ? 0.85 : 0.42);
   context.target.add(button);
   context.target.add(context.scene.add.text(x, y, direction === 'up' ? '↑' : '↓', {
     fontFamily: context.fontFamily, fontSize: '24px', resolution: 2,
-    color: enabled ? '#edf3f6' : '#6e8391',
+    color: enabled ? '#f3ede0' : '#6e8391',
   }).setOrigin(0.5).setName(`combat-pile-scroll-${direction}-label`));
   const hit = context.scene.add.rectangle(x, y, MIN_SUPPORTED_TOUCH_TARGET, MIN_SUPPORTED_TOUCH_TARGET, 0x020409, 0.001)
     .setName(`combat-pile-scroll-${direction}-hit`);
   context.target.add(hit);
   if (!enabled) return;
   hit.setInteractive({ useHandCursor: true });
+  hit.on('pointerover', () => button.setFillStyle(0x183040, 1).setStrokeStyle(2, 0x8df4ff, 1));
+  hit.on('pointerout', () => button.setFillStyle(0x0f1c28, 0.96).setStrokeStyle(1.4, accent, 0.85));
   hit.on('pointerdown', () => {
     context.onConfirmSound();
     context.onScroll(direction === 'up' ? -1 : 1);
   });
 }
 
+const SUIT_SPINE: Record<string, number> = { wands: 0xff9d4d, cups: 0x7ab8d6, swords: 0xd8e0ea, pentacles: 0x8fd6a0, major: 0xf0c36f };
+
 function renderRow(context: BattleInspectRenderContext, card: BattleInspectCardView, index: number, selected: boolean) {
-  const x = 140, y = 198 + index * context.rowHeight;
-  context.target.add(context.scene.add.rectangle(x + 150, y + 15, 312, 54, selected ? 0x19313c : 0x0f151d, 0.96)
-    .setStrokeStyle(1, selected ? 0x8df4ff : 0x344954, selected ? 0.8 : 0.35));
-  const cost = context.scene.add.text(x + 14, y + 15, String(card.cost), {
+  const x = 140, y = 200 + index * context.rowHeight;
+  const spine = SUIT_SPINE[card.id.split('_')[0]] ?? (card.snag ? 0xd06b6b : 0xc9a6ff);
+  context.target.add(context.scene.add.rectangle(x + 150, y + 15, 312, 54, selected ? 0x172e3b : index % 2 ? 0x0a131d : 0x0d1824, 0.96)
+    .setRounded(7)
+    .setStrokeStyle(selected ? 1.5 : 1, selected ? 0x8df4ff : 0x2e4352, selected ? 0.85 : 0.48));
+  context.target.add(context.scene.add.rectangle(x - 2, y + 15, 3, 40, spine, selected ? 0.98 : 0.72));
+  context.target.add(context.scene.add.circle(x + 18, y + 15, 14, 0x060b12, 0.96)
+    .setStrokeStyle(1.8, card.cost === 0 ? 0x24d0d6 : 0xe8b830, 0.92));
+  const cost = context.scene.add.text(x + 18, y + 15, String(card.cost), {
     fontFamily: context.fontFamily, fontSize: '18px', resolution: 2,
-    fontStyle: context.boldFontStyle, color: '#f6f2df',
+    fontStyle: context.boldFontStyle, color: card.cost === 0 ? '#8df4ff' : '#ffd978',
   }).setOrigin(0.5);
   context.target.add(cost);
-  const name = context.scene.add.text(x + 38, y + 15, card.name, {
+  const name = context.scene.add.text(x + 40, y + 15, card.name, {
     fontFamily: context.fontFamily, fontSize: '18px', resolution: 2,
-    fontStyle: context.boldFontStyle, color: selected ? '#f6f2df' : '#cfdae1',
-    wordWrap: { width: 246, useAdvancedWrap: true }, lineSpacing: 1,
+    fontStyle: context.boldFontStyle, color: selected ? '#fff3d6' : '#dce8f2',
+    wordWrap: { width: 238, useAdvancedWrap: true }, lineSpacing: 1,
   }).setOrigin(0, 0.5).setName('combat-pile-row-title');
   fitTextExcerpt(name, card.name, 2);
   context.target.add(name);
+  if (card.upgraded) {
+    context.target.add(context.scene.add.rectangle(x + 292, y + 15, 7, 7, 0xffe1a3, 0.92).setAngle(45));
+  }
   if (selected) {
-    context.target.add(context.scene.add.rectangle(x + 150, y + 15, 326, MIN_SUPPORTED_TOUCH_TARGET, 0x06151b, 0.02)
+    context.target.add(context.scene.add.rectangle(x + 150, y + 15, 316, MIN_SUPPORTED_TOUCH_TARGET, 0x06151b, 0.02)
+      .setRounded(8)
       .setStrokeStyle(2, 0x8df4ff, 0.98).setName('combat-pile-input-focus-ring').setData('instanceId', card.id));
-    context.target.add(context.scene.add.rectangle(x - 17, y + 15, 5, 34, 0x8df4ff, 0.96)
+    context.target.add(context.scene.add.rectangle(x - 12, y + 15, 4, 34, 0x8df4ff, 0.96)
       .setName('combat-pile-input-focus-marker'));
   }
   const hit = context.scene.add.rectangle(x + 150, y + 15, 312, MIN_SUPPORTED_TOUCH_TARGET, 0x020409, 0.001)
@@ -219,13 +235,17 @@ function renderRow(context: BattleInspectRenderContext, card: BattleInspectCardV
 }
 
 
+let tiltFrame = -1;
+let tiltReduced = false;
 function attachTilt(scene: Phaser.Scene, obj: Phaser.GameObjects.GameObject & { x: number; y: number; scaleX: number; scaleY: number; rotation: number }) {
   const g = obj as unknown as Record<string, unknown>;
   for (const m of ['renderWebGLStep', 'renderCanvas'] as const) {
     const base = g[m] as ((...args: unknown[]) => unknown) | undefined;
     if (typeof base !== 'function') continue;
     g[m] = function (this: unknown, ...args: unknown[]) {
-      if (prefersReducedMotion()) return base.apply(this, args);
+      const f = scene.game?.loop?.frame ?? -1;
+      if (f !== tiltFrame) { tiltFrame = f; tiltReduced = prefersReducedMotion(); }
+      if (tiltReduced) return base.apply(this, args);
       const p = scene.input?.activePointer;
       if (!p || Math.abs(p.worldX - DETAIL.artX) > DETAIL.artW * 0.56 || Math.abs(p.worldY - DETAIL.artY) > DETAIL.artH * 0.54) {
         return base.apply(this, args);
@@ -302,22 +322,24 @@ function renderDetail(context: BattleInspectRenderContext, card: BattleInspectCa
     }
     object.setData('truncated', visible < lines.length);
   };
-  const title = text(184, card.name, 24, context.goldColor, 'combat-pile-detail-title').setFontStyle(context.boldFontStyle);
-  excerpt(title, 248);
-  const meta = text(258, card.zone + ' · ' + card.cost + ' Wingbeat' + (card.cost === 1 ? '' : 's')
+  const title = text(222, card.name, 24, context.goldColor, 'combat-pile-detail-title').setFontStyle(context.boldFontStyle);
+  excerpt(title, 282);
+  const meta = text(288, card.zone + ' · ' + card.cost + ' Wingbeat' + (card.cost === 1 ? '' : 's')
     + (card.upgraded ? ' · Preened' : ''), 18, '#abc0cd', 'combat-pile-detail-meta');
-  excerpt(meta, 308);
-  text(318, card.usesMolt ? 'ACTIVE · MOLT' : 'ACTIVE · NOW', 18, '#ffe7b0').setFontStyle(context.boldFontStyle);
-  const body = text(349, card.currentText, 18, '#edf3f6', 'combat-pile-detail-excerpt');
-  excerpt(body, 485);
-  const hit = context.scene.add.rectangle(DETAIL.textX + DETAIL.textW / 2, 548, DETAIL.textW, MIN_SUPPORTED_TOUCH_TARGET, 0x19313c, 1)
-    .setStrokeStyle(1, 0x71b8c6, 0.85).setInteractive({ useHandCursor: true }).setName('combat-pile-read-hit');
+  excerpt(meta, 334);
+  context.target.add(context.scene.add.rectangle(DETAIL.textX + DETAIL.textW / 2, 344, DETAIL.textW, 1, 0xc9b079, 0.34));
+  text(354, card.usesMolt ? 'ACTIVE · MOLT' : 'ACTIVE · NOW', 18, '#ffe7b0').setFontStyle(context.boldFontStyle);
+  const body = text(384, card.currentText, 18, '#edf3f6', 'combat-pile-detail-excerpt');
+  excerpt(body, 508);
+  const hit = context.scene.add.rectangle(DETAIL.textX + DETAIL.textW / 2, 550, DETAIL.textW, MIN_SUPPORTED_TOUCH_TARGET, 0x132836, 0.98)
+    .setRounded(8)
+    .setStrokeStyle(1.3, 0x71b8c6, 0.88).setInteractive({ useHandCursor: true }).setName('combat-pile-read-hit');
   context.target.add(hit);
-  hit.on('pointerover', () => hit.setStrokeStyle(2, 0x8df4ff, 1));
-  hit.on('pointerout', () => hit.setStrokeStyle(1, 0x71b8c6, 0.85));
+  hit.on('pointerover', () => hit.setFillStyle(0x1b3a4d, 1).setStrokeStyle(2, 0x8df4ff, 1));
+  hit.on('pointerout', () => hit.setFillStyle(0x132836, 0.98).setStrokeStyle(1.3, 0x71b8c6, 0.88));
   hit.on('pointerdown', () => { context.onConfirmSound(); context.onRead(); });
-  const read = text(548, '', 18, '#edf3f6', 'combat-pile-read-label')
-    .setPosition(DETAIL.textX + DETAIL.textW / 2, 548).setOrigin(0.5).setFontStyle(context.boldFontStyle);
+  const read = text(550, '', 18, '#f3ede0', 'combat-pile-read-label')
+    .setPosition(DETAIL.textX + DETAIL.textW / 2, 550).setOrigin(0.5).setFontStyle(context.boldFontStyle);
   bindChoiceHint(context.scene, read, mode => mode === 'pointer' ? 'Full rules'
     : `Full rules · ${mode === 'controller' ? 'R3' : controlBindingLabel('guide')}`);
 }
@@ -329,11 +351,20 @@ export function renderBattleInspect(context: BattleInspectRenderContext) {
     lastInspectSoundAt.set(context.scene, now);
     birdAudio.play('folioFan');
   }
-  context.target.add(context.scene.add.rectangle(context.width / 2, context.height / 2, context.width, context.height, 0x020409, 0.76)
+  context.target.add(context.scene.add.rectangle(context.width / 2, context.height / 2, context.width, context.height, 0x020409, 0.94)
     .setInteractive({ useHandCursor: false }));
-  context.target.add(context.scene.add.rectangle(640, 360, 1060, 640, 0x070d15, 1)
-    .setStrokeStyle(1, 0x536574, 0.8).setName('combat-pile-panel'));
-  context.target.add(context.scene.add.rectangle(520, 385, 1, 400, 0x536574, 0.5));
+  context.target.add(context.scene.add.rectangle(640, 360, 1060, 640, 0x08111b, 1)
+    .setRounded(12)
+    .setStrokeStyle(1.5, 0xc9b079, 0.72).setName('combat-pile-panel'));
+  const trim = context.scene.add.graphics();
+  trim.lineStyle(1, 0xdcc084, 0.24).strokeRoundedRect(118, 48, 1044, 624, 9);
+  trim.lineStyle(1.6, 0xf2d398, 0.72);
+  for (const [bx, by, sx, sy] of [[124, 54, 1, 1], [1156, 54, -1, 1], [124, 666, 1, -1], [1156, 666, -1, -1]] as const) {
+    trim.lineBetween(bx, by, bx + sx * 16, by).lineBetween(bx, by, bx, by + sy * 16);
+  }
+  trim.fillStyle(0xf2d398, 0.92).fillTriangle(640, 43, 646, 48, 640, 53).fillTriangle(640, 43, 634, 48, 640, 53);
+  context.target.add(trim);
+  context.target.add(context.scene.add.rectangle(524, 396, 1, 412, 0xc9b079, 0.28));
   renderHeader(context);
   const cards = [...context.cards].sort((a, b) => {
     const zoneOrder = a.zoneRank - b.zoneRank;

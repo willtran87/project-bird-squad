@@ -59,9 +59,9 @@ export class DailyFlightScene extends Phaser.Scene {
       label(this, 296, 424, leader.signatureName, 19, C.gold, 'bold').setName('daily-leader-signature');
       label(this, 296, 450, leader.signatureText, 19, C.soft).setWordWrapWidth(300, true).setLineSpacing(3).setMaxLines(3);
     });
-    whenLoaded(this, [leaderPortrait(leader.id)], 'Daily Flight', () => {
-      const asset = leaderPortrait(leader.id);
-      if (asset && this.textures.exists(asset.key)) enter(this, [fit(this.add.image(190, 384, asset.key), 156, 216).setName('daily-leader-portrait')], 0, 0);
+    const portrait = leaderPortrait(leader.id);
+    whenLoaded(this, [portrait], 'Daily Flight', () => {
+      if (portrait && this.textures.exists(portrait.key)) enter(this, [fit(this.add.image(190, 384, portrait.key), 156, 216).setName('daily-leader-portrait')], 0, 0);
     });
 
     const bestPanel = collect(this, () => {

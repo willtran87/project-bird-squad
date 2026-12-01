@@ -290,8 +290,8 @@ function renderRankBadge(context: BattleForegroundRenderContext, enemy: BattleFo
   fontSize = 16, labelName = name) {
   const { scene, target } = context;
   const width = Math.min(enemy.hpBar.w + 8, 244);
-  const panel = identifyEnemy(scene.add.rectangle(enemy.hpBar.x, y, width, 28, 0x11171e, 0.94)
-    .setStrokeStyle(1, border, alpha), name, enemy.id);
+  const panel = identifyEnemy(scene.add.rectangle(enemy.hpBar.x, y, width, 28, 0x0e1822, 0.96)
+    .setRounded(6).setStrokeStyle(1.3, border, alpha), name, enemy.id);
   const label = identifyEnemy(combatText(context, enemy.hpBar.x, y, text, fontSize, color, width - 16),
     labelName, enemy.id).setData('fullText', text);
   target.add([panel, fitSingleLine(label, text)]);
@@ -310,23 +310,20 @@ function renderEnemyLabels(context: BattleForegroundRenderContext, enemy: Battle
   }
 
   const hpFraction = Math.max(0, Math.min(1, enemy.hp / enemy.maxHp));
-  const filledWidth = Math.max(2, hp.w * hpFraction);
-  const vitals = identifyEnemy(scene.add.rectangle(hp.x, hp.y - 25, hp.w + 8, 76, 0x0b151f, 0.97)
-    .setStrokeStyle(1, enemy.selected ? enemy.frameColor : 0x627078, enemy.selected ? 0.72 : 0.32),
+  const filledWidth = Math.max(2, hp.w * hpFraction), barH = hp.h - 6, fillX = hp.x - hp.w / 2 + filledWidth / 2;
+  const vitals = identifyEnemy(scene.add.rectangle(hp.x, hp.y - 25, hp.w + 8, 76, 0x09131d, 0.97)
+    .setRounded(8).setStrokeStyle(1.4, enemy.selected ? enemy.frameColor : 0x8ea4b4, enemy.selected ? 0.9 : 0.46),
     'combat-enemy-vitals', enemy.id);
   context.attachTooltip(vitals, enemy.name, `Cohesion ${enemy.hp}/${enemy.maxHp}. ${enemy.moveLabel}`);
   vitals.on('pointerdown', () => context.onEnemyClicked(enemy.id));
   target.add(vitals);
-  target.add(identifyEnemy(scene.add.rectangle(hp.x, hp.y, hp.w, hp.h - 6, 0x34252c, 1)
-    .setStrokeStyle(1, 0x7c6563, 0.4), 'combat-enemy-health-track', enemy.id));
-  target.add(identifyEnemy(scene.add.rectangle(
-    hp.x - hp.w / 2 + filledWidth / 2,
-    hp.y,
-    filledWidth,
-    hp.h - 6,
-    hpFraction > 0.34 ? 0xc46d75 : 0xef746b,
-    0.95,
-  ), 'combat-enemy-health-fill', enemy.id));
+  target.add(identifyEnemy(scene.add.rectangle(hp.x, hp.y, hp.w, barH, 0x261820, 1)
+    .setRounded(3).setStrokeStyle(1, 0x7c6563, 0.45), 'combat-enemy-health-track', enemy.id));
+  target.add(identifyEnemy(scene.add.rectangle(fillX, hp.y, filledWidth, barH,
+    hpFraction > 0.34 ? 0xcf5d68 : 0xf26d63, 0.96).setRounded(3), 'combat-enemy-health-fill', enemy.id));
+  if (filledWidth > 4) {
+    target.add(scene.add.rectangle(fillX, hp.y - barH * 0.25, filledWidth - 2, Math.max(1.5, barH * 0.34), 0xffffff, 0.2));
+  }
   if (enemy.boss) {
     const phaseTwo = enemy.phase === 2;
     const phaseColor = phaseTwo ? 0xff9d4d : 0xf5c85b;
@@ -338,9 +335,9 @@ function renderEnemyLabels(context: BattleForegroundRenderContext, enemy: Battle
     context.attachTooltip(phasePanel, phaseTwo ? 'Boss phase II' : 'Boss phase I', phaseText);
   }
   const value = identifyEnemy(combatText(context, hp.x + hp.w / 2 - 4, hp.y - 20,
-    `${enemy.hp}/${enemy.maxHp}`, 21, '#c8d4dc', undefined, 1), 'combat-enemy-hp-value', enemy.id);
+    `${enemy.hp}/${enemy.maxHp}`, 21, '#dce8f0', undefined, 1), 'combat-enemy-hp-value', enemy.id);
   const nameWidth = Math.max(32, hp.w - value.width - 16);
-  const label = identifyEnemy(combatText(context, hp.x - hp.w / 2 + 4, hp.y - 20, '', 21, '#f2eee6', nameWidth, 0),
+  const label = identifyEnemy(combatText(context, hp.x - hp.w / 2 + 4, hp.y - 20, '', 21, '#f6f1e6', nameWidth, 0),
     'combat-enemy-name', enemy.id);
   fitSingleLine(label, enemy.name.replace(/^The\s+/, '')).setData('fullName', enemy.name);
   target.add([label, value]);
@@ -352,8 +349,8 @@ function renderEnemyLabels(context: BattleForegroundRenderContext, enemy: Battle
   // One named Tell is anchored directly to its own vitals, never between enemies.
   const bx = hp.x;
   const by = hp.y - 48;
-  const badge = identifyEnemy(scene.add.rectangle(bx, by, Math.min(hp.w, 176), 28, 0x10171f, 0.97)
-    .setStrokeStyle(1, ringColor, 0.24), 'combat-enemy-intent-badge', enemy.id)
+  const badge = identifyEnemy(scene.add.rectangle(bx, by, Math.min(hp.w, 176), 28, 0x0d1822, 0.98)
+    .setRounded(6).setStrokeStyle(1.3, ringColor, 0.72), 'combat-enemy-intent-badge', enemy.id)
     .setData('description', enemy.moveDescription);
   context.attachTooltip(
     badge,
@@ -376,7 +373,8 @@ function renderEnemyLabels(context: BattleForegroundRenderContext, enemy: Battle
   }
   if (enemy.block > 0 || enemy.weak > 0) {
     const statusY = hp.y + 26;
-    const panel = identifyEnemy(scene.add.rectangle(hp.x, statusY, hp.w + 8, 24, 0x0b151f, 0.97),
+    const panel = identifyEnemy(scene.add.rectangle(hp.x, statusY, hp.w + 8, 24, 0x0b1620, 0.97)
+      .setRounded(5).setStrokeStyle(1, 0x5c7282, 0.42),
       'combat-enemy-status-panel', enemy.id);
     context.attachTooltip(panel, enemy.name, enemy.status);
     panel.on('pointerdown', () => context.onEnemyClicked(enemy.id));

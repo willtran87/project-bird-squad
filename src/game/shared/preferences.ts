@@ -4,7 +4,7 @@ import { safeStorageGet, safeStorageSet } from '../safe-storage';
 import { controlPanelRegistryKey, controlPanelFocusRegistryKey, controlPanelPageRegistryKey, controlCaptureRegistryKey, controlBindingsAreDefault, CONTROL_BINDING_DEFINITIONS, controlBindingLabel } from '../input-bindings';
 import { screenShakeState, flashEffectsState } from '../visual-accessibility';
 import type { AnimationPace, CombatPace, MotionPreference, TextPace } from './runtime-types';
-import { COMBAT_INTRO_MIN_DISMISS_MS } from './fx-textures';
+import { COMBAT_INTRO_MIN_DISMISS_MS } from './layout-constants';
 import { FAST_MODE_TIME_SCALE, normalizeFastMode, normalizeRumble, type FastModePreference, type RumblePreference } from '../pace-rules';
 
 const SETTINGS_CONTROL_LABELS = ['Audio', 'Music', 'SFX', 'Card Voices', 'Ambience', 'Controls', 'Motion', 'Contrast', 'Effects', 'Combat Pace', 'Animation Pace', 'Text Pace', 'Screen Reader', 'Color Cues', 'Screen Shake', 'Flashes', 'Fast Mode', 'Rumble'] as const;
@@ -55,10 +55,12 @@ const FAST_MODE_STORAGE_KEY = 'birdsquad.fastMode';
 const RUMBLE_STORAGE_KEY = 'birdsquad.rumble';
 
 
+let reducedMotionMedia: MediaQueryList | null | undefined;
+
 function systemPrefersReducedMotion(): boolean {
-  return typeof window !== 'undefined'
-    && typeof window.matchMedia === 'function'
-    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+  reducedMotionMedia ??= window.matchMedia('(prefers-reduced-motion: reduce)');
+  return reducedMotionMedia.matches;
 }
 
 

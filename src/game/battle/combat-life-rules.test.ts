@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { hitWeight } from '../combat-rules';
 import {
-  approach, comboStyle, enemyBadges, flockBadges, GHOST_HOLD_MS, intentIcon, leaderAccentColor, leaderFlourish,
+  approach, comboStyle, enemyBadges, flockBadges, flockWardState, GHOST_HOLD_MS, intentIcon, leaderAccentColor, leaderFlourish,
   rollPlan, rollValue, stepGhost, waymarkTarget,
 } from './combat-life-rules';
 
@@ -12,6 +12,17 @@ describe('combat life rules', () => {
       ['cover', 5], ['winded', 2], ['ruffled', 1], ['openSky', undefined], ['molt', undefined], ['resonance', 3]]);
     expect(flockBadges({ block: 0, weak: 0, frail: 0 })).toEqual([]);
     expect(enemyBadges({ block: 7, weak: 2 }).map(b => b.label)).toEqual(['7 Cover', '2 Winded']);
+  });
+
+  it('shows incoming ward state while unblocked damage remains and switches to shield once prevented', () => {
+    expect(flockWardState(0, { total: 0, hpLoss: 0 })).toBe('none');
+    expect(flockWardState(0, undefined)).toBe('none');
+    expect(flockWardState(0, { total: 6, hpLoss: 6 })).toBe('incoming');
+    expect(flockWardState(4, { total: 6, hpLoss: 2 })).toBe('incoming');
+    expect(flockWardState(6, { total: 6, hpLoss: 0 })).toBe('shield');
+    expect(flockWardState(0, { total: 6, hpLoss: 0 })).toBe('shield');
+    expect(flockWardState(5, { total: 0, hpLoss: 0 })).toBe('shield');
+    expect(flockWardState(5, undefined)).toBe('shield');
   });
 
   it('maps every intent kind to an icon, with unknown as the fallback', () => {

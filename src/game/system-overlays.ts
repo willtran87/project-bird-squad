@@ -570,15 +570,18 @@ function renderSettingsVolumeSlider(
   const knob = addUi(addTo, scene.add.circle(knobX, cy, 9, 0x86b1be, 0.96)
     .setStrokeStyle(2, accent, 0.96));
   const glint = addUi(addTo, scene.add.circle(knobX, cy, 4, 0x0b1723, 0.86));
-  const applyPointer = (pointer: Phaser.Input.Pointer) => {
+  let lastStepped = Math.round(normalized * 20) / 20;
+  const applyPointer = (pointer: Phaser.Input.Pointer, force = false) => {
     // The phone-landscape lens zooms the camera; read the slider in world space there.
     const px = document.documentElement.dataset.layout === 'compact' ? pointer.worldX : pointer.x;
-    const next = clamp((px - trackX) / trackWidth, 0, 1);
-    onChange(Math.round(next * 20) / 20);
+    const stepped = Math.round(clamp((px - trackX) / trackWidth, 0, 1) * 20) / 20;
+    if (!force && Math.abs(stepped - lastStepped) < 1e-6) return;
+    lastStepped = stepped;
+    onChange(stepped);
   };
-  hit.on('pointerdown', applyPointer);
+  hit.on('pointerdown', (pointer: Phaser.Input.Pointer) => applyPointer(pointer, true));
   hit.on('pointermove', (pointer: Phaser.Input.Pointer) => {
-    if (pointer.isDown) applyPointer(pointer);
+    if (pointer.isDown) applyPointer(pointer, false);
   });
   hit.on('pointerover', () => {
     track.setAlpha(frame ? 0.4 : 0.86);

@@ -57,7 +57,7 @@ const open = new Map<string, number>();
  * it (`overlay.set`, docs/game/audio-events.md). `owner` is the overlay's
  * lifecycle object; a redraw destroys and recreates it in one call stack, so
  * the close is only sent if nothing has reopened it by the next microtask. */
-export function overlayAmbience(owner: Phaser.GameObjects.GameObject, id: string) {
+export function overlayAmbience(owner: Pick<Phaser.Events.EventEmitter, 'once'>, id: string) {
   const count = open.get(id) ?? 0;
   open.set(id, count + 1);
   if (!count) birdAudio.play('overlay.set', { id, open: true });

@@ -4,13 +4,14 @@ import { installVirtualController, pressController, controllerButton } from './h
 test('remapped Help keeps J and Shift+J while F8 opens Flyway across scenes',async({page})=>{
   await page.addInitScript(()=>localStorage.setItem('birdsquad.controlBindings',JSON.stringify({version:1,bindings:{guide:'KeyJ'}})));
   await page.goto('/');
-  await expect(page.locator('#flyway-launch')).toContainText('F8');
+  await expect(page.locator('#flyway-launch')).toHaveText('Flight Stories');
   await expect(page.locator('#flyway-launch')).toHaveAttribute('aria-label',/Keyboard F8/);
   await page.keyboard.press('F8');await expect(page.locator('#flyway-book')).toBeVisible();
   await page.keyboard.press('Escape');await expect(page.locator('#flyway-book')).toHaveCount(0);
   await page.waitForFunction(()=>(window as any).__birdSquadGame.scene.isActive('MenuScene'));
   await page.evaluate(()=>(window as any).__birdSquadGame.scene.getScene('MenuScene').startRun());
   await page.waitForFunction(()=>{const s=(window as any).__birdSquadGame.scene.getScene('RouteScene');return s.routeEssentialAssetsReady&&s.openFlyway;});
+  await expect(page.locator('#flyway-launch')).toContainText('F8');
   await page.keyboard.press('F8');await expect(page.locator('#flyway-book')).toBeVisible();
   await page.keyboard.press('Escape');
   await page.waitForFunction(()=>(window as any).__birdSquadGame.scene.isActive('RouteScene'));

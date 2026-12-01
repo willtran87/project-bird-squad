@@ -55,12 +55,16 @@ export function renderProfileDashboard(scene: Phaser.Scene, view: ProfileDashboa
     quietText(scene, 94, y, progress.label, 260, 20, DECISION_UI.secondary);
     quietText(scene, 358, y, `${progress.value}/${progress.total}`, 104, 20)
       .setOrigin(1, 0).setName('profile-progress-value');
-    scene.add.rectangle(226, y + 39, 264, 10, 0x09131d, 0.96).setStrokeStyle(1, 0x3b5868, 0.72);
-    const width = 264 * Phaser.Math.Clamp(progress.value / Math.max(1, progress.total), 0, 1);
+    scene.add.rectangle(226, y + 39, 264, 12, 0x07111a, 0.98)
+      .setRounded(6).setStrokeStyle(1.2, 0x4b6878, 0.78);
+    trim.fillStyle(0xd8bc77, 0.85)
+      .fillCircle(94, y + 39, 2.5).fillCircle(358, y + 39, 2.5);
+    const width = 256 * Phaser.Math.Clamp(progress.value / Math.max(1, progress.total), 0, 1);
     if (width > 0) {
-      const fillCol = index === 1 ? 0xd8bc77 : 0x7bc2d4;
-      scene.add.rectangle(94 + width / 2, y + 39, Math.max(6, width - 2), 8, fillCol, 0.95);
-      scene.add.rectangle(94 + width / 2, y + 36.5, Math.max(6, width - 4), 2, 0xffffff, 0.24);
+      const fillCol = index === 1 ? 0xd8bc77 : index === 2 ? 0x8ad6e6 : 0x7bc2d4;
+      const w = Math.max(8, width);
+      scene.add.rectangle(98 + w / 2, y + 39, w, 8, fillCol, 0.96).setRounded(4);
+      scene.add.rectangle(98 + w / 2, y + 36.8, Math.max(4, w - 4), 2, 0xffffff, 0.26);
     }
   });
   quietButton(scene, { x: 226, y: 589, width: 264, label: `Flight Log · ${view.historyCount}`,
@@ -92,6 +96,7 @@ export function renderProfileDashboard(scene: Phaser.Scene, view: ProfileDashboa
     const y = 286 + index * 61;
     const accent = LEADER_ACCENTS[leader.id] ?? 0xd8bc77;
     scene.add.rectangle(790, y + 27, 770, 56, index % 2 ? 0x10212c : 0x132632, 1)
+      .setRounded(6).setStrokeStyle(1, 0x263c4b, 0.45)
       .setName('profile-leader-row').setData('leaderId', leader.id);
     trim.fillStyle(accent, leader.unlocked ? 0.9 : 0.28).fillRect(405, y + 1, 4, 52);
     if (leader.unlocked) trim.lineStyle(1.4, accent, 0.45).strokeCircle(1166, y + 39, 6);

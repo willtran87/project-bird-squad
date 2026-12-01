@@ -17,8 +17,13 @@ function statusRegion() {
   return typeof document === 'undefined' ? null : document.getElementById(REGION_ID);
 }
 
+let lastPolledRaw = '';
+
 function loadScreenReaderSummary() {
-  return summaryModulePromise ??= import('./screen-reader-summary');
+  return summaryModulePromise ??= import('./screen-reader-summary').catch((error) => {
+    summaryModulePromise = undefined;
+    throw error;
+  });
 }
 
 export function announceScreenReaderRuntime(message: string, direct = true) {
@@ -34,12 +39,13 @@ export function announceScreenReaderRuntime(message: string, direct = true) {
 }
 
 async function pollScreenReaderState() {
-  if (!enabled) return;
+  if (!enabled || Date.now() < directAnnouncementUntil) return;
   try {
     const raw = window.render_game_to_text?.();
-    if (!raw) return;
+    if (!raw || raw === lastPolledRaw) return;
     const summary = await loadScreenReaderSummary();
     if (!enabled || Date.now() < directAnnouncementUntil) return;
+    lastPolledRaw = raw;
     announceScreenReaderRuntime(summary.screenReaderSummary(JSON.parse(raw)), false);
   } catch {
     // A transient scene handoff can replace the text-state function mid-poll.

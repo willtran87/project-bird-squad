@@ -239,10 +239,10 @@ function renderPile(context: BattleHudRenderContext, pile: BattleHudPileView) {
   const { scene, root, assets, fontFamily, boldFontStyle } = context;
   const { x, y, count, label, onInspect, accent } = pile;
   const draw = label === 'DRAW';
-  const hit = scene.add.rectangle(x, y - 3, 110, 106, 0x0a1722, 0.62)
-    .setName('combat-pile-hit').setInteractive({ useHandCursor: true });
-  const paint = (hot: boolean) => hit.setFillStyle(hot ? 0x162b36 : 0x0a1722, hot ? 0.92 : 0.62)
-    .setStrokeStyle(hot ? 1.5 : 1.2, hot ? 0x8bd0d6 : accent, hot ? 0.88 : count ? 0.48 : 0.24);
+  const hit = scene.add.rectangle(x, y - 3, 110, 106, 0x0a1722, 0.72)
+    .setRounded(10).setName('combat-pile-hit').setInteractive({ useHandCursor: true });
+  const paint = (hot: boolean) => hit.setFillStyle(hot ? 0x162b36 : 0x0a1722, hot ? 0.94 : 0.72)
+    .setStrokeStyle(hot ? 1.6 : 1.2, hot ? 0x8bd0d6 : accent, hot ? 0.9 : count ? 0.54 : 0.28);
   paint(false);
   hit.on('pointerdown', onInspect).on('pointerover', () => paint(true)).on('pointerout', () => paint(false));
   context.attachTooltip(hit, draw ? 'Draw Pile' : 'Discard Pile',
@@ -289,57 +289,24 @@ export function renderBattleBeatBadge(context: BattleHudRenderContext) {
     return beatUi;
   }
 
-  const fillColor = beat.phase === 'impact'
-    ? 0xff5247
-    : beat.phase === 'recovery'
-      ? 0x8fd6a0
-      : beat.phase === 'release'
-        ? 0xff9d4d
-        : 0xffcf7a;
-  const railX = beatX - 141;
-  const railY = beatY + 25;
-  const railW = 282;
+  const fillColor = ({ impact: 0xff5247, recovery: 0x8fd6a0, release: 0xff9d4d } as Record<string, number>)[beat.phase] ?? 0xffcf7a;
+  const railX = beatX - 141, railY = beatY + 25, railW = 282;
+  const beatTxt = (bx: number, by: number, str: string, col: string, ox: number, name: string, wrap?: number) =>
+    scene.add.text(bx, by, str, { fontFamily, fontSize: UI_TYPE.secondary, fontStyle: boldFontStyle, color: col, resolution: 2,
+      ...(wrap ? { wordWrap: { width: wrap }, maxLines: 1 } : {}) }).setOrigin(ox, 0.5).setName(name);
   beatUi.add(scene.add.rectangle(railX + railW / 2, railY, railW, 6, 0x020409, 0.84)
-    .setStrokeStyle(1, 0xffcf7a, 0.28)
-    .setName('combat-enemy-beat-progress-rail'));
+    .setStrokeStyle(1, 0xffcf7a, 0.28).setName('combat-enemy-beat-progress-rail'));
   const fill = scene.add.rectangle(railX, railY, railW, 6, fillColor, 0.9)
-    .setOrigin(0, 0.5)
-    .setScale(Math.max(0.025, beat.progress.progress), 1)
-    .setName('combat-enemy-beat-progress-fill');
+    .setOrigin(0, 0.5).setScale(Math.max(0.025, beat.progress.progress), 1).setName('combat-enemy-beat-progress-fill');
   beatUi.add(fill);
-  const remaining = Math.max(0, beat.progress.durationMs - beat.progress.elapsedMs)
-    / (beat.acceleration?.active ? beat.acceleration.multiplier : 1);
-  if (remaining > 80) {
-    scene.tweens.add({ targets: fill, scaleX: 1, duration: remaining, ease: 'Linear' });
-  }
-  beatUi.add(scene.add.text(beatX - 141, beatY - 16, beat.progress.label, {
-    fontFamily,
-    fontSize: UI_TYPE.secondary,
-    fontStyle: boldFontStyle,
-    color: '#ffcf7a',
-    resolution: 2,
-  }).setOrigin(0, 0.5).setName('combat-enemy-phase-label'));
+  const remaining = Math.max(0, beat.progress.durationMs - beat.progress.elapsedMs) / (beat.acceleration?.active ? beat.acceleration.multiplier : 1);
+  if (remaining > 80) scene.tweens.add({ targets: fill, scaleX: 1, duration: remaining, ease: 'Linear' });
+  beatUi.add(beatTxt(railX, beatY - 16, beat.progress.label, '#ffcf7a', 0, 'combat-enemy-phase-label'));
   if (beat.acceleration?.available) {
-    beatUi.add(scene.add.text(
-      beatX + 141,
-      beatY - 16,
-      beat.acceleration.active ? `Hustle ${beat.acceleration.multiplier}×` : 'Hold: Hustle',
-      {
-        fontFamily,
-        fontSize: UI_TYPE.secondary,
-        fontStyle: boldFontStyle,
-        color: beat.acceleration.active ? '#76e6dc' : '#a8b8bf', resolution: 2,
-      },
-    ).setOrigin(1, 0.5).setName('combat-enemy-acceleration-label'));
+    beatUi.add(beatTxt(beatX + 141, beatY - 16, beat.acceleration.active ? `Hustle ${beat.acceleration.multiplier}×` : 'Hold: Hustle',
+      beat.acceleration.active ? '#76e6dc' : '#a8b8bf', 1, 'combat-enemy-acceleration-label'));
   }
-  const move = scene.add.text(beatX - 141, beatY + 7, '', {
-    fontFamily,
-    fontSize: UI_TYPE.secondary,
-    fontStyle: boldFontStyle,
-    color: '#f6e6bd',
-    resolution: 2, wordWrap: { width: 282 }, maxLines: 1,
-  }).setOrigin(0, 0.5).setName('combat-enemy-move-label');
-  beatUi.add(fitTextExcerpt(move, beat.move, 1));
+  beatUi.add(fitTextExcerpt(beatTxt(railX, beatY + 7, '', '#f6e6bd', 0, 'combat-enemy-move-label', railW), beat.move, 1));
   return beatUi;
 }
 
@@ -454,9 +421,10 @@ export function renderBattleSelectionPreview(
   container.once(Phaser.GameObjects.Events.DESTROY, () => {
     logObjects.forEach((child, index) => { if (child.active) child.setVisible(previousVisibility[index]); });
   });
-  container.add(scene.add.rectangle(gameWidth / 2, y, 600, 52, 0x07101a, 0.97)
-    .setStrokeStyle(1, context.cyan, 0.72)
+  container.add(scene.add.rectangle(gameWidth / 2, y, 600, 52, 0x07121d, 0.98)
+    .setRounded(8).setStrokeStyle(1.3, context.cyan, 0.72)
     .setName('combat-outcome-preview'));
+  container.add(scene.add.rectangle(gameWidth / 2, y - 24, 572, 1, 0xffffff, 0.16));
   const titleY = y - 13;
   // The selected hand card and enemy already identify the action. Keep the
   // real forecast to two rows, below the crowded enemy-status lane.
@@ -507,7 +475,7 @@ export function renderBattleSelectionPreview(
   const narrow = commandW < 188;
   const frameH = narrow ? 46 : 24;
   const commandFrame = scene.add.rectangle(commandX, commandY, commandW, frameH, 0x102534, 0.98)
-    .setStrokeStyle(1, context.gold, 0.72)
+    .setRounded(7).setStrokeStyle(1.2, context.gold, 0.78)
     .setName('combat-selection-command-frame')
     .setData('placement', { spot: spots.indexOf(clearSpot), blockers: blockers.map(b => [b.left, b.top, b.right, b.bottom].map(Math.round)) });
   container.add(commandFrame);
@@ -539,6 +507,8 @@ export function renderBattleSelectionPreview(
   }
   if (preview.fields) {
     const { cost, impact, protection, notice, critical } = preview.fields;
+    container.add([scene.add.rectangle(gameWidth / 2 - 95, y - 13, 1, 15, context.cyan, 0.26),
+      scene.add.rectangle(gameWidth / 2 + 95, y - 13, 1, 15, context.cyan, 0.26)]);
     for (const [index, value] of [cost, impact, protection].entries()) {
       container.add(scene.add.text(gameWidth / 2 - 190 + index * 190, y - 13, value, {
         ...textStyle, fontStyle: boldFontStyle, color: '#dffbff',

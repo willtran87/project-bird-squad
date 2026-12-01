@@ -56,6 +56,8 @@ export const WAYMARK_ACTIVE_CAP = 6;
 
 export const STARTING_SCRAP = 40;
 
+export const SURGE_STAT_BONUS = 1;
+
 const QUICK_FLIGHT_MAP_INDICES = [0, 2, 3];
 
 
