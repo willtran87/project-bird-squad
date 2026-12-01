@@ -221,7 +221,7 @@ function renderRow(context: BattleInspectRenderContext, card: BattleInspectCardV
     context.target.add(context.scene.add.rectangle(x + 292, y + 15, 7, 7, 0xffe1a3, 0.92).setAngle(45));
   }
   if (selected) {
-    context.target.add(context.scene.add.rectangle(x + 150, y + 15, 316, MIN_SUPPORTED_TOUCH_TARGET, 0x06151b, 0.02)
+    context.target.add(context.scene.add.rectangle(x + 150, y + 15, 326, MIN_SUPPORTED_TOUCH_TARGET, 0x06151b, 0.02)
       .setRounded(8)
       .setStrokeStyle(2, 0x8df4ff, 0.98).setName('combat-pile-input-focus-ring').setData('instanceId', card.id));
     context.target.add(context.scene.add.rectangle(x - 12, y + 15, 4, 34, 0x8df4ff, 0.96)
@@ -376,8 +376,8 @@ export function renderBattleInspect(context: BattleInspectRenderContext) {
   cards.slice(scroll, scroll + context.visibleRows).forEach((card, index) => renderRow(context, card, index, selected?.id === card.id));
   if (scroll > 0) context.target.add(context.scene.add.rectangle(290, 184, 312, 10, 0x03070e, 0.72));
   if (scroll < maxScroll) context.target.add(context.scene.add.rectangle(290, 604, 312, 10, 0x03070e, 0.72));
-  renderScrollButton(context, 486, 214, 'up', scroll > 0);
-  renderScrollButton(context, 486, 610, 'down', scroll < maxScroll);
+  renderScrollButton(context, 492, 214, 'up', scroll > 0);
+  renderScrollButton(context, 492, 610, 'down', scroll < maxScroll);
   const pageText = cards.length === 0
     ? '0 / 0'
     : `${scroll + 1}-${scroll + Math.min(context.visibleRows, cards.length - scroll)} / ${cards.length}`;

@@ -2065,6 +2065,7 @@ private playBattleIntro(onComplete?: () => void) {
   }
 
   private performBattleRender() {
+    this.incomingPreviewCache = undefined;
     if (!this.root?.active) return;
     const startedAt = performance.now();
     try {
@@ -8300,12 +8301,15 @@ private playBattleIntro(onComplete?: () => void) {
     let key = `${roost ? 1 : 0}|${this.turn}|${this.cardsPlayedThisTurn}|${this.zeroCostThisTurn}|${this.firstAttackThisTurn ? 1 : 0}|${this.runDifficulty}|${this.runLeaderId}|${this.markFirstOpenSkyConsumed ? 1 : 0}|${this.routeMarks.join(',')}|${this.markFiredThisTurn.size}|${this.leaderSignatureUsed.size}|${this.flyway?.relic ?? ''}|${this.flyway?.condition ?? ''}|${f.hp},${f.maxHp},${f.block},${f.weak},${f.exposed ? 1 : 0},${f.molt ? 1 : 0},${f.openSkyGuard},${f.openSkyReduction},${f.flow},${f.flowMax}|`;
     for (let i = 0; i < this.hand.length; i += 1) {
       const c = this.hand[i];
-      key += `${c.id}:${c.upgraded ? 1 : 0}:${c.preenBranch ?? ''},`;
+      key += `${c.id}:${c.upgraded ? 1 : 0}:${c.preenBranch ?? ''}:${c.runtime.effects.join(';')}:${(c.runtime.moltEffects ?? []).join(';')},`;
     }
     key += '|';
     for (let i = 0; i < this.enemies.length; i += 1) {
       const e = this.enemies[i];
-      key += `${e.id}:${e.hp}:${e.maxHp}:${e.block}:${e.weak}:${e.hitThisTurn ? 1 : 0}:${e.phase}:${e.intentIndex}:${e.nextAttackBonus}:${e.damageBonus}:${e.solo ? 1 : 0}:${e.flywayBroken ? 1 : 0},`;
+      let mv = '';
+      const moves = e.runtime.moves;
+      for (let m = 0; m < moves.length; m += 1) mv += `${moves[m].id}:${moves[m].effects.join(';')}/`;
+      key += `${e.id}:${e.hp}:${e.maxHp}:${e.block}:${e.weak}:${e.hitThisTurn ? 1 : 0}:${e.phase}:${e.intentIndex}:${e.nextAttackBonus}:${e.damageBonus}:${e.solo ? 1 : 0}:${e.flywayBroken ? 1 : 0}:${mv},`;
     }
     if (this.incomingPreviewCache?.key === key) return this.incomingPreviewCache.value;
     const value = this.enemyDamageProjection(this.enemies, this.flock, roost);

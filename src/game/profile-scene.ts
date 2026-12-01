@@ -5388,18 +5388,16 @@ function renderFlightLogOverlay(
   const text = (x: number, y: number, value: string, width: number, size = 21, color = UI_FIELD.text) =>
     scene.add.text(x, y, value, { fontFamily: UI_FONT, fontSize: size, color, resolution: 2,
       wordWrap: { width, useAdvancedWrap: true }, lineSpacing: 3 });
-  text(92, 58, 'Flight Log', 700, 32, UI_FIELD.warm).setName('profile-flight-log-title');
+  text(92, 54, 'Flight Log', 700, 32, UI_FIELD.warm).setName('profile-flight-log-title');
   quietButton(scene, { x: 1094, y: 82, width: 156, label: 'Back', name: 'profile-flight-log-close',
     onActivate: () => closeFlightLog(scene, state, dependencies) });
-  text(92, 104, 'Your last 50 flights stay on this device and are included in backups.', 1096, 19, UI_SOFT);
-  text(92, 134, `Tab: actions · ${controlBindingLabel('previous')} / ${controlBindingLabel('next')}: flight · PgUp / PgDn: page · ${controlBindingLabel('confirm')}: activate · ${controlBindingLabel('back')}: back`,
+  text(92, 98, 'Your last 50 flights stay on this device and are included in backups.', 1096, 19, UI_SOFT);
+  text(92, 126, `Tab: actions · ${controlBindingLabel('previous')} / ${controlBindingLabel('next')}: flight · PgUp / PgDn: page · ${controlBindingLabel('confirm')}: activate · ${controlBindingLabel('back')}: back`,
     1096, 19, UI_SOFT).setName('profile-flight-log-input-hint');
-  scene.add.rectangle(307, 391, 434, 462, 0x07101a, 0.94)
-    .setRounded(10).setStrokeStyle(1, 0x2d4354, 0.55).setName('profile-flight-log-list-panel');
   pageEntries.forEach((entry, index) => {
-    const globalIndex = pageStart + index, y = 193 + index * 66;
+    const globalIndex = pageStart + index, y = 187 + index * 66;
     const selected = globalIndex === state.flightLogIndex;
-    const row = scene.add.rectangle(307, y, 422, 58, selected ? 0x1a3442 : 0x0e1e29, 1)
+    const row = scene.add.rectangle(307, y, 430, 58, selected ? 0x1a3442 : 0x0e1e29, 1)
       .setRounded(7).setStrokeStyle(selected ? 2 : 1, selected ? UI_FIELD.cyan : 0x344b5b)
       .setInteractive({ useHandCursor: true }).setName(`profile-flight-log-row-${globalIndex}`).setData('runId', entry.id)
       .setData('selected', selected)
@@ -5409,22 +5407,22 @@ function renderFlightLogOverlay(
         state.flightLogIndex = globalIndex;
         openSelectedFlight(scene, state, dependencies);
       });
-    scene.add.rectangle(101, y, 3, 42, entry.result === 'win' ? 0x8fd6a0 : 0xff8f78, 0.9);
+    scene.add.rectangle(97, y, 3, 42, entry.result === 'win' ? 0x8fd6a0 : 0xff8f78, 0.9);
     folioChoiceControl(row, `Review flight ${entry.seed}`);
-    text(114, y - 24, `${entry.result === 'win' ? 'Win' : 'Loss'} · ${entry.difficulty} · ${entry.runMode === 'quick' ? 'Quick' : 'Full'}`, 390, 21,
+    text(110, y - 24, `${entry.result === 'win' ? 'Win' : 'Loss'} · ${entry.difficulty} · ${entry.runMode === 'quick' ? 'Quick' : 'Full'}`, 396, 21,
       entry.result === 'win' ? '#a9f4b7' : '#ffb8ad').setName('profile-history-result');
-    text(114, y + 3, `${entry.leader} · ${quantity(entry.deckSize, 'card')} · ${quantity(entry.stops, 'stop')}`, 390, 19, UI_SOFT)
+    text(110, y + 3, `${entry.leader} · ${quantity(entry.deckSize, 'card')} · ${quantity(entry.stops, 'stop')}`, 396, 19, UI_SOFT)
       .setName('profile-history-row-detail');
   });
-  const newer = quietButton(scene, { x: 162, y: 648, width: 132, label: 'Newer', name: 'profile-flight-log-page-newer',
+  const newer = quietButton(scene, { x: 162, y: 650, width: 132, label: 'Newer', name: 'profile-flight-log-page-newer',
     enabled: page > 0, onActivate: () => pageFlightHistory(scene, state, dependencies, -1) });
-  const older = quietButton(scene, { x: 452, y: 648, width: 132, label: 'Older', name: 'profile-flight-log-page-older',
+  const older = quietButton(scene, { x: 452, y: 650, width: 132, label: 'Older', name: 'profile-flight-log-page-older',
     enabled: page < pageCount - 1, onActivate: () => pageFlightHistory(scene, state, dependencies, 1) });
   newer.setData('page', Math.max(1, page)); older.setData('page', Math.min(pageCount, page + 2));
   [newer, older].forEach(hit => hit.getData('labelObject').setName('profile-history-page-action'));
-  text(307, 648, `${page + 1} / ${pageCount}`, 130, 19, UI_SOFT).setOrigin(0.5).setName('profile-history-page-count');
+  text(307, 650, `${page + 1} / ${pageCount}`, 130, 19, UI_SOFT).setOrigin(0.5).setName('profile-history-page-count');
   const selected = history[state.flightLogIndex];
-  scene.add.rectangle(867, 424, 634, 496, 0x07101a, 0.96)
+  scene.add.rectangle(867, 428, 634, 500, 0x07101a, 0.96)
     .setRounded(10).setStrokeStyle(1.2, 0xc9b079, 0.38).setName('profile-flight-log-preview');
   if (!selected) {
     text(867, 410, 'No completed flights yet.', 560, 21, UI_SOFT).setOrigin(0.5);
@@ -5539,11 +5537,11 @@ function renderSavedDeckTemplatePicker(
   const body = folioReaderText(scene, 766, 360, detail, 408, UI_TYPE.secondary,
     state.savedDeckStatus === 'failed' ? '#ffb8ad' : UI_SOFT).setName('profile-folio-template-detail');
   fitTextExcerpt(body, detail, 8);
-  quietButton(scene, { x: 266, y: 618, width: 320, label: 'Build Folio', name: 'profile-folio-template-build-hit',
+  quietButton(scene, { x: 287, y: 618, width: 390, label: 'Build Folio', name: 'profile-folio-template-build-hit',
     kind: selected?.available ? 'primary' : 'secondary', enabled: Boolean(selected?.available),
     onActivate: () => createSavedDeckFromTemplate(scene, state, dependencies) })
     .setData('leaderId', selected?.leader.id ?? null).setData('available', selected?.available ?? false);
-  quietButton(scene, { x: 1014, y: 618, width: 320, label: 'Back to Folios', name: 'profile-folio-template-cancel-hit',
+  quietButton(scene, { x: 993, y: 618, width: 390, label: 'Back to Folios', name: 'profile-folio-template-cancel-hit',
     onActivate: () => closeSavedDeckTemplate(scene, state, dependencies) });
   folioReaderText(scene, 92, 659,
     `Tab / D-pad left/right: focus · Up/down: browse · ${controlBindingLabel('confirm')} / A: activate · ${controlBindingLabel('back')} / B: back`,
@@ -5558,7 +5556,7 @@ function renderSaveDataOverlay(
   playtestRunCount: number,
 ) {
   const compact = !playtestMode && !state.pendingRestore;
-  const cy = compact ? 352 : 360, h = compact ? 456 : 640, top = cy - h / 2, bot = cy + h / 2;
+  const cy = 360, h = 640, top = cy - h / 2, bot = cy + h / 2;
   scene.add.rectangle(640, 360, 1280, 720, 0x020408, 0.94)
     .setInteractive().setName('profile-save-data-blocker');
   profileModalFrame(scene, 640, cy, 1040, h, 'profile-save-data-panel');
@@ -5603,18 +5601,18 @@ function renderSaveDataOverlay(
     return;
   }
   if (compact) {
-    scene.add.rectangle(640, top + 244, 928, 176, 0x0c1724, 0.92).setRounded(10).setStrokeStyle(1.2, 0xc9b079, 0.36);
+    scene.add.rectangle(640, 356, 928, 216, 0x0c1724, 0.92).setRounded(10).setStrokeStyle(1.2, 0xc9b079, 0.36);
   }
-  action(split ? 370 : 426, compact ? top + 214 : 260, split ? 428 : 368, 'Download Backup',
+  action(split ? 370 : 426, compact ? 304 : 260, split ? 428 : 368, 'Download Backup',
     'profile-save-download-hit', 'saveDownload', () => downloadFullSave(scene, state, dependencies));
-  const restore = action(split ? 370 : 854, split ? 336 : compact ? top + 214 : 260, split ? 428 : 368, 'Restore Backup',
+  const restore = action(split ? 370 : 854, split ? 336 : compact ? 304 : 260, split ? 428 : 368, 'Restore Backup',
     'profile-save-restore-file-hit', 'saveRestore', () => selectSaveToRestore(scene, state, dependencies));
   if (state.saveFileCancel) restore.setData('statusLabel', 'Reading backup…').setData('status', 'loading');
   else if (state.focus === 'saveRestore' && ['invalid', 'restoreFailed'].includes(state.saveDataStatus))
     restore.setData({statusLabel: 'Retry Restore Backup', status: 'error'});
   const statusColor = state.saveDataStatus === 'invalid' || state.saveDataStatus === 'restoreFailed'
     ? '#ffb8ad' : state.saveDataStatus === 'restored' ? '#a9f4b7' : UI_FIELD.cyanText;
-  text(split ? 156 : 640, split ? 398 : compact ? top + 286 : 334,
+  text(split ? 156 : 640, split ? 398 : compact ? 368 : 334,
     state.saveDataMessage || 'Backups stay on your device. Nothing is uploaded.',
     split ? 428 : 860, 21, statusColor).setOrigin(split ? 0 : 0.5, 0).setAlign(split ? 'left' : 'center').setName('profile-save-data-status');
   if (playtestMode) {
