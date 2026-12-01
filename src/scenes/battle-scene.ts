@@ -5126,7 +5126,7 @@ private playBattleIntro(onComplete?: () => void) {
     return this.simulateCardOutcome(card, this.selectedEnemyId).flowGain > 0;
   }
 
-  private simulateCardOutcome(card: Card, enemyId: string) {
+  simulateCardOutcome(card: Card, enemyId: string) {
     const contract = this.activeCardContract(card);
     if (!this.combatPreviewModule) {
       const flockBefore = {
@@ -7424,7 +7424,7 @@ private playBattleIntro(onComplete?: () => void) {
   }
 
 
-  private checkCardCondition(
+  checkCardCondition(
     condition: string,
     card: Card,
     enemyId: string,
@@ -9353,7 +9353,7 @@ private playBattleIntro(onComplete?: () => void) {
     return cards;
   }
 
-  private flockStats() {
+  flockStats() {
     const stats = aggregateFlockStats(this.allDeckCards());
     stats.openSkyGuard = Math.max(stats.openSkyGuard ?? 0, this.flock.openSkyGuard);
     return stats;

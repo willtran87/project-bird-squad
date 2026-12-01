@@ -399,7 +399,7 @@ export class CombatLife {
       if (enemy.block > 0 && point && actor) {
         const s = actor.scale, pulse = still ? 0.5 : 0.5 + 0.5 * Math.sin(t * 0.005 + s);
         let ok = false;
-        scene.events.emit('combat-setpiece', 'enemy-cover', g, { point, s, pulse, k: this.lean ? 0.7 : 1 }, () => { ok = true; });
+        scene.events.emit('combat-setpiece', 'enemy-cover', g, { id, point, s, pulse, k: this.lean ? 0.7 : 1 }, () => { ok = true; });
         if (!ok) g.lineStyle(2.4 * s, 0x7acbff, 0.4 * pulse).beginPath().arc(point.x + 18 * s, point.y - 52 * s, 96 * s, Math.PI - 0.35, Math.PI + 0.35).strokePath();
       }
     }
@@ -757,7 +757,7 @@ export class CombatLife {
     this.play('waymark-line', 560, [g], (t) => {
       const head = still ? 1 : ease.cubicOut(Math.min(1, t * 1.65)), tail = still ? 0 : Math.max(0, head - 0.42);
       let ok = false;
-      scene.events.emit('combat-setpiece', 'waymark', g, { sx, sy, t, head, tail, curves }, () => { ok = true; });
+      scene.events.emit('combat-setpiece', 'waymark', g, { sx, sy, t, head, tail, curves, fx: mark.effects ?? (mark.effect ? [mark.effect] : []) }, () => { ok = true; });
       if (!ok) { g.clear().lineStyle(2.5, 0xc9a6ff, 1 - t); curves.forEach(c => c.draw(g, 12)); }
     });
   }

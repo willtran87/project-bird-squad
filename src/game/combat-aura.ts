@@ -1,10 +1,32 @@
 import Phaser from 'phaser';
 import type { BattleScene } from '../scenes/battle-scene';
 import type { battleActors } from './battle/actors';
+import {
+  type CardConditionState,
+  type EnemyWardState,
+  FOUR_SUITS,
+  type FlowCrownRiskState,
+  type RoostSealState,
+  type SnagWireState,
+  type SuitKey,
+  enemyIntentExtras,
+  enemyWardState,
+  evaluateCardConditionGem,
+  flowCrownRiskState,
+  roostSealState,
+  skyCanopyState,
+  snagWireState,
+  suitConstellationState,
+  targetPreviewCues,
+  waymarkCometColor,
+} from './combat-aura-rules';
+import { createCardEffectResolutionState } from './effects/card-effect-runner';
+import { resolvedLeaderCall } from './flyway-rules';
 import { prefersLeanEffects } from './graphics-quality';
 import type { HapticMoment } from './haptic-dispatch';
 import { pulseHaptic } from './haptics';
 import { birdAudio } from './shared/bird-audio-director';
+import { OVEREXTENSION_CARD_THRESHOLD, currentMove, isSnagCard, suitAccentColor } from './shared/runtime-bridge';
 
 export function fireCombatHaptic(scene: Phaser.Scene, moment: HapticMoment) {
   pulseHaptic(scene, moment);
@@ -51,13 +73,21 @@ export function dressCombatAura(scene: BattleScene) {
     add(g);
   };
   let tether: Phaser.GameObjects.Graphics | undefined;
+  let backdropFx: Phaser.GameObjects.Graphics | undefined;
   let lastBlock: number | undefined;
+  let lastFouled: number | undefined;
   let lastMolt: boolean | undefined;
   let lastCritical: boolean | undefined;
   let lastSatchel = false;
   let lastTerm = '';
+  let snap = emptyAuraSnapshot();
+  const onHud = () => { snap.sig = ''; };
   const enemyBlocks = new Map<string, number>();
   const enemyLive = new Map<string, { alive: boolean; x: number; y: number; s: number }>();
+  const onSetPiece = (kind: string, g: Phaser.GameObjects.Graphics, p: Record<string, unknown>, mark: () => void) =>
+    paintCombatSetPiece(kind, g, p, mark, snap);
+  const onFlockFlow = (g: Phaser.GameObjects.Graphics, flow: number, flowMax: number, flowPreview: number, accent: number, mark: () => void) =>
+    paintFlockFlow(g, flow, flowMax, flowPreview, accent, mark, snap.flowRisk);
   const onPaint = (
     top: Phaser.GameObjects.Container,
     aura: Phaser.GameObjects.Graphics | undefined,
@@ -70,8 +100,9 @@ export function dressCombatAura(scene: BattleScene) {
   ) => {
     const flock = scene.flock;
     const live = scene.mode === 'battle' && !scene.combatIntroActive;
+    snap = refreshAuraSnapshot(scene, stage, snap);
     if (flock) {
-      paintFlockStanceAura(aura, point, flock, lean, still, t, flashScale);
+      paintFlockStanceAura(aura, point, flock, snap, lean, still, t, flashScale);
       const molt = Boolean(flock.molt);
       const crit = live && flock.hp > 0 && flock.hp / Math.max(1, flock.maxHp) <= 0.2;
       if (crit !== lastCritical) {
@@ -82,9 +113,24 @@ export function dressCombatAura(scene: BattleScene) {
       if (live && lastBlock !== undefined && lastBlock > 0 && flock.block === 0 && point) {
         burstCoverShatter(scene, top, point.x + 18, point.y - 74, true, lean, still);
       }
+      if (live && lastFouled !== undefined && lastFouled > 0 && flock.fouled === 0 && point && !lean && !still && top.active) {
+        const ring = scene.add.graphics().setName('combat-fouled-cleanse').setBlendMode(Phaser.BlendModes.ADD);
+        top.add(ring);
+        const st = { u: 0 };
+        scene.tweens.add({
+          targets: st, u: 1, duration: 340, ease: 'Cubic.easeOut',
+          onUpdate: () => {
+            if (!ring.active) return;
+            ring.clear().lineStyle(2.2 * (1 - st.u), 0x8ef5c8, 0.78 * (1 - st.u)).strokeEllipse(point.x, point.y + 26, 48 + st.u * 116, 16 + st.u * 32);
+          },
+          onComplete: () => ring.destroy(),
+        });
+      }
       lastMolt = molt;
       lastBlock = flock.block;
+      lastFouled = flock.fouled;
     }
+    backdropFx = paintBackdropReactivity(scene, backdropFx, snap, lean, still, t, flashScale);
     const satchelOpen = Boolean(scene.supplyDrawerOpen);
     if (satchelOpen && !lastSatchel) birdAudio.play('satchelOpen');
     lastSatchel = satchelOpen;
@@ -113,13 +159,17 @@ export function dressCombatAura(scene: BattleScene) {
     }
     if (flock) {
       const cradle = scene.root?.getByName('combat-flow-cradle') as Phaser.GameObjects.Graphics | null;
-      if (cradle && !cradle.getData('auraPainted')) {
+      if (cradle) {
         const prevPips = scene.root?.list.filter(c => c.name === 'combat-flow-preview-pip').length ?? 0;
-        paintFlockFlow(cradle, flock.flow, flock.flowMax, flock.flow + prevPips, 0xd8bc77, () => {});
+        const flowSig = `${flock.flow}|${flock.flowMax}|${prevPips}|${snap.flowRisk}`;
+        if (cradle.getData('auraFlowSig') !== flowSig) {
+          paintFlockFlow(cradle, flock.flow, flock.flowMax, flock.flow + prevPips, 0xd8bc77, () => {}, snap.flowRisk);
+          cradle.setData('auraFlowSig', flowSig);
+        }
       }
     }
     lastTerm = termNow;
-    tether = paintSelectionTether(scene, top, tether, stage, lean, still, t, flashScale);
+    tether = paintSelectionTether(scene, top, tether, stage, snap, lean, still, t, flashScale);
   };
   const onFxChoreo = (
     kind: 'cast' | 'hit' | 'ward' | 'draw',
@@ -206,6 +256,7 @@ export function dressCombatAura(scene: BattleScene) {
     drawAt(0.04);
     scene.tweens.add({ targets: st, u: 1, duration: dur, ease: 'Cubic.easeOut', onUpdate: () => drawAt(st.u), onComplete: () => g.destroy() });
   };
+  scene.events.on('battle-hud-rendered', onHud);
   scene.events.on('combat-aura-number', onNum);
   scene.events.on('combat-aura-trigger', onTrig);
   scene.events.on('combat-aura-haptic', onHaptic);
@@ -214,14 +265,15 @@ export function dressCombatAura(scene: BattleScene) {
   scene.events.on('paint-life-icon', paintLifeIcon);
   scene.events.on('paint-rarity-frame', paintRarityFrame);
   scene.events.on('combat-shield', paintWingShield);
-  scene.events.on('paint-flock-flow', paintFlockFlow);
+  scene.events.on('paint-flock-flow', onFlockFlow);
   scene.events.on('combat-flourish', paintLeaderFlourish);
   scene.events.on('fx-streak', paintFxStreak);
-  scene.events.on('combat-setpiece', paintCombatSetPiece);
+  scene.events.on('combat-setpiece', onSetPiece);
   scene.events.on('combat-fx-choreo', onFxChoreo);
   scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
     auraInstalled.delete(scene);
     if (scene.game?.canvas) delete scene.game.canvas.dataset.cursor;
+    scene.events.off('battle-hud-rendered', onHud);
     scene.events.off('combat-aura-number', onNum);
     scene.events.off('combat-aura-trigger', onTrig);
     scene.events.off('combat-aura-haptic', onHaptic);
@@ -230,10 +282,10 @@ export function dressCombatAura(scene: BattleScene) {
     scene.events.off('paint-life-icon', paintLifeIcon);
     scene.events.off('paint-rarity-frame', paintRarityFrame);
     scene.events.off('combat-shield', paintWingShield);
-    scene.events.off('paint-flock-flow', paintFlockFlow);
+    scene.events.off('paint-flock-flow', onFlockFlow);
     scene.events.off('combat-flourish', paintLeaderFlourish);
     scene.events.off('fx-streak', paintFxStreak);
-    scene.events.off('combat-setpiece', paintCombatSetPiece);
+    scene.events.off('combat-setpiece', onSetPiece);
     scene.events.off('combat-fx-choreo', onFxChoreo);
   });
 }
@@ -254,7 +306,7 @@ function paintFxStreak(
   mark();
 }
 
-function paintCombatSetPiece(kind: string, g: Phaser.GameObjects.Graphics, p: Record<string, unknown>, mark: () => void) {
+function paintCombatSetPiece(kind: string, g: Phaser.GameObjects.Graphics, p: Record<string, unknown>, mark: () => void, snap?: AuraSnapshot) {
   if (kind === 'boss') {
     const bx = p.bx as number, y = p.y as number, alpha = p.alpha as number, fs = p.fs as number;
     const glow = p.glow as Phaser.GameObjects.Graphics;
@@ -299,28 +351,60 @@ function paintCombatSetPiece(kind: string, g: Phaser.GameObjects.Graphics, p: Re
   } else if (kind === 'waymark') {
     const sx = p.sx as number, sy = p.sy as number, t = p.t as number, head = p.head as number, tail = p.tail as number;
     const curves = p.curves as Phaser.Curves.QuadraticBezier[];
+    const fx = (p.fx as string[] | undefined) ?? [];
+    const col = waymarkCometColor(fx);
     const fade = t < 0.55 ? 1 : 1 - (t - 0.55) / 0.45;
-    g.clear();
-    if (t < 0.4) g.lineStyle(1.5, 0xc9a6ff, (1 - t / 0.4) * 0.7).strokeCircle(sx, sy, 8 + t * 44);
+    g.clear().setData('cometColor', col);
+    if (t < 0.4) g.lineStyle(1.6, col, (1 - t / 0.4) * 0.76).strokeCircle(sx, sy, 8 + t * 44);
     for (const curve of curves) {
       for (let i = 0; i < 10; i += 1) {
         const u0 = tail + (head - tail) * (i / 10), u1 = tail + (head - tail) * ((i + 1) / 10);
         const p0 = curve.getPoint(u0), p1 = curve.getPoint(u1);
-        g.lineStyle(1 + (i / 10) * 3.2, 0xc9a6ff, (0.2 + 0.65 * (i / 10)) * fade).lineBetween(p0.x, p0.y, p1.x, p1.y);
+        g.lineStyle(1 + (i / 10) * 3.4, col, (0.22 + 0.66 * (i / 10)) * fade).lineBetween(p0.x, p0.y, p1.x, p1.y);
       }
       const hp = curve.getPoint(head);
-      g.fillStyle(0xc9a6ff, 0.35 * fade).fillCircle(hp.x, hp.y, 10);
-      g.fillStyle(0xf8f0ff, 0.95 * fade).fillCircle(hp.x, hp.y, 4);
+      g.fillStyle(col, 0.38 * fade).fillCircle(hp.x, hp.y, 11);
+      for (const a of [0, Math.PI / 2]) {
+        const dx = Math.cos(a + t * 2) * 8.5, dy = Math.sin(a + t * 2) * 8.5;
+        g.lineStyle(1.3, 0xfff8ea, 0.9 * fade).lineBetween(hp.x - dx, hp.y - dy, hp.x + dx, hp.y + dy);
+      }
+      g.fillStyle(0xffffff, 0.96 * fade).fillCircle(hp.x, hp.y, 3.8);
     }
   } else if (kind === 'enemy-cover') {
     const point = p.point as { x: number; y: number }, s = p.s as number, pulse = p.pulse as number, k = p.k as number;
+    const enemyId = (p.id as string | undefined) ?? '';
+    const ward = snap?.enemyWard.get(enemyId) ?? 'intact';
+    g.setData('wardState', ward);
     const cx = point.x + 18 * s, cy = point.y - 52 * s, r = 96 * s;
+    const shatter = ward === 'shatter', chip = ward === 'chip';
+    const arcCol = shatter ? 0xffb35c : chip ? 0x9ef4ff : 0x7acbff;
+    const rimCol = shatter ? 0xffe9be : 0xe8f9ff;
     for (let seg = -5; seg <= 5; seg++) {
+      if (shatter && (seg === 0 || seg === -1)) continue;
       const a0 = Math.PI + seg * 0.064, a1 = a0 + 0.06, taper = 1 - Math.abs(seg) / 6;
-      g.lineStyle((1.2 + 3.4 * taper) * s, 0x7acbff, (0.2 + 0.28 * pulse) * taper * k);
+      g.lineStyle((1.3 + 3.6 * taper) * s, arcCol, (shatter ? 0.34 + 0.34 * pulse : 0.2 + 0.28 * pulse) * taper * k);
       g.lineBetween(cx + Math.cos(a0) * r, cy + Math.sin(a0) * r, cx + Math.cos(a1) * r, cy + Math.sin(a1) * r);
-      g.lineStyle((0.8 + 1.4 * taper) * s, 0xe8f9ff, (0.24 + 0.32 * pulse) * taper * k);
+      g.lineStyle((0.85 + 1.4 * taper) * s, rimCol, (0.28 + 0.34 * pulse) * taper * k);
       g.lineBetween(cx + 4 * s + Math.cos(a0) * (r - 6 * s), cy + Math.sin(a0) * (r - 6 * s), cx + 4 * s + Math.cos(a1) * (r - 6 * s), cy + Math.sin(a1) * (r - 6 * s));
+    }
+    const kx = cx - r - 2 * s, ky = cy, ks = 9.5 * s;
+    const crest = [
+      new Phaser.Math.Vector2(kx, ky - ks),
+      new Phaser.Math.Vector2(kx + ks * 0.72, ky - ks * 0.52),
+      new Phaser.Math.Vector2(kx + ks * 0.56, ky + ks * 0.28),
+      new Phaser.Math.Vector2(kx, ky + ks),
+      new Phaser.Math.Vector2(kx - ks * 0.56, ky + ks * 0.28),
+      new Phaser.Math.Vector2(kx - ks * 0.72, ky - ks * 0.52),
+    ];
+    g.fillStyle(shatter ? 0x261207 : 0x0b2033, 0.8 * k).fillPoints(crest, true);
+    g.lineStyle(1.4 * s, shatter ? 0xffc66d : chip ? 0xfff3d0 : 0xe8fcff, (0.76 + 0.2 * pulse) * k).strokePoints(crest, true);
+    if (shatter) {
+      g.lineStyle(1.6 * s, 0xff7a5c, 0.94 * k)
+        .lineBetween(kx - ks * 0.52, ky - ks * 0.62, kx + ks * 0.14, ky - ks * 0.04)
+        .lineBetween(kx + ks * 0.14, ky - ks * 0.04, kx - ks * 0.18, ky + ks * 0.18)
+        .lineBetween(kx - ks * 0.18, ky + ks * 0.18, kx + ks * 0.5, ky + ks * 0.68);
+    } else if (chip) {
+      g.lineStyle(1.2 * s, 0xffe6a8, (0.5 + 0.35 * pulse) * k).strokeCircle(kx, ky, ks * 1.18);
     }
   } else if (kind === 'edge') {
     const w = p.w as number, h = p.h as number, color = p.color as number, a = p.a as number;
@@ -512,24 +596,28 @@ function paintFlockFlow(
   flowPreview: number,
   accent: number,
   mark: () => void,
+  risk: FlowCrownRiskState = 'calm',
 ) {
   const cx = 230, yCrown = 169, surging = flowMax > 0 && flow >= flowMax;
+  const fracture = risk === 'fracture', locked = risk === 'locked';
   const span = Math.max(54, ((flowMax - 1) / 2) * 18 + 14);
-  g.clear();
+  g.clear().setData('flowRisk', risk);
   g.fillStyle(0x040b14, 0.52).fillEllipse(244, 171, 314, 25);
-  if (surging) g.fillStyle(0x3ad6f0, 0.16).fillEllipse(cx, 170, span * 2.2, 20);
+  if (surging) g.fillStyle(fracture ? 0xff6f5f : 0x3ad6f0, 0.16).fillEllipse(cx, 170, span * 2.2, 20);
+  const railMain = fracture ? 0xff856e : locked ? 0xf5d38a : surging ? 0x8df4ff : 0xd8bc77;
+  const railSub = fracture ? 0xffb89e : locked ? 0xffe9b5 : 0x76d6ec;
   const segs = 14;
   for (let s = 0; s < segs; s += 1) {
     const u0 = s / segs - 0.5, u1 = (s + 1) / segs - 0.5;
     const w = Math.sin((Math.PI * (s + 0.5)) / segs);
     const x0 = cx + u0 * span * 2, y0 = yCrown + 1 + u0 * u0 * 18;
     const x1 = cx + u1 * span * 2, y1 = yCrown + 1 + u1 * u1 * 18;
-    g.lineStyle(1 + w * 0.9, surging ? 0x8df4ff : 0xd8bc77, 0.38 + w * 0.38).lineBetween(x0, y0, x1, y1);
-    g.lineStyle(0.8, 0x76d6ec, 0.2 + w * 0.22).lineBetween(x0, y0 - 2, x1, y1 - 2);
+    g.lineStyle(1 + w * 0.9, railMain, 0.38 + w * 0.38).lineBetween(x0, y0, x1, y1);
+    g.lineStyle(0.8, railSub, 0.2 + w * 0.22).lineBetween(x0, y0 - 2, x1, y1 - 2);
   }
   for (const side of [-1, 1] as const) {
     const fx = cx + side * (span + 2), fy = yCrown + 5.5;
-    g.fillStyle(0xd8bc77, 0.82)
+    g.fillStyle(railMain, 0.84)
       .fillTriangle(fx + side * 9, fy + 1.4, fx, fy - 2, fx + side * 1.5, fy + 2.2);
   }
   for (let i = 0; i < flowMax; i += 1) {
@@ -542,21 +630,29 @@ function paintFlockFlow(
       new Phaser.Math.Vector2(px, py + ry), new Phaser.Math.Vector2(px - rx, py),
     ];
     if (filled || preview) {
-      g.fillStyle(filled ? 0x4ae0f8 : 0xf2c97d, 0.22).fillCircle(px, py, 8.6);
+      g.fillStyle(filled ? (fracture ? 0xff6f5f : 0x4ae0f8) : 0xf2c97d, 0.24).fillCircle(px, py, 8.6);
     }
-    g.fillStyle(filled ? 0x22b8d6 : preview ? 0xdba84c : 0x091420, filled ? 0.94 : preview ? 0.88 : 0.84).fillPoints(outer, true);
+    g.fillStyle(filled ? (fracture ? 0xc95248 : 0x22b8d6) : preview ? 0xdba84c : 0x091420, filled ? 0.94 : preview ? 0.88 : 0.84).fillPoints(outer, true);
     if (filled || preview) {
       const inner = [
         new Phaser.Math.Vector2(px, py - ry * 0.56), new Phaser.Math.Vector2(px + rx * 0.54, py),
         new Phaser.Math.Vector2(px, py + ry * 0.56), new Phaser.Math.Vector2(px - rx * 0.54, py),
       ];
-      g.fillStyle(filled ? 0x9ef8ff : 0xfff0be, 0.88).fillPoints(inner, true);
+      g.fillStyle(filled ? (fracture ? 0xffc8b8 : 0x9ef8ff) : 0xfff0be, 0.88).fillPoints(inner, true);
       g.fillStyle(0xffffff, 0.92).fillCircle(px, py - 0.6, 1.4);
       const dir = u >= 0 ? 1 : -1;
-      g.fillStyle(filled ? 0xffe6a8 : 0xfff3d0, 0.78)
+      g.fillStyle(filled ? (fracture ? 0xffb39e : 0xffe6a8) : 0xfff3d0, 0.78)
         .fillTriangle(px + dir * (rx - 1), py - 1.2, px + dir * (rx + 4.8), py - 3.6, px + dir * rx, py + 1.8);
     }
-    g.lineStyle(filled ? 1.5 : 1.2, filled ? 0xe8fcff : preview ? 0xfff3d0 : accent, filled ? 0.95 : preview ? 0.92 : 0.48).strokePoints(outer, true);
+    g.lineStyle(filled ? 1.5 : 1.2, filled ? (fracture ? 0xffdfcf : locked ? 0xffe7a3 : 0xe8fcff) : preview ? 0xfff3d0 : accent, filled ? 0.95 : preview ? 0.92 : 0.48).strokePoints(outer, true);
+    if (filled && fracture) {
+      g.lineStyle(1.35, 0x2b0706, 0.9).lineBetween(px - rx * 0.58, py - ry * 0.36, px + rx * 0.58, py + ry * 0.36);
+      g.lineStyle(0.95, 0xfff0dc, 0.88).lineBetween(px - rx * 0.52, py - ry * 0.44, px + rx * 0.52, py + ry * 0.28);
+    } else if (filled && locked) {
+      g.lineStyle(1.25, 0xf5d38a, 0.88)
+        .lineBetween(px - rx * 0.82, py - ry * 0.62, px, py - ry * 1.24)
+        .lineBetween(px, py - ry * 1.24, px + rx * 0.82, py - ry * 0.62);
+    }
   }
   g.setData('auraPainted', true);
   mark();
@@ -719,8 +815,13 @@ function paintLeaderFlourish(
 export type AuraHost = Phaser.Scene & Partial<Pick<BattleScene,
   | 'flock'
   | 'root'
+  | 'backdropLayer'
+  | 'handLayer'
   | 'mode'
   | 'energy'
+  | 'spark'
+  | 'turn'
+  | 'cardsPlayedThisTurn'
   | 'enemies'
   | 'selectedEnemyId'
   | 'selectedInstanceId'
@@ -734,6 +835,22 @@ export type AuraHost = Phaser.Scene & Partial<Pick<BattleScene,
   | 'drawPilePos'
   | 'discardPilePos'
   | 'combatAnimationPending'
+  | 'combatIntroActive'
+  | 'combatCardDetail'
+  | 'inspectOverlay'
+  | 'waymarkDrawerOpen'
+  | 'supplyDrawerOpen'
+  | 'pauseOverlayOpen'
+  | 'runSupplies'
+  | 'playedSuitsThisTurn'
+  | 'flightCombat'
+  | 'flyway'
+  | 'runLeaderId'
+  | 'simulateCardOutcome'
+  | 'checkCardCondition'
+  | 'flockStats'
+  | 'keystoneActive'
+  | 'incomingFlockDamagePreview'
 >>;
 
 const lastHoveredCard = new WeakMap<Phaser.Scene, string>();
@@ -842,25 +959,359 @@ export function burstEnemyDissolve(
   });
 }
 
+interface AuraSnapshot {
+  sig: string;
+  incoming?: { total: number; blocked: number; hpLoss: number; afterHp: number };
+  flowRisk: FlowCrownRiskState;
+  roostSeal: RoostSealState;
+  sky: ReturnType<typeof skyCanopyState>;
+  call: { charge: number; goal: number; ready: boolean; called: boolean; color: number };
+  enemyWard: Map<string, EnemyWardState>;
+  lethalTargets: Set<string>;
+  phaseBreakTargets: Set<string>;
+  enemyExtras: Map<string, ReturnType<typeof enemyIntentExtras>>;
+  cardConditions: Map<string, CardConditionState>;
+  cardSnags: Map<string, SnagWireState>;
+  suits: ReturnType<typeof suitConstellationState>;
+  regenActive: boolean;
+  supplyLifeline: boolean;
+  bossPhaseTwo: boolean;
+  surging: boolean;
+  critical: boolean;
+}
+
+const SUIT_HEX: Record<SuitKey, number> = {
+  plumes: 0xffcf6b,
+  quills: 0xc9a6ff,
+  basins: 0x6fd0e6,
+  nests: 0x8fd6a0,
+};
+
+const LEADER_CALL_COLOR: Record<string, number> = {
+  fledgling: 0xf2c97d,
+  spark_caller: 0x8df4ff,
+  talon: 0xc9a6ff,
+  tidewarden: 0x6fd0e6,
+  roostkeeper: 0x8fd6a0,
+};
+
+function emptyAuraSnapshot(): AuraSnapshot {
+  return {
+    sig: '',
+    flowRisk: 'calm',
+    roostSeal: 'safe',
+    sky: { canopy: 'none', overextendWarn: false },
+    call: { charge: 0, goal: 3, ready: false, called: false, color: 0xf2c97d },
+    enemyWard: new Map(),
+    lethalTargets: new Set(),
+    phaseBreakTargets: new Set(),
+    enemyExtras: new Map(),
+    cardConditions: new Map(),
+    cardSnags: new Map(),
+    suits: { lit: [], complete: false },
+    regenActive: false,
+    supplyLifeline: false,
+    bossPhaseTwo: false,
+    surging: false,
+    critical: false,
+  };
+}
+
+function refreshAuraSnapshot(
+  scene: BattleScene,
+  stage: ReturnType<typeof battleActors> | undefined,
+  prev: AuraSnapshot,
+): AuraSnapshot {
+  const flock = scene.flock;
+  if (!flock || scene.mode !== 'battle') return emptyAuraSnapshot();
+  const dragId = scene.cardObjects?.dragging;
+  const hovId = stage?.hand.hovered;
+  const activeCardId = !scene.discardChoice && !scene.returnChoice ? (dragId ?? scene.selectedInstanceId ?? hovId ?? '') : '';
+  const activeTargetId = dragId && scene.cardObjects?.dragTarget?.kind === 'enemy'
+    ? scene.cardObjects.dragTarget.id
+    : scene.selectedEnemyId;
+  const sig = [
+    scene.mode, scene.combatIntroActive ? 1 : 0, scene.combatAnimationPending ? 1 : 0,
+    scene.turn, scene.cardsPlayedThisTurn, scene.energy, scene.spark,
+    flock.hp, flock.maxHp, flock.block, flock.weak, flock.frail, flock.fouled,
+    flock.exposed ? 1 : 0, flock.openSkyGuard, flock.molt ? 1 : 0, flock.flow,
+    activeCardId, activeTargetId,
+    scene.flightCombat.charge, scene.flightCombat.called ? 1 : 0,
+    [...scene.playedSuitsThisTurn].join(','), scene.runSupplies.length,
+    scene.hand.map(c => c.instanceId).join(','),
+    scene.enemies.map(e => `${e.hp},${e.block},${e.weak},${e.phase},${e.intentIndex},${e.nextAttackBonus}`).join(';'),
+  ].join('|');
+  if (sig === prev.sig) return prev;
+
+  const live = !scene.combatIntroActive && !scene.combatAnimationPending;
+  const incoming = live ? scene.incomingFlockDamagePreview() : undefined;
+  const flowRisk = flowCrownRiskState(flock.flow, incoming);
+  const roostSeal = roostSealState(incoming);
+  const activeCard = activeCardId ? scene.hand.find(c => c.instanceId === activeCardId) : undefined;
+  const activePlayable = Boolean(activeCard && scene.effectiveCost(activeCard) <= scene.energy && !isSnagCard(activeCard));
+  const overextThreshold = scene.flyway.condition === 'scaffold' ? 3 : OVEREXTENSION_CARD_THRESHOLD;
+  const sky = skyCanopyState(flock.exposed, flock.openSkyGuard, scene.cardsPlayedThisTurn, overextThreshold, activePlayable);
+
+  const leaderId = scene.runLeaderId ?? 'fledgling';
+  const callDef = resolvedLeaderCall(leaderId, scene.flyway);
+  const callGoal = Math.max(1, callDef.goal);
+  const callCharge = Math.min(callGoal, scene.flightCombat.charge);
+  const callCalled = Boolean(scene.flightCombat.called);
+  const call = {
+    charge: callCharge,
+    goal: callGoal,
+    ready: !callCalled && callCharge >= callGoal,
+    called: callCalled,
+    color: LEADER_CALL_COLOR[leaderId] ?? 0xf2c97d,
+  };
+
+  const enemyWard = new Map<string, EnemyWardState>();
+  const lethalTargets = new Set<string>();
+  const phaseBreakTargets = new Set<string>();
+  const enemyExtras = new Map<string, ReturnType<typeof enemyIntentExtras>>();
+
+  const activeOutcome = live && activeCard && activePlayable ? scene.simulateCardOutcome(activeCard, activeTargetId) : undefined;
+  const activeScope = activeOutcome?.contract.target;
+  for (const enemy of scene.enemies) {
+    if (enemy.hp <= 0) continue;
+    enemyExtras.set(enemy.id, enemyIntentExtras(currentMove(enemy).effects, enemy.nextAttackBonus));
+    const targeted = activeOutcome && (activeScope === 'allEnemies' || (activeScope === 'enemy' && enemy.id === activeTargetId));
+    const es = targeted ? activeOutcome.enemyStates.find(s => s.id === enemy.id) : undefined;
+    enemyWard.set(enemy.id, enemyWardState(enemy.block, es?.blockAfter));
+    if (es) {
+      const cues = targetPreviewCues(es, activeOutcome?.bossPhaseBreak?.enemyId, enemy.id);
+      if (cues.lethal) lethalTargets.add(enemy.id);
+      if (cues.phaseBreak) phaseBreakTargets.add(enemy.id);
+    }
+  }
+
+  const cardConditions = new Map<string, CardConditionState>();
+  const cardSnags = new Map<string, SnagWireState>();
+  const playableSuits = new Set<string>();
+  const targetEnemy = scene.enemies.find(e => e.id === scene.selectedEnemyId && e.hp > 0);
+  const baseRes = createCardEffectResolutionState(0);
+
+  for (const card of scene.hand) {
+    const snag = isSnagCard(card);
+    cardSnags.set(card.instanceId, snagWireState(snag, card.runtime.heldEffects, flock.block));
+    if (snag) continue;
+    if (scene.effectiveCost(card) <= scene.energy && card.runtime.suit) playableSuits.add(card.runtime.suit);
+    const sim = live ? scene.simulateCardOutcome(card, scene.selectedEnemyId) : undefined;
+    const effects = sim ? sim.contract.effects : scene.activeCardContract(card).effects;
+    const defeatedAny = Boolean(sim?.enemyStates.some(s => s.hpBefore > 0 && s.defeated));
+    const condState = evaluateCardConditionGem(
+      effects,
+      scene.spark,
+      targetEnemy?.weak ?? 0,
+      defeatedAny,
+      (cond, spentResonance, previousDamageDefeated) =>
+        scene.checkCardCondition(cond, card, scene.selectedEnemyId, { ...baseRes, spentResonance, previousDamageDefeated }),
+    );
+    if (condState !== 'none') cardConditions.set(card.instanceId, condState);
+  }
+
+  const suits = suitConstellationState(scene.playedSuitsThisTurn, playableSuits);
+  const regenActive = Boolean((scene.flockStats().regen ?? 0) > 0 || scene.keystoneActive('basins'));
+  const supplyLifeline = Boolean(incoming && incoming.afterHp <= 0 && scene.runSupplies.length > 0);
+  const bossPhaseTwo = scene.enemies.some(e => e.hp > 0 && e.runtime?.type === 'boss' && e.phase === 2);
+  const surging = flock.flowMax > 0 && flock.flow >= flock.flowMax;
+  const critical = !scene.combatIntroActive && flock.hp > 0 && flock.hp / Math.max(1, flock.maxHp) <= 0.2;
+
+  return {
+    sig, incoming, flowRisk, roostSeal, sky, call,
+    enemyWard, lethalTargets, phaseBreakTargets, enemyExtras,
+    cardConditions, cardSnags, suits, regenActive, supplyLifeline,
+    bossPhaseTwo, surging, critical,
+  };
+}
+
+function paintBackdropReactivity(
+  scene: BattleScene,
+  existing: Phaser.GameObjects.Graphics | undefined,
+  snap: AuraSnapshot,
+  lean: boolean,
+  still: boolean,
+  t: number,
+  flashScale: number,
+): Phaser.GameObjects.Graphics | undefined {
+  const layer = scene.backdropLayer;
+  const active = !lean && scene.mode === 'battle' && Boolean(layer?.active) && (snap.surging || snap.bossPhaseTwo || snap.critical);
+  if (!active || !layer) {
+    existing?.clear().setVisible(false).setData('modes', { surging: false, bossPhaseTwo: false, critical: false });
+    return existing;
+  }
+  const g = existing?.active && existing.parentContainer === layer ? existing : (() => {
+    existing?.destroy();
+    const made = scene.add.graphics().setName('combat-backdrop-reactivity');
+    layer.add(made);
+    return made;
+  })();
+  g.clear().setVisible(true).setData('modes', { surging: snap.surging, bossPhaseTwo: snap.bossPhaseTwo, critical: snap.critical });
+  const w = scene.scale.width, h = scene.scale.height;
+  const pulse = still ? 0.5 : 0.5 + 0.5 * Math.sin(t * 0.0038);
+
+  if (snap.surging) {
+    g.fillStyle(0x52e5ff, (0.045 + 0.03 * pulse) * flashScale).fillEllipse(w * 0.34, h * 0.24, w * 0.72, h * 0.42);
+    if (!still) {
+      for (let i = 0; i < 8; i += 1) {
+        const u = ((t * 0.00055 + i * 0.13) % 1);
+        const sx = 90 + ((i * 157) % (w - 180)), sy = h * 0.68 - u * h * 0.52;
+        g.lineStyle(1.4, i % 2 ? 0xffe6a8 : 0x8df4ff, Math.sin(Math.PI * u) * 0.26 * flashScale)
+          .lineBetween(sx, sy + 18, sx + 14, sy - 18);
+      }
+    }
+  }
+  if (snap.bossPhaseTwo) {
+    g.fillStyle(0xff6b42, (0.05 + 0.035 * pulse) * flashScale).fillEllipse(w * 0.72, h * 0.28, w * 0.66, h * 0.44);
+    if (!still) {
+      for (let i = 0; i < 7; i += 1) {
+        const u = ((t * 0.00048 + i * 0.17) % 1);
+        const ex = w * 0.48 + ((i * 113) % (w * 0.46)), ey = h * 0.72 - u * h * 0.54;
+        g.fillStyle(i % 2 ? 0xff9d5c : 0xffe09e, Math.sin(Math.PI * u) * 0.34 * flashScale).fillCircle(ex, ey, 2.2);
+      }
+    }
+  }
+  if (snap.critical) {
+    const ca = (0.06 + 0.055 * (still ? 0.4 : 0.5 + 0.5 * Math.sin(t * 0.0065))) * flashScale;
+    g.lineStyle(18, 0xb8292f, ca).strokeRect(9, 9, w - 18, h - 18);
+  }
+  return g;
+}
+
 export function paintFlockStanceAura(
   aura: Phaser.GameObjects.Graphics | undefined,
   point: { x: number; y: number } | undefined,
   flock: NonNullable<BattleScene['flock']>,
+  snap: AuraSnapshot,
   lean: boolean,
   still: boolean,
   t: number,
   flashScale: number,
 ) {
   if (!aura?.active || !point) return;
-  const surging = flock.flow >= flock.flowMax;
-  const active = !lean && (Boolean(flock.molt) || surging);
-  aura.setVisible(active).clear();
-  if (!active) return;
+  aura.setData('callGauge', snap.call)
+    .setData('skyCanopy', snap.sky.canopy)
+    .setData('suitConstellation', snap.suits)
+    .setData('bodyStatusFx', { fouled: flock.fouled > 0, regen: snap.regenActive });
+  if (lean) {
+    aura.setVisible(false).clear();
+    return;
+  }
+  aura.setVisible(true).clear();
   const pulse = still ? 0.5 : 0.5 + 0.5 * Math.sin(t * 0.0052);
-  const color = flock.molt ? 0xd9a2ff : 0x8df4ff;
-  const rim = flock.molt ? 0xffbe86 : 0xffe291;
-  aura.fillStyle(color, (0.07 + 0.06 * pulse) * flashScale).fillEllipse(point.x, point.y + 38, 134, 22);
-  aura.lineStyle(1.6, rim, (0.28 + 0.24 * pulse) * flashScale).strokeEllipse(point.x, point.y + 38, 122 + pulse * 10, 18);
+  const surging = flock.flow >= flock.flowMax;
+
+  // Stance ellipse (Molt / Surge).
+  if (Boolean(flock.molt) || surging) {
+    const color = flock.molt ? 0xd9a2ff : 0x8df4ff;
+    const rim = flock.molt ? 0xffbe86 : 0xffe291;
+    aura.fillStyle(color, (0.07 + 0.06 * pulse) * flashScale).fillEllipse(point.x, point.y + 38, 134, 22);
+    aura.lineStyle(1.6, rim, (0.28 + 0.24 * pulse) * flashScale).strokeEllipse(point.x, point.y + 38, 122 + pulse * 10, 18);
+  }
+
+  // #7: Leader Call segmented perch gauge & Ready crest.
+  const { charge, goal, ready, called, color: callCol } = snap.call;
+  const pcx = point.x, pcy = point.y + 40, prx = 72, pry = 12.5;
+  if (ready) {
+    aura.fillStyle(callCol, (0.11 + 0.08 * pulse) * flashScale).fillEllipse(pcx, pcy, prx * 2.15, pry * 2.2);
+  }
+  const arcStart = 0.14 * Math.PI, arcEnd = 0.86 * Math.PI, gap = 0.055;
+  const segSpan = (arcEnd - arcStart - gap * (goal - 1)) / goal;
+  for (let i = 0; i < goal; i += 1) {
+    const a0 = arcStart + i * (segSpan + gap), a1 = a0 + segSpan;
+    const lit = !called && i < charge;
+    const col = called ? 0x3b4c59 : lit ? callCol : 0x263847;
+    const al = called ? 0.34 : lit ? (ready ? 0.82 + 0.18 * pulse : 0.78) : 0.45;
+    aura.lineStyle(lit ? 2.6 : 1.6, col, al);
+    for (let s = 0; s < 5; s += 1) {
+      const b0 = a0 + (s / 5) * segSpan, b1 = a0 + ((s + 1) / 5) * segSpan;
+      aura.lineBetween(pcx + Math.cos(b0) * prx, pcy + Math.sin(b0) * pry, pcx + Math.cos(b1) * prx, pcy + Math.sin(b1) * pry);
+    }
+  }
+  if (ready) {
+    const rkx = pcx, rky = pcy + pry + 2;
+    aura.fillStyle(callCol, 0.94).fillPoints([
+      new Phaser.Math.Vector2(rkx, rky - 4.5), new Phaser.Math.Vector2(rkx + 4.5, rky),
+      new Phaser.Math.Vector2(rkx, rky + 4.5), new Phaser.Math.Vector2(rkx - 4.5, rky),
+    ], true);
+    aura.fillStyle(0xffffff, 0.9).fillCircle(rkx, rky, 1.5);
+  }
+
+  // #10: Four-Suit constellation diamonds tucked cleanly below the perch.
+  const suitY = point.y + 60;
+  if (snap.suits.complete || snap.suits.missingPlayable) {
+    aura.lineStyle(1.2, 0xf5d38a, snap.suits.complete ? 0.72 : 0.34 + 0.28 * pulse)
+      .lineBetween(pcx - 27, suitY, pcx + 27, suitY);
+  }
+  FOUR_SUITS.forEach((suit, idx) => {
+    const sx = pcx + (idx - 1.5) * 18, sy = suitY;
+    const isLit = snap.suits.lit.includes(suit);
+    const isRallyNext = snap.suits.missingPlayable === suit;
+    const sc = SUIT_HEX[suit], r = isLit ? 4.6 : 3.8;
+    const gem = [
+      new Phaser.Math.Vector2(sx, sy - r), new Phaser.Math.Vector2(sx + r * 0.82, sy),
+      new Phaser.Math.Vector2(sx, sy + r), new Phaser.Math.Vector2(sx - r * 0.82, sy),
+    ];
+    aura.fillStyle(isLit ? sc : 0x0b1724, isLit ? 0.9 : 0.72).fillPoints(gem, true);
+    aura.lineStyle(isLit || isRallyNext ? 1.4 : 1, isRallyNext ? 0xffe28a : isLit ? 0xfff8ea : sc, isLit ? 0.92 : isRallyNext ? 0.55 + 0.4 * pulse : 0.36)
+      .strokePoints(gem, true);
+    if (isLit) aura.fillStyle(0xffffff, 0.88).fillCircle(sx, sy, 1.2);
+    else if (isRallyNext) aura.lineStyle(1.1, 0xffe28a, 0.45 + 0.4 * pulse).strokeCircle(sx, sy, 6.8);
+  });
+
+  // #6: Overhead Open Sky exposure vs. Sky-Guard canopy, centered symmetrically above the bird's crown.
+  if (snap.sky.canopy !== 'none') {
+    const skyY = point.y - 148, skyRx = 46, skyRy = 12, half = 0.36 * Math.PI;
+    if (snap.sky.canopy === 'exposed') {
+      for (let s = 0; s < 8; s += 1) {
+        if (s === 3 || s === 4) continue;
+        const a0 = -Math.PI * 0.5 - half + (s / 8) * half * 2, a1 = a0 + half * 0.2;
+        aura.lineStyle(2, 0xff9d5c, 0.52 + 0.28 * pulse)
+          .lineBetween(point.x + Math.cos(a0) * skyRx, skyY + Math.sin(a0) * skyRy, point.x + Math.cos(a1) * skyRx, skyY + Math.sin(a1) * skyRy);
+      }
+      for (const off of [-14, 0, 14] as const) {
+        const drop = still ? 0 : ((t * 0.025 + Math.abs(off)) % 6);
+        aura.lineStyle(1.4, 0xffcf7a, 0.68 + 0.22 * pulse)
+          .lineBetween(point.x + off, skyY - skyRy - 9 + drop, point.x + off, skyY - skyRy - 1 + drop);
+      }
+    } else {
+      for (let s = 0; s < 12; s += 1) {
+        const a0 = -Math.PI * 0.5 - half + (s / 12) * half * 2, a1 = -Math.PI * 0.5 - half + ((s + 1) / 12) * half * 2;
+        const w = Math.sin((Math.PI * (s + 0.5)) / 12);
+        aura.lineStyle(5 * w, 0xf2c97d, (0.18 + 0.08 * pulse) * w)
+          .lineBetween(point.x + Math.cos(a0) * skyRx, skyY + Math.sin(a0) * skyRy, point.x + Math.cos(a1) * skyRx, skyY + Math.sin(a1) * skyRy);
+        aura.lineStyle(1.1 + w * 0.9, 0xfff3d0, 0.66 + 0.24 * pulse)
+          .lineBetween(point.x + Math.cos(a0) * (skyRx + 2), skyY + Math.sin(a0) * (skyRy + 1.5), point.x + Math.cos(a1) * (skyRx + 2), skyY + Math.sin(a1) * (skyRy + 1.5));
+      }
+      const capY = skyY - skyRy - 2;
+      aura.fillStyle(0x0b2033, 0.88).fillCircle(point.x, capY, 4.8);
+      aura.lineStyle(1.3, 0xffe1a3, 0.92).strokeCircle(point.x, capY, 4.8);
+      aura.fillStyle(0x8df4ff, 0.9).fillCircle(point.x, capY, 1.9);
+    }
+  }
+
+  // #11: Fouled tar droplets & Regen/Tidewatch healing updraft motes.
+  if (flock.fouled > 0) {
+    const drops = Math.min(5, 2 + flock.fouled);
+    for (let i = 0; i < drops; i += 1) {
+      const u = still ? 0.45 : ((t * 0.00085 + i / drops) % 1);
+      const dx = (i - (drops - 1) / 2) * 22 + Math.sin(i * 2.1) * 5;
+      const dy = -12 + u * 44;
+      const r = 3.1 * (1 - u * 0.35);
+      aura.fillStyle(i % 2 ? 0x9fc46a : 0x8b63c7, Math.sin(Math.PI * u) * 0.78)
+        .fillCircle(point.x + dx, point.y + dy, r);
+    }
+  }
+  if (snap.regenActive) {
+    for (let i = 0; i < 4; i += 1) {
+      const u = still ? 0.5 : ((t * 0.00072 + i * 0.25) % 1);
+      const mx = point.x + (i % 2 ? 1 : -1) * (34 + (i >> 1) * 18) + (still ? 0 : Math.sin(u * 5 + i) * 5);
+      const my = point.y + 18 - u * 96;
+      const al = Math.sin(Math.PI * u) * 0.72 * flashScale;
+      aura.fillStyle(i % 2 ? 0x7ee6a8 : 0x9ef8ff, al).fillCircle(mx, my, 2.4);
+      aura.lineStyle(1, 0xdfffe8, al * 0.8).lineBetween(mx - 3, my, mx + 3, my).lineBetween(mx, my - 3, mx, my + 3);
+    }
+  }
 }
 
 export function paintSelectionTether(
@@ -868,6 +1319,7 @@ export function paintSelectionTether(
   top: Phaser.GameObjects.Container,
   existing: Phaser.GameObjects.Graphics | undefined,
   stage: ReturnType<typeof battleActors> | undefined,
+  snap: AuraSnapshot,
   lean: boolean,
   still: boolean,
   t: number,
@@ -882,7 +1334,11 @@ export function paintSelectionTether(
       if (idx >= 0) birdAudio.play('card.hover', { index: idx, total: order.length });
     }
   }
-  if (lean || scene.mode !== 'battle') {
+  const modalOpen = Boolean(
+    scene.combatCardDetail?.active || scene.inspectOverlay || scene.waymarkDrawerOpen
+    || scene.supplyDrawerOpen || scene.pauseOverlayOpen,
+  );
+  if (lean || scene.mode !== 'battle' || modalOpen) {
     existing?.clear().setVisible(false);
     return existing;
   }
@@ -892,6 +1348,15 @@ export function paintSelectionTether(
     return g;
   })();
   const g = tether.clear().setVisible(true);
+  g.setData('auraState', {
+    roostSeal: snap.roostSeal,
+    overextendWarn: snap.sky.overextendWarn,
+    supplyLifeline: snap.supplyLifeline,
+    lethalTargets: [...snap.lethalTargets],
+    phaseBreakTargets: [...snap.phaseBreakTargets],
+    cardConditions: Object.fromEntries(snap.cardConditions),
+    cardSnags: Object.fromEntries(snap.cardSnags),
+  });
   const pulse = still ? 0.6 : 0.5 + 0.5 * Math.sin(t * 0.007);
   const breath = still ? 0.5 : 0.5 + 0.5 * Math.sin(t * 0.0032);
 
@@ -903,7 +1368,76 @@ export function paintSelectionTether(
     if (enemy.hp <= 0) continue;
     const ep = stage?.visualPoint(`enemy:${enemy.id}`);
     const sc = stage?.actors.get(`enemy:${enemy.id}`)?.scale ?? 1;
-    if (ep) g.fillStyle(0x02060c, 0.3 - 0.05 * breath).fillEllipse(ep.x, ep.y + 42 * sc, 108 * sc * (1 - 0.05 * breath), 16 * sc);
+    if (ep) {
+      g.fillStyle(0x02060c, 0.3 - 0.05 * breath).fillEllipse(ep.x, ep.y + 42 * sc, 108 * sc * (1 - 0.05 * breath), 16 * sc);
+      // #4: Gold finisher sunburst under lethal-previewed enemies.
+      if (snap.lethalTargets.has(enemy.id)) {
+        const fy = ep.y + 40 * sc, fr = 58 * sc;
+        g.lineStyle(2, 0xffdf7c, (0.55 + 0.35 * pulse) * flashScale).strokeEllipse(ep.x, fy, fr * 2, 18 * sc);
+        for (const side of [-1, 1] as const) {
+          const lx = ep.x + side * (fr + 6 * sc);
+          g.fillStyle(0xfff1ba, 0.85 * flashScale)
+            .fillTriangle(lx + side * 8 * sc, fy, lx, fy - 3.5 * sc, lx, fy + 3.5 * sc);
+        }
+      }
+      // #9: Rising amber charge sparks on enemies holding nextAttackBonus > 0.
+      const extras = snap.enemyExtras.get(enemy.id);
+      if (extras?.charged && !still) {
+        for (let i = 0; i < 4; i += 1) {
+          const u = ((t * 0.0014 + i * 0.25) % 1);
+          const sx = ep.x + (i - 1.5) * 20 * sc + Math.sin(u * 6 + i) * 4;
+          const sy = ep.y + 18 * sc - u * 64 * sc;
+          g.fillStyle(i % 2 ? 0xffcf7a : 0xff8a4d, Math.sin(Math.PI * u) * 0.82 * flashScale)
+            .fillTriangle(sx, sy - 4.2 * sc, sx + 2.5 * sc, sy + 2.4 * sc, sx - 2.5 * sc, sy + 2.4 * sc);
+        }
+      }
+    }
+    // #4 & #9: Enemy Tell badge enrichments (multi-hit pips, hybrid debuff gem, lethal intent cross-out, Boss Phase-II flare).
+    const rootList = scene.root?.list ?? [];
+    const badge = rootList.find(o => o.name === 'combat-enemy-intent-badge' && o.getData('enemyId') === enemy.id) as Phaser.GameObjects.Rectangle | undefined;
+    const extras = snap.enemyExtras.get(enemy.id);
+    if (badge?.visible && extras) {
+      const bb = badge.getBounds();
+      if (extras.hits >= 2) {
+        const pips = Math.min(5, extras.hits);
+        for (let i = 0; i < pips; i += 1) {
+          const px = bb.centerX + (i - (pips - 1) / 2) * 9, py = bb.top - 1;
+          g.fillStyle(0x18090c, 0.92).fillCircle(px, py, 3.4);
+          g.fillStyle(0xff9d6b, 0.95).fillCircle(px, py, 2.2);
+        }
+      }
+      if (extras.hybrid !== 'none') {
+        const hx = bb.right - 9, hy = bb.centerY;
+        const hCol = extras.hybrid === 'winded' ? 0xc9d6e0
+          : extras.hybrid === 'ruffled' ? 0xff9d6b
+            : extras.hybrid === 'fouled' ? 0x9fc46a
+              : extras.hybrid === 'openSky' ? 0xffcf7a : 0xc98bff;
+        g.fillStyle(0x08131d, 0.92).fillCircle(hx, hy, 5.4);
+        g.lineStyle(1.3, hCol, 0.92).strokeCircle(hx, hy, 5.4);
+        g.fillStyle(hCol, 0.92).fillCircle(hx, hy, 2.3);
+      }
+      if (snap.lethalTargets.has(enemy.id) && extras.hits > 0) {
+        const lifeNode = rootList.find(o => o.name === 'combat-life-enemy' && o.getData('enemyId') === enemy.id) as Phaser.GameObjects.Container | undefined;
+        const icon = lifeNode?.getByName('combat-life-intent-icon') as Phaser.GameObjects.Image | undefined;
+        const ix = icon?.visible ? icon.x : bb.left + 12, iy = bb.centerY;
+        g.fillStyle(0x141006, 0.72).fillCircle(ix, iy, 9.5);
+        g.lineStyle(2, 0xffdf7c, 0.96)
+          .strokeCircle(ix, iy, 9.5)
+          .lineBetween(ix - 6.5, iy - 6.5, ix + 6.5, iy + 6.5)
+          .lineBetween(ix + 6.5, iy - 6.5, ix - 6.5, iy + 6.5);
+      }
+    }
+    if (snap.phaseBreakTargets.has(enemy.id)) {
+      const track = rootList.find(o => o.name === 'combat-enemy-health-track' && o.getData('enemyId') === enemy.id) as Phaser.GameObjects.Rectangle | undefined;
+      if (track?.visible) {
+        const tx = track.x, ty = track.y;
+        g.fillStyle(0xff9d4d, (0.32 + 0.28 * pulse) * flashScale).fillCircle(tx, ty, 11);
+        g.fillStyle(0xfff1b8, 0.95).fillPoints([
+          new Phaser.Math.Vector2(tx, ty - 7.5), new Phaser.Math.Vector2(tx + 5.5, ty),
+          new Phaser.Math.Vector2(tx, ty + 7.5), new Phaser.Math.Vector2(tx - 5.5, ty),
+        ], true);
+      }
+    }
   }
 
   const gBanner = scene.root?.getByName('first-combat-guidance') as (Phaser.GameObjects.Rectangle & { strokeColor: number }) | null;
@@ -924,22 +1458,72 @@ export function paintSelectionTether(
     }
   }
 
-  if (
-    scene.hand && scene.effectiveCost && !scene.combatAnimationPending
-    && !scene.discardChoice && !scene.returnChoice
-    && scene.hand.every(c => scene.effectiveCost!(c) > (scene.energy ?? 0))
-  ) {
-    const roostHit = scene.root?.getByName('combat-roost-hit') as Phaser.GameObjects.Rectangle | null;
-    if (roostHit?.visible && roostHit.getData('enabled') !== false) {
-      g.lineStyle(2.2, 0xffd98a, (0.36 + 0.36 * pulse) * flashScale)
-        .strokeRoundedRect(roostHit.x - 85, roostHit.y - 49, 170, 98, 9);
-      if (!still) {
-        for (let i = 0; i < 3; i += 1) {
-          const u = ((t * 0.0009 + i / 3) % 1);
-          g.fillStyle(0xffe7aa, Math.sin(Math.PI * u) * 0.65 * flashScale)
-            .fillCircle(roostHit.x - 48 + i * 48, roostHit.y - 46 - u * 18, 2.3);
-        }
+  // #5: Roost End-Turn button risk-to-safe seal & no-playable-cards pulse.
+  const roostHit = scene.root?.getByName('combat-roost-hit') as Phaser.GameObjects.Rectangle | null;
+  if (roostHit?.visible && roostHit.getData('enabled') !== false && !scene.combatAnimationPending && !scene.discardChoice && !scene.returnChoice) {
+    const outOfPlays = Boolean(scene.hand && scene.effectiveCost && scene.hand.every(c => scene.effectiveCost!(c) > (scene.energy ?? 0)));
+    const seal = snap.roostSeal;
+    roostHit.setData('roostSeal', seal);
+    const rw = Math.max(170, roostHit.width || 170), rh = Math.max(98, roostHit.height || 98);
+    const sealCol = seal === 'lethal' ? 0xff5247 : seal === 'caution' ? 0xffa654 : 0x7ee6a8;
+    const borderAlpha = seal === 'lethal' ? 0.52 + 0.38 * pulse : outOfPlays ? 0.38 + 0.34 * pulse : seal === 'caution' ? 0.42 : 0.34;
+    g.lineStyle(seal === 'lethal' || outOfPlays ? 2.2 : 1.5, outOfPlays && seal === 'safe' ? 0xffd98a : sealCol, borderAlpha * flashScale)
+      .strokeRoundedRect(roostHit.x - rw / 2, roostHit.y - rh / 2, rw, rh, 9);
+    const sx = roostHit.x + rw / 2 - 14, sy = roostHit.y - rh / 2 + 14;
+    if (seal === 'lethal') {
+      const d = [
+        new Phaser.Math.Vector2(sx, sy - 7.5), new Phaser.Math.Vector2(sx + 7, sy),
+        new Phaser.Math.Vector2(sx, sy + 7.5), new Phaser.Math.Vector2(sx - 7, sy),
+      ];
+      g.fillStyle(0x2b0709, 0.92).fillPoints(d, true);
+      g.lineStyle(1.5, 0xff6f5f, 0.96).strokePoints(d, true);
+      g.lineStyle(1.8, 0xfff0dc, 0.96).lineBetween(sx, sy - 4, sx, sy + 1.2);
+      g.fillStyle(0xfff0dc, 0.96).fillCircle(sx, sy + 4, 1.1);
+    } else if (seal === 'caution') {
+      g.fillStyle(0x261407, 0.88).fillCircle(sx, sy, 6.2);
+      g.lineStyle(1.4, 0xffb366, 0.9).strokeCircle(sx, sy, 6.2);
+      g.lineStyle(1.5, 0xffe4bd, 0.9).lineBetween(sx - 2.6, sy - 2.6, sx + 2.6, sy + 2.6);
+    } else {
+      const crest = [
+        new Phaser.Math.Vector2(sx, sy - 6.8), new Phaser.Math.Vector2(sx + 5.4, sy - 3.6),
+        new Phaser.Math.Vector2(sx + 4.4, sy + 2), new Phaser.Math.Vector2(sx, sy + 7),
+        new Phaser.Math.Vector2(sx - 4.4, sy + 2), new Phaser.Math.Vector2(sx - 5.4, sy - 3.6),
+      ];
+      g.fillStyle(0x09241c, 0.9).fillPoints(crest, true);
+      g.lineStyle(1.4, 0x8ef0b8, 0.92).strokePoints(crest, true);
+      g.lineStyle(1.1, 0xf5d38a, 0.85).lineBetween(sx, sy - 4.2, sx, sy + 4.4);
+    }
+    if (outOfPlays && !still) {
+      for (let i = 0; i < 3; i += 1) {
+        const u = ((t * 0.0009 + i / 3) % 1);
+        g.fillStyle(0xffe7aa, Math.sin(Math.PI * u) * 0.65 * flashScale)
+          .fillCircle(roostHit.x - 48 + i * 48, roostHit.y - 46 - u * 18, 2.3);
       }
+    }
+  }
+
+  // #12: Lifeline Supply satchel glint when incoming damage is lethal and Supplies are packed.
+  if (snap.supplyLifeline) {
+    const supChip = scene.root?.getByName('hud-supplies-chip') as Phaser.GameObjects.Rectangle | null;
+    if (supChip?.active) {
+      const sw = supChip.width || 122, sh = 38;
+      g.lineStyle(2, 0xffcf6b, (0.45 + 0.42 * pulse) * flashScale)
+        .strokeRoundedRect(supChip.x - sw / 2, supChip.y - sh / 2, sw, sh, 7);
+      const bx = supChip.x + sw / 2 - 7, by = supChip.y - sh / 2 + 3;
+      g.fillStyle(0xffe8a3, 0.92).fillPoints([
+        new Phaser.Math.Vector2(bx, by - 4.5), new Phaser.Math.Vector2(bx + 4.5, by),
+        new Phaser.Math.Vector2(bx, by + 4.5), new Phaser.Math.Vector2(bx - 4.5, by),
+      ], true);
+    }
+  }
+
+  // #6: Overextension warning wisps along the hand rail when 1 play away from Open Sky.
+  if (snap.sky.overextendWarn) {
+    for (let i = -3; i <= 3; i += 1) {
+      const wx = 640 + i * 94, wy = 437;
+      g.lineStyle(1.4, 0xffb86b, (0.34 + 0.32 * pulse) * flashScale)
+        .lineBetween(wx - 14, wy + 3, wx, wy - 3)
+        .lineBetween(wx, wy - 3, wx + 14, wy + 3);
     }
   }
 
@@ -957,17 +1541,86 @@ export function paintSelectionTether(
     }
   }
 
+  // #3 & #8: Hand card condition gems (dormant -> primed), Snag wires (active -> neutralized), and Retain brass clips.
   if (scene.hand && scene.effectiveCost && !scene.discardChoice && !scene.returnChoice) {
     for (const card of scene.hand) {
       if (card.instanceId === scene.cardObjects?.dragging) continue;
-      const cost = scene.effectiveCost(card);
-      if (cost > (scene.energy ?? 0)) continue;
-      const free = cost === 0, molt = Boolean(scene.flock?.molt && card.runtime.moltEffects?.length);
-      if (!free && !molt) continue;
       const pt = stage?.visualPoint(`card:${card.instanceId}`);
       if (!pt) continue;
-      g.lineStyle(1.5, molt ? 0xd9a2ff : 0x8df4ff, (0.2 + 0.18 * pulse) * flashScale)
-        .strokeRoundedRect(pt.x - 73, pt.y - 109, 146, 218, 8);
+      const rect = scene.handCardRects?.get(card.instanceId);
+      if (rect && !rect.visible) continue;
+      const cw = rect?.width ?? 180, ch = rect?.height ?? 270;
+      const cost = scene.effectiveCost(card);
+      const canPay = cost <= (scene.energy ?? 0);
+      const free = canPay && cost === 0;
+      const molt = canPay && Boolean(scene.flock?.molt && card.runtime.moltEffects?.length);
+      const cond = snap.cardConditions.get(card.instanceId) ?? 'none';
+      const snagState = snap.cardSnags.get(card.instanceId) ?? 'none';
+      const accent = card.type === 'major' ? 0xd8a840 : card.type === 'molt' ? 0xc56cff : suitAccentColor(card);
+
+      if (free || molt) {
+        g.lineStyle(1.5, molt ? 0xd9a2ff : 0x8df4ff, (0.2 + 0.18 * pulse) * flashScale)
+          .strokeRoundedRect(pt.x - cw / 2 - 2, pt.y - ch / 2 - 2, cw + 4, ch + 4, 8);
+      } else if (canPay && cond === 'primed') {
+        g.lineStyle(1.6, accent, (0.28 + 0.24 * pulse) * flashScale)
+          .strokeRoundedRect(pt.x - cw / 2 + 3, pt.y - ch / 2 + 3, cw - 6, ch - 6, 7);
+      }
+
+      if (cond !== 'none') {
+        const gx = pt.x, gy = pt.y - ch / 2 + 4;
+        if (cond === 'primed' && canPay) {
+          g.fillStyle(accent, 0.28 + 0.2 * pulse).fillCircle(gx, gy, 8.5);
+          const star = [
+            new Phaser.Math.Vector2(gx, gy - 6.2), new Phaser.Math.Vector2(gx + 2.1, gy - 2.1),
+            new Phaser.Math.Vector2(gx + 6.2, gy), new Phaser.Math.Vector2(gx + 2.1, gy + 2.1),
+            new Phaser.Math.Vector2(gx, gy + 6.2), new Phaser.Math.Vector2(gx - 2.1, gy + 2.1),
+            new Phaser.Math.Vector2(gx - 6.2, gy), new Phaser.Math.Vector2(gx - 2.1, gy - 2.1),
+          ];
+          g.fillStyle(accent, 0.96).fillPoints(star, true);
+          g.lineStyle(1.1, 0xfff8ea, 0.92).strokePoints(star, true);
+          g.fillStyle(0xffffff, 0.95).fillCircle(gx, gy, 1.8);
+        } else {
+          const bezel = [
+            new Phaser.Math.Vector2(gx, gy - 4.6), new Phaser.Math.Vector2(gx + 4.6, gy),
+            new Phaser.Math.Vector2(gx, gy + 4.6), new Phaser.Math.Vector2(gx - 4.6, gy),
+          ];
+          g.fillStyle(0x09131e, 0.92).fillPoints(bezel, true);
+          g.lineStyle(1.2, 0x5d7485, 0.72).strokePoints(bezel, true);
+        }
+      }
+
+      if (snagState !== 'none') {
+        const hw = cw / 2 - 2, hh = ch / 2 - 2;
+        const activeSnag = snagState === 'active';
+        const wCol = activeSnag ? 0xff7662 : 0x7aa899;
+        const wAl = activeSnag ? 0.68 + 0.24 * pulse : 0.52;
+        for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
+          const cx0 = pt.x + sx * hw, cy0 = pt.y + sy * hh;
+          g.lineStyle(activeSnag ? 1.8 : 1.3, wCol, wAl)
+            .lineBetween(cx0, cy0 - sy * 16, cx0, cy0)
+            .lineBetween(cx0, cy0, cx0 - sx * 16, cy0);
+          if (activeSnag) {
+            g.lineBetween(cx0 - sx * 6, cy0, cx0 - sx * 10, cy0 - sy * 5)
+              .lineBetween(cx0, cy0 - sy * 6, cx0 - sx * 5, cy0 - sy * 10);
+          }
+        }
+        if (!activeSnag) {
+          const nx = pt.x, ny = pt.y - hh + 4;
+          g.fillStyle(0x0a201b, 0.92).fillCircle(nx, ny, 5.5);
+          g.lineStyle(1.4, 0x8ee5be, 0.9)
+            .strokeCircle(nx, ny, 5.5)
+            .lineBetween(nx - 2.4, ny + 0.2, nx - 0.5, ny + 2.2)
+            .lineBetween(nx - 0.5, ny + 2.2, nx + 2.8, ny - 2);
+        }
+      }
+
+      const pres = rect?.getData('presentation') as Phaser.GameObjects.GameObject[] | undefined;
+      if (pres?.some(o => o.name === 'combat-retain-priority-tag')) {
+        const kx = pt.x + cw * 0.26, ky = pt.y - ch / 2;
+        g.fillStyle(0x1f1608, 0.94).fillRoundedRect(kx - 7, ky - 5, 14, 17, 3);
+        g.lineStyle(1.5, 0xf2c97d, 0.96).strokeRoundedRect(kx - 7, ky - 5, 14, 17, 3);
+        g.lineStyle(1.2, 0xfff3d0, 0.9).lineBetween(kx - 3, ky - 2, kx - 3, ky + 8).lineBetween(kx + 3, ky - 2, kx + 3, ky + 8);
+      }
     }
   }
 
