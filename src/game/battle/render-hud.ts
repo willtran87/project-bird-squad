@@ -241,7 +241,7 @@ function renderPile(context: BattleHudRenderContext, pile: BattleHudPileView) {
   const draw = label === 'DRAW';
   const hit = scene.add.rectangle(x, y - 3, 110, 106, 0x0a1722, 0.72)
     .setRounded(10).setName('combat-pile-hit').setInteractive({ useHandCursor: true });
-  const paint = (hot: boolean) => hit.setFillStyle(hot ? 0x162b36 : 0x0a1722, hot ? 0.94 : 0.72)
+  const paint = (hot: boolean) => hit.setFillStyle(hot ? 0x162b36 : 0x0a1722, hot ? 0.92 : 0.72)
     .setStrokeStyle(hot ? 1.6 : 1.2, hot ? 0x8bd0d6 : accent, hot ? 0.9 : count ? 0.54 : 0.28);
   paint(false);
   hit.on('pointerdown', onInspect).on('pointerover', () => paint(true)).on('pointerout', () => paint(false));

@@ -94,8 +94,7 @@ export function renderCombatReader(context: CardDetailContext, content: {
     heading.setText(cur.heading); body.setText(cur.body); pageLabel.setText(`${page + 1} / ${pages.length}`);
     layer.setData({ page, pageCount: pages.length, pages, heading: cur.heading, body: cur.body });
     buttons.forEach((b, i) => {
-      const on = i === 2 || (i === 0 ? page > 0 : page < pages.length - 1);
-      b.setData('enabled', on).setAlpha(on ? 1 : 0.45); labels[i]?.setAlpha(on ? 1 : 0.48);
+      b.setData('enabled', i === 2 || (i === 0 ? page > 0 : page < pages.length - 1));
     });
     context.announce(`${content.name}. ${cur.heading}. Page ${page + 1} of ${pages.length}. ${cur.body}`);
   };
