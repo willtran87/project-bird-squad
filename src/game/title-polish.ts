@@ -1,9 +1,11 @@
 import Phaser from 'phaser';
 import type { MenuScene } from '../scenes/menu-scene';
+import { routeNodePulseAccent } from './combat-aura-rules';
 import type { HapticMoment } from './haptic-dispatch';
 import { pulseHaptic } from './haptics';
 import { controlCaptureRegistryKey } from './input-bindings';
 import { birdAudio } from './shared/bird-audio-director';
+import { currentMap } from './shared/runtime-bridge';
 import { eachFrame, motion, renderPose, sceneNow, wallNow } from './spectacle/life/kit';
 
 const gamePaintersBound = new WeakSet<Phaser.Game>();
@@ -538,9 +540,27 @@ export function dressScenePolish(scene: Phaser.Scene) {
   if (scene.scene.key !== 'RouteScene' || scene.data?.get('route-polished')) return;
   scene.data?.set('route-polished', true);
   scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => scene.data?.remove('route-polished'));
+  let markerAngle = 0;
   const onMedallions = () => {
+    let nodeTypes: Map<string, string> | undefined;
+    try {
+      nodeTypes = new Map(currentMap().nodes.map(n => [n.id, n.type] as const));
+    } catch { /* fallback if map unavailable */ }
+    const routeHost = scene as unknown as {
+      runState?: { currentHp?: number; scrap?: number };
+      runMaxHp?: () => number;
+    };
+    const maxHp = Math.max(1, routeHost.runMaxHp?.() ?? 38);
+    const hpRatio = (routeHost.runState?.currentHp ?? maxHp) / maxHp;
+    const scrap = routeHost.runState?.scrap ?? 0;
+
     let idx = 0;
     for (const child of scene.children.list) {
+      if (child.name === 'route-node-pulse' && nodeTypes) {
+        const nodeId = String(child.getData('routeNodeId') ?? '');
+        const accent = routeNodePulseAccent(nodeTypes.get(nodeId) ?? 'street', hpRatio, scrap);
+        (child as Phaser.GameObjects.Arc).setStrokeStyle(2.2, accent, 1).setData('pulseAccent', accent);
+      }
       const st = child.getData('routeNodeState');
       if (child.name === 'route-node-icon' && (st === 'selectable' || st === 'selected')) {
         const p = idx++ * 0.9, node = child as Phaser.GameObjects.GameObject & { x: number; y: number };
@@ -559,7 +579,29 @@ export function dressScenePolish(scene: Phaser.Scene) {
     g: Phaser.GameObjects.Graphics,
     slips: ReadonlyArray<{ curve: Phaser.Curves.QuadraticBezier; kind: 'primary' | 'available' | 'secondary' }>,
     now: number,
-  ) => drawRouteSlipstream(scene, g, slips, now);
+  ) => {
+    drawRouteSlipstream(scene, g, slips, now);
+    const marker = scene.children.getByName('route-flock-marker') as Phaser.GameObjects.Container | null;
+    if (!marker?.active || motion() !== 'full') return;
+    const ptr = scene.input?.activePointer;
+    let hovered: (Phaser.GameObjects.GameObject & { x: number; y: number }) | undefined;
+    let selected: (Phaser.GameObjects.GameObject & { x: number; y: number }) | undefined;
+    for (const child of scene.children.list) {
+      if (child.name !== 'route-node-icon') continue;
+      const st = child.getData('routeNodeState');
+      if (st !== 'selectable' && st !== 'selected') continue;
+      const node = child as Phaser.GameObjects.GameObject & { x: number; y: number };
+      if (st === 'selected') selected = node;
+      if (ptr && Math.hypot(ptr.worldX - node.x, ptr.worldY - node.y) < 42) hovered = node;
+    }
+    const aim = hovered ?? selected;
+    const targetDeg = aim
+      ? Phaser.Math.Clamp(Phaser.Math.RadToDeg(Math.atan2(aim.y - marker.y, aim.x - marker.x)) * 0.48, -22, 22)
+      : 0;
+    markerAngle += (targetDeg - markerAngle) * 0.18;
+    marker.setAngle(Math.abs(markerAngle) < 0.15 ? 0 : markerAngle)
+      .setData('facingNodeId', aim ? String(aim.getData('routeNodeId') ?? '') : '');
+  };
   const onHaptic = (moment: HapticMoment) => pulseHaptic(scene, moment);
   const onSupply = (filled: number, cap: number, timing: string | undefined, armed: boolean, add: (o: Phaser.GameObjects.GameObject) => void) =>
     dressSupplySatchel(scene, filled, cap, timing, armed, add);

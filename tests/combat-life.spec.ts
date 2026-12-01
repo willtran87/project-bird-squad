@@ -349,3 +349,129 @@ test('front ward indicates incoming unblocked damage and switches to the shield 
   expect(idleState).toMatchObject({ visible: false, ward: 'none', icon: 'none' });
   expect(errors).toEqual([]);
 });
+
+test('diegetic stage, card, formation, backdrop, and route cues update reactively across all 14 thresholds', async ({ page }, info) => {
+  const errors = await openBattle(page);
+  const dangerState = await page.evaluate(() => {
+    const w = window as any, b = w.__birdSquadGame.scene.getScene('BattleScene');
+    const enemy = b.enemies.find((e: any) => e.hp > 0);
+    // Threatening setup: Flow at risk, Open Sky exposed, Fouled active, lethal incoming with a packed Supply,
+    // enemy holding 2 Cover + nextAttackBonus, and an attack card selected that shatters Cover & defeats the low-HP enemy.
+    b.flock.hp = 5; b.flock.block = 0; b.flock.flow = 3; b.flock.exposed = false; b.flock.openSkyGuard = 0; b.flock.fouled = 2;
+    b.runSupplies = ['healing_salve'];
+    b.flightCombat.charge = 2; b.flightCombat.called = false;
+    b.playedSuitsThisTurn = new Set(['plumes', 'quills', 'basins']);
+    b.cardsPlayedThisTurn = 3;
+    enemy.hp = 2; enemy.block = 1; enemy.nextAttackBonus = 2;
+    const attackCard = b.hand.find((c: any) => b.simulateCardOutcome(c, enemy.id).enemyStates.find((s: any) => s.id === enemy.id)?.defeated);
+    if (attackCard) b.selectedInstanceId = attackCard.instanceId;
+    b.selectedEnemyId = enemy.id;
+    b.renderAll(); w.advanceTime(80);
+    const overextendBeforeOpenSky = b.combatLife.top.getByName('combat-target-tether')?.getData('auraState')?.overextendWarn;
+    b.flock.exposed = true;
+    b.events.emit('waymark-fired', { effect: 'gainCover(4)' });
+    b.renderAll(); w.advanceTime(220);
+    const aura = b.root.getByName('combat-life-flock')?.getByName('combat-life-stance-aura');
+    const cradle = b.root.getByName('combat-flow-cradle');
+    const shimmer = b.root.list.find((o: any) => o.name === 'combat-life-enemy' && o.getData('enemyId') === enemy.id)?.getByName('combat-life-cover-shimmer');
+    const tether = b.combatLife.top.getByName('combat-target-tether');
+    const waymark = b.combatLife.top.getByName('combat-waymark-line');
+    const backdrop = b.backdropLayer.getByName('combat-backdrop-reactivity');
+    return {
+      overextendBeforeOpenSky,
+      enemyWard: shimmer?.getData('wardState'),
+      flowRisk: cradle?.getData('flowRisk'),
+      skyCanopy: aura?.getData('skyCanopy'),
+      callGauge: aura?.getData('callGauge'),
+      suits: aura?.getData('suitConstellation'),
+      bodyStatus: aura?.getData('bodyStatusFx'),
+      auraState: tether?.getData('auraState'),
+      cometColor: waymark?.getData('cometColor'),
+      backdropModes: backdrop?.getData('modes'),
+    };
+  });
+  expect(dangerState.overextendBeforeOpenSky).toBe(true);
+  expect(dangerState.enemyWard).toBe('shatter');
+  expect(dangerState.flowRisk).toBe('fracture');
+  expect(dangerState.skyCanopy).toBe('exposed');
+  expect(dangerState.callGauge.charge).toBe(2);
+  expect(dangerState.suits.lit).toEqual(['plumes', 'quills', 'basins']);
+  expect(dangerState.bodyStatus.fouled).toBe(true);
+  expect(dangerState.auraState.roostSeal).toBe('lethal');
+  expect(dangerState.auraState.supplyLifeline).toBe(true);
+  expect(dangerState.auraState.lethalTargets.length).toBeGreaterThan(0);
+  expect(dangerState.cometColor).toBe(0x76dcff);
+  expect(dangerState.backdropModes.critical).toBe(true);
+  await shot(page, 'diegetic-polish-danger', info);
+
+  const shelteredState = await page.evaluate(() => {
+    const w = window as any, b = w.__birdSquadGame.scene.getScene('BattleScene');
+    const enemy = b.enemies.find((e: any) => e.hp > 0);
+    enemy.hp = 20; enemy.block = 8;
+    b.selectedInstanceId = undefined;
+    b.flock.hp = b.flock.maxHp; b.flock.block = 30; b.flock.flow = b.flock.flowMax;
+    b.flock.openSkyGuard = 1; b.flock.fouled = 0;
+    b.flightCombat.charge = 3;
+    b.playedSuitsThisTurn = new Set(['plumes', 'quills', 'basins', 'nests']);
+    b.spark = 2;
+    b.renderAll(); w.advanceTime(250);
+    const aura = b.root.getByName('combat-life-flock')?.getByName('combat-life-stance-aura');
+    const cradle = b.root.getByName('combat-flow-cradle');
+    const tether = b.combatLife.top.getByName('combat-target-tether');
+    const backdrop = b.backdropLayer.getByName('combat-backdrop-reactivity');
+    return {
+      flowRisk: cradle?.getData('flowRisk'),
+      skyCanopy: aura?.getData('skyCanopy'),
+      callReady: aura?.getData('callGauge')?.ready,
+      suitsComplete: aura?.getData('suitConstellation')?.complete,
+      roostSeal: tether?.getData('auraState')?.roostSeal,
+      cardConditions: tether?.getData('auraState')?.cardConditions,
+      surgingBackdrop: backdrop?.getData('modes')?.surging,
+    };
+  });
+  expect(shelteredState).toMatchObject({
+    flowRisk: 'locked',
+    skyCanopy: 'sheltered',
+    callReady: true,
+    suitsComplete: true,
+    roostSeal: 'safe',
+    surgingBackdrop: true,
+  });
+  expect(Object.values(shelteredState.cardConditions ?? {})).toContain('primed');
+  await shot(page, 'diegetic-polish-sheltered', info);
+
+  await page.evaluate(async () => {
+    const w = window as any;
+    const b = w.__birdSquadGame.scene.getScene('BattleScene');
+    const baseRun = {
+      ...b.battleRouteCheckpoint,
+      currentRouteNodeId: 'm1_entry',
+      completedRouteNodeIds: ['m1_entry'],
+      currentHp: 10,
+      scrap: 90,
+    };
+    await w.__birdSquadEnsureScene('RouteScene');
+    for (const scene of w.__birdSquadGame.scene.getScenes(true)) w.__birdSquadGame.scene.stop(scene.scene.key);
+    w.__birdSquadGame.scene.start('RouteScene', { runState: baseRun });
+  });
+  await page.waitForFunction(() => JSON.parse((window as any).render_game_to_text?.() ?? '{}').scene === 'RouteScene');
+  await page.keyboard.press('Space');
+  await page.waitForFunction(() => {
+    const rs = (window as any).__birdSquadGame.scene.getScene('RouteScene');
+    return Boolean(rs?.children?.getByName('route-flock-marker')?.active);
+  });
+  const routeState = await page.evaluate(() => {
+    const w = window as any;
+    w.advanceTime(700);
+    const live = w.__birdSquadGame.scene.getScene('RouteScene');
+    const pulses = live.children.list.filter((c: any) => c.name === 'route-node-pulse').map((c: any) => c.getData('pulseAccent'));
+    const marker = live.children.getByName('route-flock-marker');
+    return { pulses, hasMarker: Boolean(marker?.active), facing: marker?.getData('facingNodeId') };
+  });
+  expect(routeState.hasMarker).toBe(true);
+  expect(routeState.pulses.length).toBeGreaterThan(0);
+  expect(routeState.pulses.every((p: unknown) => typeof p === 'number')).toBe(true);
+  expect(Boolean(routeState.facing)).toBe(true);
+  await shot(page, 'diegetic-polish-route', info);
+  expect(errors).toEqual([]);
+});
