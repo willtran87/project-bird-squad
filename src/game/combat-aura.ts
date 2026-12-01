@@ -24,7 +24,11 @@ function installCursorStyles() {
   document.head.appendChild(el);
 }
 
+const auraInstalled = new WeakSet<Phaser.Scene>();
+
 export function dressCombatAura(scene: BattleScene) {
+  if (auraInstalled.has(scene)) return;
+  auraInstalled.add(scene);
   installCursorStyles();
   const onNum = (group: Phaser.GameObjects.Container, plate: Phaser.GameObjects.Rectangle, kind: string, reduced: boolean) =>
     dressNumberMotion(scene, group, plate, kind, reduced);
@@ -216,6 +220,8 @@ export function dressCombatAura(scene: BattleScene) {
   scene.events.on('combat-setpiece', paintCombatSetPiece);
   scene.events.on('combat-fx-choreo', onFxChoreo);
   scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+    auraInstalled.delete(scene);
+    if (scene.game?.canvas) delete scene.game.canvas.dataset.cursor;
     scene.events.off('combat-aura-number', onNum);
     scene.events.off('combat-aura-trigger', onTrig);
     scene.events.off('combat-aura-haptic', onHaptic);
@@ -306,6 +312,51 @@ function paintCombatSetPiece(kind: string, g: Phaser.GameObjects.Graphics, p: Re
       g.fillStyle(0xc9a6ff, 0.35 * fade).fillCircle(hp.x, hp.y, 10);
       g.fillStyle(0xf8f0ff, 0.95 * fade).fillCircle(hp.x, hp.y, 4);
     }
+  } else if (kind === 'enemy-cover') {
+    const point = p.point as { x: number; y: number }, s = p.s as number, pulse = p.pulse as number, k = p.k as number;
+    const cx = point.x + 18 * s, cy = point.y - 52 * s, r = 96 * s;
+    for (let seg = -5; seg <= 5; seg++) {
+      const a0 = Math.PI + seg * 0.064, a1 = a0 + 0.06, taper = 1 - Math.abs(seg) / 6;
+      g.lineStyle((1.2 + 3.4 * taper) * s, 0x7acbff, (0.2 + 0.28 * pulse) * taper * k);
+      g.lineBetween(cx + Math.cos(a0) * r, cy + Math.sin(a0) * r, cx + Math.cos(a1) * r, cy + Math.sin(a1) * r);
+      g.lineStyle((0.8 + 1.4 * taper) * s, 0xe8f9ff, (0.24 + 0.32 * pulse) * taper * k);
+      g.lineBetween(cx + 4 * s + Math.cos(a0) * (r - 6 * s), cy + Math.sin(a0) * (r - 6 * s), cx + 4 * s + Math.cos(a1) * (r - 6 * s), cy + Math.sin(a1) * (r - 6 * s));
+    }
+  } else if (kind === 'edge') {
+    const w = p.w as number, h = p.h as number, color = p.color as number, a = p.a as number;
+    if (p.webgl) {
+      g.fillGradientStyle(color, color, color, color, a, a, 0, 0).fillRect(0, 0, w, 58);
+      g.fillGradientStyle(color, color, color, color, 0, 0, a, a).fillRect(0, h - 58, w, 58);
+      g.fillGradientStyle(color, color, color, color, a * 0.85, 0, a * 0.85, 0).fillRect(0, 0, 72, h);
+      g.fillGradientStyle(color, color, color, color, 0, a * 0.85, 0, a * 0.85).fillRect(w - 72, 0, 72, h);
+    } else g.lineStyle(10, color, a).strokeRect(5, 5, w - 10, h - 10);
+  } else if (kind === 'defeat') {
+    const w = p.w as number, h = p.h as number, a = p.a as number;
+    if (p.webgl) {
+      g.fillGradientStyle(0x03060c, 0x03060c, 0x03060c, 0x03060c, a, a, 0, 0).fillRect(0, 0, w, 130);
+      g.fillGradientStyle(0x03060c, 0x03060c, 0x03060c, 0x03060c, 0, 0, a, a).fillRect(0, h - 130, w, 130);
+      g.fillGradientStyle(0x03060c, 0x03060c, 0x03060c, 0x03060c, a * 0.85, 0, a * 0.85, 0).fillRect(0, 0, 160, h);
+      g.fillGradientStyle(0x03060c, 0x03060c, 0x03060c, 0x03060c, 0, a * 0.85, 0, a * 0.85).fillRect(w - 160, 0, 160, h);
+    } else g.fillStyle(0x03060c, a * 0.5).fillRect(0, 0, w, h);
+  } else if (kind === 'feathers') {
+    const objs = p.objs as Array<Phaser.GameObjects.Image | Phaser.GameObjects.Graphics>;
+    const x = p.x as number, y = p.y as number, count = p.count as number, color = p.color as number;
+    const spread = p.spread as number, down = p.down as boolean, hasTex = p.hasTex as boolean, k = p.k as number, t = p.t as number;
+    objs.forEach((obj, i) => {
+      if (!hasTex && !obj.getData('drawn')) {
+        const pts = [[0, -10], [3.8, -4], [2.8, 4], [0, 10], [-2.2, 5], [-3.2, -3]].map(([px, py]) => new Phaser.Math.Vector2(px, py));
+        (obj as Phaser.GameObjects.Graphics).clear().fillStyle(color, 0.94).fillPoints(pts, true).lineStyle(1.2, 0xfff6e5, 0.72).lineBetween(0, -9, 0, 10);
+        obj.setData('drawn', true);
+      }
+      const a = count === 1 ? Math.PI / 2 : down ? Math.PI * (0.15 + 0.7 * i / (count - 1)) : (i / count) * Math.PI * 2 + 0.3;
+      const v = spread * (0.6 + ((i * 37) % 10) / 25), spin = (i % 2 ? 1 : -1) * (68 + i * 9);
+      const sway = Math.sin(t * 6.5 + i * 1.7) * 14 * t;
+      const bank = hasTex ? 0.22 + 0.26 * Math.abs(Math.cos(t * 7.5 + i)) : 0.75 + 0.25 * Math.abs(Math.cos(t * 7.5 + i));
+      obj.setPosition(x + Math.cos(a) * v * k + sway, y + Math.sin(a) * v * k + (count === 1 ? 58 * t : 32 * t * t))
+        .setAngle(spin * k + Math.cos(t * 6.5 + i) * 18)
+        .setScale(hasTex ? 0.48 : 1, bank)
+        .setAlpha(1 - t * t);
+    });
   }
   mark();
 }
@@ -511,9 +562,61 @@ function paintFlockFlow(
   mark();
 }
 
-function paintWingShield(g: Phaser.GameObjects.Graphics, x: number, y: number, pulse: number, built: number, mark: () => void) {
+function paintWingShield(
+  g: Phaser.GameObjects.Graphics,
+  x: number,
+  y: number,
+  pulse: number,
+  built: number,
+  mark: () => void,
+  state: 'incoming' | 'shield' = 'shield',
+) {
   const cx = x + 16, cy = y - 88, r = 108, span = 0.56 * built;
   if (span <= 0.01) { mark(); return; }
+  const kx = cx + r + 3, ky = cy, ks = 12 * built;
+  if (state === 'incoming') {
+    const segs = 14;
+    for (let s = 0; s < segs; s += 1) {
+      if (s === 6 || s === 7) continue;
+      const u0 = s / segs, u1 = (s + 1) / segs, w = Math.sin((Math.PI * (s + 0.5)) / segs);
+      const a0 = -span + u0 * span * 2, a1 = -span + u1 * span * 2;
+      g.lineStyle(8 * w, 0xff5247, (0.14 + 0.1 * pulse) * w * built)
+        .lineBetween(cx + Math.cos(a0) * r, cy + Math.sin(a0) * r * 1.08, cx + Math.cos(a1) * r, cy + Math.sin(a1) * r * 1.08);
+      g.lineStyle(0.9 + 1.6 * w, 0xffb4a2, (0.52 + 0.34 * pulse) * w * built)
+        .lineBetween(cx + Math.cos(a0) * (r + 3), cy + Math.sin(a0) * (r + 3) * 1.08, cx + Math.cos(a1) * (r + 3), cy + Math.sin(a1) * (r + 3) * 1.08);
+    }
+    const bSpan = 0.38 * built;
+    for (let s = 0; s < 8; s += 1) {
+      if (s === 3 || s === 4) continue;
+      const a0 = -bSpan + (s / 8) * bSpan * 2, a1 = -bSpan + ((s + 1) / 8) * bSpan * 2;
+      g.lineStyle(1.2, 0xff9d4d, (0.42 + 0.2 * pulse) * built)
+        .lineBetween(cx + Math.cos(a0) * (r - 6), cy + Math.sin(a0) * (r - 6) * 1.08, cx + Math.cos(a1) * (r - 6), cy + Math.sin(a1) * (r - 6) * 1.08);
+    }
+    for (const side of [-1, 1] as const) {
+      const rx = cx + Math.cos(side * bSpan) * (r - 6), ry = cy + Math.sin(side * bSpan) * (r - 6) * 1.08;
+      g.fillStyle(0xffcf7a, 0.78 * built).fillCircle(rx, ry, 2);
+    }
+    const ix = kx - pulse * 2.2 * built;
+    const plate = [
+      new Phaser.Math.Vector2(ix, ky - ks * 1.05),
+      new Phaser.Math.Vector2(ix + ks * 0.92, ky),
+      new Phaser.Math.Vector2(ix, ky + ks * 1.05),
+      new Phaser.Math.Vector2(ix - ks * 1.05, ky),
+    ];
+    g.fillStyle(0x26080c, 0.78 * built).fillPoints(plate, true);
+    g.lineStyle(1.4, 0xff6f5f, (0.72 + 0.22 * pulse) * built).strokePoints(plate, true);
+    for (const off of [-0.38, 0, 0.38] as const) {
+      const x0 = ix + (0.46 + off * 0.26) * ks, y0 = ky + (-0.54 + off * 0.34) * ks;
+      const x1 = ix + (-0.42 + off * 0.26) * ks, y1 = ky + (0.46 + off * 0.34) * ks;
+      g.lineStyle(2.6, 0xff5a4e, (0.55 + 0.25 * pulse) * built).lineBetween(x0, y0, x1, y1);
+      g.lineStyle(1.35, 0xfff0dc, (0.86 + 0.14 * pulse) * built).lineBetween(x0, y0, x1, y1);
+    }
+    g.lineStyle(1.6, 0xffcf7a, (0.82 + 0.18 * pulse) * built)
+      .lineBetween(ix - ks * 0.52, ky - ks * 0.42, ix - ks * 0.96, ky)
+      .lineBetween(ix - ks * 0.96, ky, ix - ks * 0.52, ky + ks * 0.42);
+    mark();
+    return;
+  }
   const segs = 14;
   for (let s = 0; s < segs; s += 1) {
     const u0 = s / segs, u1 = (s + 1) / segs, w = Math.sin((Math.PI * (s + 0.5)) / segs);
@@ -533,19 +636,18 @@ function paintWingShield(g: Phaser.GameObjects.Graphics, x: number, y: number, p
     const rx = cx + Math.cos(side * bSpan) * (r - 6), ry = cy + Math.sin(side * bSpan) * (r - 6) * 1.08;
     g.fillStyle(0xffe6a8, 0.72 * built).fillCircle(rx, ry, 2);
   }
-  const kx = cx + r + 3, ky = cy, ks = 9.2 * built;
   const shield = [
     new Phaser.Math.Vector2(kx, ky - ks),
-    new Phaser.Math.Vector2(kx + ks * 0.74, ky - ks * 0.56),
-    new Phaser.Math.Vector2(kx + ks * 0.58, ky + ks * 0.28),
-    new Phaser.Math.Vector2(kx, ky + ks * 1.05),
-    new Phaser.Math.Vector2(kx - ks * 0.58, ky + ks * 0.28),
-    new Phaser.Math.Vector2(kx - ks * 0.74, ky - ks * 0.56),
+    new Phaser.Math.Vector2(kx + ks * 0.76, ky - ks * 0.56),
+    new Phaser.Math.Vector2(kx + ks * 0.6, ky + ks * 0.28),
+    new Phaser.Math.Vector2(kx, ky + ks * 1.06),
+    new Phaser.Math.Vector2(kx - ks * 0.6, ky + ks * 0.28),
+    new Phaser.Math.Vector2(kx - ks * 0.76, ky - ks * 0.56),
   ];
-  g.fillStyle(0x0b2033, 0.64 * built).fillPoints(shield, true);
-  g.fillStyle(0x8df4ff, (0.24 + 0.16 * pulse) * built).fillTriangle(kx, ky - ks * 0.76, kx + ks * 0.48, ky - ks * 0.32, kx, ky + ks * 0.76);
-  g.lineStyle(1.5, 0xe8fcff, (0.76 + 0.2 * pulse) * built).strokePoints(shield, true);
-  g.lineStyle(1, 0xf2c97d, 0.72 * built).lineBetween(kx, ky - ks * 0.65, kx, ky + ks * 0.72);
+  g.fillStyle(0x0b2033, 0.78 * built).fillPoints(shield, true);
+  g.fillStyle(0x8df4ff, (0.28 + 0.16 * pulse) * built).fillTriangle(kx, ky - ks * 0.76, kx + ks * 0.5, ky - ks * 0.32, kx, ky + ks * 0.76);
+  g.lineStyle(1.65, 0xe8fcff, (0.82 + 0.18 * pulse) * built).strokePoints(shield, true);
+  g.lineStyle(1.15, 0xf2c97d, 0.78 * built).lineBetween(kx, ky - ks * 0.65, kx, ky + ks * 0.72);
   mark();
 }
 
@@ -883,8 +985,10 @@ export function paintSelectionTether(
       : (scene.selectedInstanceId && overEnemy)
         ? 'target'
         : (hov && !scene.discardChoice && !scene.returnChoice) ? 'grab' : '';
-    if (cursorMode) canvas.dataset.cursor = cursorMode;
-    else delete canvas.dataset.cursor;
+    if ((canvas.dataset.cursor ?? '') !== cursorMode) {
+      if (cursorMode) canvas.dataset.cursor = cursorMode;
+      else delete canvas.dataset.cursor;
+    }
   }
 
   if (scene.discardChoice && scene.hand) {
@@ -941,20 +1045,19 @@ export function paintSelectionTether(
   const sx = from.x, sy = dragId ? from.y - 58 : from.y - 98;
   for (const to of points) {
     const cx = (sx + to.x) * 0.5 + (to.x - sx) * 0.08, cy = Math.min(sy, to.y) - 68;
-    const curve = new Phaser.Curves.QuadraticBezier(
-      new Phaser.Math.Vector2(sx, sy),
-      new Phaser.Math.Vector2(cx, cy),
-      new Phaser.Math.Vector2(to.x, to.y),
-    );
+    tetherCurve.p0.set(sx, sy);
+    tetherCurve.p1.set(cx, cy);
+    tetherCurve.p2.set(to.x, to.y);
     g.lineStyle(4, color, 0.13 * flashScale);
-    curve.draw(g, 20);
+    tetherCurve.draw(g, 20);
     const steps = 16, phase = still ? 0 : (t * 0.0024) % 1;
     for (let i = 0; i < steps; i += 1) {
       const u0 = (i + phase) / steps;
       if (u0 >= 0.96) continue;
-      const p0 = curve.getPoint(u0), p1 = curve.getPoint(Math.min(1, u0 + 0.036));
+      tetherCurve.getPoint(u0, tetherP0);
+      tetherCurve.getPoint(Math.min(1, u0 + 0.036), tetherP1);
       g.lineStyle(1.4 + u0 * 1.3, color, (0.28 + 0.52 * Math.sin(Math.PI * u0)) * flashScale);
-      g.lineBetween(p0.x, p0.y, p1.x, p1.y);
+      g.lineBetween(tetherP0.x, tetherP0.y, tetherP1.x, tetherP1.y);
     }
     g.lineStyle(lethal ? 2.2 : 1.5, color, (lethal ? 0.55 + 0.35 * pulse : 0.42) * flashScale)
       .strokeCircle(to.x, to.y, lethal ? 12 + pulse * 5 : 8);
@@ -962,3 +1065,7 @@ export function paintSelectionTether(
   }
   return tether;
 }
+
+const tetherCurve = new Phaser.Curves.QuadraticBezier(new Phaser.Math.Vector2(), new Phaser.Math.Vector2(), new Phaser.Math.Vector2());
+const tetherP0 = new Phaser.Math.Vector2();
+const tetherP1 = new Phaser.Math.Vector2();

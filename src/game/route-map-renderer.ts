@@ -165,15 +165,22 @@ function renderConfirmButton(context: RouteMapRendererContext) {
   const hitLeft = labelCx - labelWidth / 2, hitRight = cx + hitSize / 2;
   const hit = scene.add.rectangle((hitLeft + hitRight) / 2, cy, hitRight - hitLeft, hitSize, 0x000000, 0.01)
     .setName('route-commit-hit').setInteractive({ useHandCursor: true });
-  const icon = confirm.addIcon()?.setAlpha(0.98);
-  const labelBox = scene.add.rectangle(labelCx, cy, labelWidth, 52, 0x0d1f2d, 0.97).setName('route-commit-label');
-  const paint = (hot: boolean) => labelBox.setFillStyle(hot ? 0x163144 : 0x0d1f2d, hot ? 0.99 : 0.97)
-    .setStrokeStyle(hot ? 2 : 1.6, hot ? 0xffe29a : goldColor, hot ? 1 : 0.86);
-  paint(false);
-  scene.add.rectangle(labelCx, cy - 23, labelWidth - 8, 1.5, 0xffe6aa, 0.32);
-  scene.add.text(labelCx, cy, 'TAKE ROUTE', {
-    fontFamily: context.fontFamily, fontSize: `${UI_TYPE.primary}px`, fontStyle: context.boldFontStyle, color: goldText,
+  const pillW = cx - hitLeft;
+  const labelBox = scene.add.rectangle(hitLeft + pillW / 2, cy, pillW, 52, 0x0d1f2d, 0.98)
+    .setRounded(10).setName('route-commit-label');
+  scene.add.rectangle(hitLeft + pillW / 2 - 8, cy - 23, pillW - 24, 1.5, 0xffe6aa, 0.32);
+  scene.add.text(labelCx - 6, cy, 'TAKE ROUTE', {
+    fontFamily: context.fontFamily, fontSize: `${UI_TYPE.primary}px`, fontStyle: context.boldFontStyle, color: goldText, resolution: 2,
   }).setOrigin(0.5).setName('route-commit-label');
+  const seal = scene.add.circle(cx, cy, 31, 0x09131d, 1).setStrokeStyle(1.6, goldColor, 0.88);
+  const icon = confirm.addIcon()?.setAlpha(0.98);
+  if (icon) scene.children.bringToTop(icon);
+  const paint = (hot: boolean) => {
+    labelBox.setFillStyle(hot ? 0x163144 : 0x0d1f2d, 0.99)
+      .setStrokeStyle(hot ? 2 : 1.6, hot ? 0xffe29a : goldColor, hot ? 1 : 0.86);
+    seal.setStrokeStyle(hot ? 2 : 1.6, hot ? 0xffe29a : goldColor, hot ? 1 : 0.88);
+  };
+  paint(false);
   const sx = icon?.scaleX ?? 1, sy = icon?.scaleY ?? 1;
   let tip: Phaser.GameObjects.Container | undefined;
   hit.on('pointerover', () => { icon?.setScale(sx * 1.08, sy * 1.08); paint(true); tip = confirm.showTooltip(); });

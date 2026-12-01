@@ -315,6 +315,7 @@ function dressTargeting(scene: Phaser.Scene) {
   const arc = scene.add.graphics().setDepth(31).setName('spectacle-target-arc');
   const curve = new Phaser.Curves.QuadraticBezier(new Phaser.Math.Vector2(), new Phaser.Math.Vector2(), new Phaser.Math.Vector2());
   const point = new Phaser.Math.Vector2();
+  const tang = new Phaser.Math.Vector2();
   // Nothing to draw most frames: clear once, not every frame.
   let drawn = true;
   const idle = () => { if (drawn) { arc.clear(); drawn = false; } };
@@ -336,7 +337,6 @@ function dressTargeting(scene: Phaser.Scene) {
     const phase = reduced ? 0 : (time / 900) % 1;
     arc.lineStyle(1.4, 0x8df4ff, 0.22);
     curve.draw(arc, 24);
-    const tang = new Phaser.Math.Vector2();
     const dots = 12;
     for (let index = 0; index < dots; index += 1) {
       const t = (index + phase) / dots;
@@ -351,11 +351,12 @@ function dressTargeting(scene: Phaser.Scene) {
       );
     }
     const ry = to.y + 6, rr = 11 + Math.sin(time / 180) * (reduced ? 0 : 1.6), spin = reduced ? 0.78 : time / 950;
-    const pts = Array.from({ length: 4 }, (_, i) => {
-      const a = spin + (i * Math.PI) / 2;
-      return new Phaser.Math.Vector2(to.x + Math.cos(a) * rr, ry + Math.sin(a) * rr);
-    });
-    arc.lineStyle(1.8, 0x8df4ff, 0.92).strokePoints(pts, true);
+    const dx = Math.cos(spin) * rr, dy = Math.sin(spin) * rr;
+    arc.lineStyle(1.8, 0x8df4ff, 0.92)
+      .lineBetween(to.x + dx, ry + dy, to.x - dy, ry + dx)
+      .lineBetween(to.x - dy, ry + dx, to.x - dx, ry - dy)
+      .lineBetween(to.x - dx, ry - dy, to.x + dy, ry - dx)
+      .lineBetween(to.x + dy, ry - dx, to.x + dx, ry + dy);
     arc.lineStyle(1.2, 0xffe1a3, 0.72).strokeCircle(to.x, ry, rr * 0.52);
   };
   scene.events.on(Phaser.Scenes.Events.UPDATE, draw);
@@ -511,9 +512,9 @@ function filmGrain(scene: Phaser.Scene) {
   const grain = scene.add.tileSprite(width / 2, height / 2, width, height, GRAIN)
     .setAlpha(0.045).setDepth(9500).setName('spectacle-grain');
   if (prefersReducedMotion()) return;
-  scene.time.addEvent({
+  const grainTimer = scene.time.addEvent({
     delay: 90, loop: true,
-    callback: () => { if (grain.active) grain.setTilePosition(Math.random() * 128, Math.random() * 128); },
+    callback: () => { if (grain.active) grain.setTilePosition(Math.random() * 128, Math.random() * 128); else grainTimer.remove(false); },
   });
 }
 

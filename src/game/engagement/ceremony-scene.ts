@@ -8,7 +8,7 @@ import { syncSceneAnimationPace } from '../shared/preferences';
 import { cardLibrary } from '../shared/run-session';
 import { clamp01, eachFrame, easeOut, motion, paced, sceneNow } from '../spectacle/life/kit';
 import { buildReveals, retire, staleEntries, type Reveal } from './ceremony-reveals';
-import { C, H, LINE, W, cardArt, display, enter, fit, label, leaderAccent, leaderPortrait, readCeremonyQueue, whenLoaded, writeCeremonyQueue } from './ui';
+import { C, H, LINE, W, cardArt, cornerBrackets, display, enter, fit, label, leaderAccent, leaderPortrait, readCeremonyQueue, whenLoaded, writeCeremonyQueue } from './ui';
 
 const CARD_X = W / 2, CARD_Y = 292, CARD_W = 280, CARD_H = 400;
 const FLIP_MS = 460;
@@ -139,9 +139,11 @@ export class CeremonyScene extends Phaser.Scene {
     }
     this.glow = this.add.rectangle(CARD_X, CARD_Y, CARD_W + 36, CARD_H + 36, accent, 0).setBlendMode(Phaser.BlendModes.ADD);
     this.back = this.add.container(CARD_X, CARD_Y, [
-      this.add.rectangle(0, 0, CARD_W, CARD_H, 0x101c28).setStrokeStyle(2, 0xd6b66f, 0.7),
-      this.add.rectangle(0, 0, CARD_W - 32, CARD_H - 32, 0x0b151f).setStrokeStyle(1, LINE),
-      ...(this.textures.exists('title-bird') ? [fit(this.add.image(0, 0, 'title-bird'), 170, 90).setAlpha(0.55)] : []),
+      this.add.rectangle(0, 0, CARD_W, CARD_H, 0x0d1824).setRounded(14).setStrokeStyle(2, 0xd6b66f, 0.82),
+      this.add.rectangle(0, 0, CARD_W - 28, CARD_H - 28, 0x08111b).setRounded(10).setStrokeStyle(1, LINE),
+      cornerBrackets(this, 0, 0, CARD_W, CARD_H, 0xd6b66f, 14, false, 14),
+      this.add.circle(0, 0, 56, 0x0b1724, 0.85).setStrokeStyle(1.4, 0xd6b66f, 0.52),
+      ...(this.textures.exists('title-bird') ? [fit(this.add.image(0, 0, 'title-bird'), 160, 84).setAlpha(0.72)] : []),
     ]).setName('ceremony-card-back');
     this.face = this.add.container(CARD_X, CARD_Y).setName('ceremony-card-face').setData({ kind: reveal.kind, id: reveal.id });
     this.buildFace(this.face, reveal, accent);
@@ -166,13 +168,19 @@ export class CeremonyScene extends Phaser.Scene {
   }
 
   private buildFace(face: Phaser.GameObjects.Container, reveal: Reveal, accent: number) {
-    face.add(this.add.rectangle(0, 0, CARD_W, CARD_H, 0x0b151f).setStrokeStyle(2, accent, 0.85));
+    face.add([
+      this.add.rectangle(0, 0, CARD_W, CARD_H, 0x09131e).setRounded(14).setStrokeStyle(2, accent, 0.88),
+      cornerBrackets(this, 0, 0, CARD_W, CARD_H, accent, 12, false, 12),
+    ]);
     if (reveal.kind === 'achievement') {
       face.add([
-        this.add.rectangle(0, 0, CARD_W - 28, CARD_H - 28, accent, 0.08).setStrokeStyle(1, accent, 0.4),
-        this.add.circle(0, -36, 94, 0x101c28).setStrokeStyle(2.5, accent, 0.9),
-        this.add.star(0, -36, 8, 22, 72, accent, 0.95),
-        label(this, 0, 104, 'Earned', 20, C.gold, 'bold').setOrigin(0.5).setLetterSpacing(3),
+        this.add.rectangle(0, 0, CARD_W - 28, CARD_H - 28, accent, 0.07).setRounded(10).setStrokeStyle(1, accent, 0.36),
+        this.add.circle(0, -34, 88, 0x0c1926, 0.96).setStrokeStyle(2.2, accent, 0.92),
+        this.add.circle(0, -34, 72, 0, 0).setStrokeStyle(1, 0xffe6a3, 0.45),
+        this.add.star(0, -34, 8, 22, 60, 0xffe6a3, 0.94),
+        this.add.circle(0, -34, 15, 0x09131e, 1).setStrokeStyle(2, 0xffe6a3, 0.95),
+        this.add.circle(0, -34, 5, 0xffe6a3, 1),
+        label(this, 0, 106, 'EARNED', 20, C.gold, 'bold').setOrigin(0.5).setLetterSpacing(4),
       ]);
       this.events.emit('ceremony-face', face, accent);
       return;

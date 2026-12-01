@@ -1,6 +1,7 @@
 import { UI_FONT as TOKEN_FONT, UI_DISPLAY_FONT as TOKEN_DISPLAY_FONT } from './ui-tokens';
 import Phaser from 'phaser';
 import { createInitialRunState, cardArtAssets, prefersReducedMotion } from './shared/runtime-bridge';
+import { queueRuntimeImageAssets } from './runtime-images';
 import { bindActionFocus } from './action-focus';
 import { beginPracticeSession, endPracticeSession, renderPracticeBadge } from './practice-session';
 import { skipFirstFlightGuide } from './first-flight-guide';
@@ -52,25 +53,48 @@ function button(scene: Phaser.Scene, root: Phaser.GameObjects.Container, x: numb
   return { hit, label, run };
 }
 
+function atelierFrame(scene: Phaser.Scene, root: Phaser.GameObjects.Container, cx: number, cy: number, w: number, h: number) {
+  const l = cx - w / 2, r = cx + w / 2, t = cy - h / 2, b = cy + h / 2;
+  root.add(scene.add.rectangle(cx, cy + 4, w + 8, h + 8, 0x010308, 0.5).setRounded(14));
+  root.add(scene.add.rectangle(cx, cy, w, h, 0x08121c, 0.98).setRounded(12).setStrokeStyle(1.5, 0xc9b079, 0.78));
+  const g = scene.add.graphics();
+  g.lineStyle(1, 0xdcc084, 0.24).strokeRoundedRect(l + 8, t + 8, w - 16, h - 16, 9);
+  g.lineStyle(1.6, 0xf2d398, 0.78);
+  for (const [bx, by, sx, sy] of [[l + 15, t + 15, 1, 1], [r - 15, t + 15, -1, 1], [l + 15, b - 15, 1, -1], [r - 15, b - 15, -1, -1]] as const) {
+    g.lineBetween(bx, by, bx + sx * 16, by).lineBetween(bx, by, bx, by + sy * 16);
+  }
+  g.fillStyle(0xf2d398, 0.95).fillTriangle(cx, t + 3, cx + 6, t + 8, cx, t + 13).fillTriangle(cx, t + 3, cx - 6, t + 8, cx, t + 13);
+  root.add(g);
+}
+
 export function openPracticeLessons(menu: MenuScene, initialFocus = 0) {
   menu.closeHelpOverlay();
+  queueRuntimeImageAssets(menu, [...new Set(lessons.flatMap(l => l.cards.slice(0, 4)))].map(id => cardArtAssets[id]), 'Practice lesson card art');
   const root = menu.add.container(0, 0).setDepth(80);
   menu.helpOverlay = root;
   menu.menuFocusRing?.setVisible(false);
   root.setData('topic', 'Practice lessons. Choose Cover, Flow, Molt, Preen, or deck shaping. Nothing is saved.');
   const back = () => { menu.closeHelpOverlay(); openHelpOverlay(menu); };
   root.setData('onBack', back);
-  root.add(menu.add.rectangle(640, 360, 1280, 720, DECISION_UI.surface, 1).setInteractive());
-  root.add(menu.add.text(180, 100, 'Learn by playing', {
-    fontFamily: TOKEN_DISPLAY_FONT, fontSize: '38px', color: DECISION_UI.text,
+  root.add(menu.add.rectangle(640, 360, 1280, 720, 0x02060c, 0.92).setInteractive());
+  atelierFrame(menu, root, 640, 360, 1140, 648);
+  root.add(menu.add.text(132, 72, 'Learn by playing', {
+    fontFamily: TOKEN_DISPLAY_FONT, fontSize: '38px', color: '#f7eedb',
   }).setResolution(2));
-  root.add(menu.add.text(180, 159, 'Short, replayable lessons. Your active flight and collection stay safe.', {
+  root.add(menu.add.text(132, 124, 'Short, replayable lessons. Your active flight and collection stay safe.', {
     fontFamily: TOKEN_FONT, fontSize: '20px', color: DECISION_UI.secondary,
   }).setResolution(2).setName('how-to-play-readable'));
+  root.add(menu.add.rectangle(640, 162, 1016, 1, 0xc9b079, 0.34));
   let launching = false;
   const actions = lessons.map((lesson, index) => {
-    const y = 230 + index * 78;
-    const action = button(menu, root, 340, y, 320, lesson.title, () => openLessonBriefing(menu, lesson, index, () => {
+    const y = 212 + index * 78;
+    root.add(menu.add.rectangle(640, y, 1016, 68, index % 2 ? 0x0a1622 : 0x0d1b29, 0.72)
+      .setRounded(8).setStrokeStyle(1, 0x2c4252, 0.55));
+    root.add(menu.add.circle(162, y, 16, 0x132433, 0.98).setStrokeStyle(1.4, 0xd8bc77, 0.85));
+    root.add(menu.add.text(162, y, `${index + 1}`, {
+      fontFamily: TOKEN_FONT, fontSize: '18px', fontStyle: 'bold', color: '#ffe1a3',
+    }).setOrigin(0.5).setResolution(2));
+    const action = button(menu, root, 352, y, 300, lesson.title, () => openLessonBriefing(menu, lesson, index, () => {
       if (launching) return;
       launching = true;
       const cards = lesson.cards.map(id => ({ id, upgraded: false }));
@@ -94,19 +118,19 @@ export function openPracticeLessons(menu: MenuScene, initialFocus = 0) {
         console.warn('Practice lesson could not open', error);
       }
     }));
-    root.add(menu.add.text(548, y, lesson.description, {
-      fontFamily: TOKEN_FONT, fontSize: '22px', color: DECISION_UI.secondary,
-      wordWrap: { width: 540 }, lineSpacing: 4,
+    root.add(menu.add.text(528, y, lesson.description, {
+      fontFamily: TOKEN_FONT, fontSize: '21px', color: DECISION_UI.secondary,
+      wordWrap: { width: 596 }, lineSpacing: 4,
     }).setResolution(2).setOrigin(0, 0.5).setName('how-to-play-readable'));
     return action;
   });
-  actions.push(button(menu, root, 640, 635, 240, 'Back to guide', back));
+  actions.push(button(menu, root, 640, 628, 268, 'Back to guide', back));
   bindActionFocus(menu, root, actions, back, { exclusive: true, initialIndex: initialFocus });
   menu.updateMenuTextState();
 }
 
 /** A single illustrated introduction for every lesson. No saved state changes
- * until Start; Back restores the exact lesson selection. Art is already loaded. */
+ * until Start; Back restores the exact lesson selection. */
 function openLessonBriefing(menu: MenuScene, lesson: Lesson, index: number, start: () => void) {
   menu.closeHelpOverlay();
   const root = menu.add.container(0, 0).setDepth(80);
@@ -121,18 +145,44 @@ function openLessonBriefing(menu: MenuScene, lesson: Lesson, index: number, star
     seam.fillGradientStyle(DECISION_UI.surface, DECISION_UI.surface, DECISION_UI.surface, DECISION_UI.surface, 0, .98, 0, .98)
       .fillRect(520, 0, 62, 720);
   }
-  seam.fillStyle(0xd8bc77, .65).fillRect(580, 0, 1.5, 720).fillRect(630, 56, 560, 2);
+  seam.fillStyle(0xd8bc77, .65).fillRect(580, 0, 1.5, 720).fillRect(630, 56, 556, 2);
+  seam.lineStyle(1.4, 0xf2d398, 0.72)
+    .lineBetween(612, 34, 628, 34).lineBetween(612, 34, 612, 50)
+    .lineBetween(1248, 34, 1232, 34).lineBetween(1248, 34, 1248, 50)
+    .lineBetween(612, 686, 628, 686).lineBetween(612, 686, 612, 670)
+    .lineBetween(1248, 686, 1232, 686).lineBetween(1248, 686, 1248, 670);
   root.add(seam);
+  const suitTint: Record<string, number> = { wands: 0xff9d4d, cups: 0x7ab8d6, swords: 0xd8e0ea, pentacles: 0x8fd6a0, major: 0xf0c36f, aviary: 0xc9a6ff };
+  const cardSlots: Array<{ slot: Phaser.GameObjects.Container; key?: string }> = [];
   lesson.cards.slice(0, 4).forEach((cardId, ci) => {
     const cx = 112 + ci * 104, cy = 594 - (ci === 1 || ci === 2 ? 8 : 0);
     const key = cardArtAssets[cardId]?.key;
-    root.add(menu.add.rectangle(cx + 3, cy + 5, 78, 114, 0x02050c, .55));
-    root.add(menu.add.rectangle(cx, cy, 76, 112, 0x0b1622, .96).setStrokeStyle(1.5, 0xd8bc77, .82));
-    if (key && menu.textures.exists(key)) root.add(menu.add.image(cx, cy, key).setDisplaySize(70, 104));
+    const accent = suitTint[cardId.split('_')[0]] ?? 0xd8bc77;
+    const slot = menu.add.container(cx, cy);
+    slot.add([
+      menu.add.rectangle(3, 5, 80, 118, 0x02050c, 0.62).setRounded(7),
+      menu.add.rectangle(0, 0, 78, 114, 0x0b1622, 0.98).setRounded(6).setStrokeStyle(1.6, accent, 0.88),
+      menu.add.rectangle(0, 0, 68, 104, 0x07101a, 0.92).setRounded(4).setStrokeStyle(1, 0xd8bc77, 0.36),
+      menu.add.rectangle(0, 0, 10, 10, accent, 0.65).setAngle(45),
+    ]);
+    if (key && menu.textures.exists(key)) slot.add(menu.add.image(0, 0, key).setDisplaySize(72, 108));
+    root.add(slot);
+    cardSlots.push({ slot, key });
   });
+  const missing = lesson.cards.slice(0, 4).map(id => cardArtAssets[id]).filter(a => a && !menu.textures.exists(a.key));
+  if (missing.length) {
+    queueRuntimeImageAssets(menu, missing, 'Practice lesson card art', () => {
+      if (!root.active) return;
+      for (const { slot, key } of cardSlots) {
+        if (slot.active && key && menu.textures.exists(key) && slot.list.length <= 4) {
+          slot.add(menu.add.image(0, 0, key).setDisplaySize(72, 108));
+        }
+      }
+    });
+  }
   const text = (y: number, value: string, size = 22, color: string = DECISION_UI.text) => {
     const label = menu.add.text(630, y, value, { fontFamily: TOKEN_FONT, fontSize: `${size}px`, color,
-      wordWrap: { width: 570 }, lineSpacing: 6, resolution: 2 }).setName('lesson-briefing-copy');
+      wordWrap: { width: 556 }, lineSpacing: 6, resolution: 2 }).setName('lesson-briefing-copy');
     root.add(label); return label;
   };
   text(80, `PRACTICE · LESSON ${index + 1} / ${lessons.length}`, 20, DECISION_UI.secondary);
@@ -141,8 +191,8 @@ function openLessonBriefing(menu: MenuScene, lesson: Lesson, index: number, star
   text(286, 'YOUR FIRST ACTION', 20, '#e8c985');
   text(324, lesson.steps[0]);
   text(444, 'Use the real rules in a safe practice flight. Your active flight and collection stay unchanged.', 20, DECISION_UI.secondary);
-  const actions = [button(menu, root, 810, 562, 330, 'Start lesson', start),
-    button(menu, root, 1098, 562, 200, 'Back to lessons', back)];
+  const actions = [button(menu, root, 764, 562, 268, 'Start lesson', start),
+    button(menu, root, 1052, 562, 268, 'Back to lessons', back)];
   text(623, `${controlBindingLabel('confirm')} / A: choose · ${controlBindingLabel('back')} / B: back · Nothing saved`, 18, DECISION_UI.secondary);
   bindActionFocus(menu, root, actions, back, { exclusive: true });
   menu.updateMenuTextState();
@@ -194,17 +244,20 @@ class GuidedDeckPracticeScene extends Phaser.Scene {
       : r.runState.deck.length < this.lesson.cards.length;
     if (!complete && r.cardPickerMode) return;
     this.finished = true;
-    r.scene.pause(); this.children.removeAll(true);
+    r.scene.pause();
+    for (const child of [...this.children.list]) child.destroy();
     const root = this.add.container(0, 0);
-    root.add(this.add.rectangle(640, 360, 1280, 720, DECISION_UI.surface, 1).setInteractive());
+    root.add(this.add.rectangle(640, 360, 1280, 720, 0x02060c, 0.93).setInteractive());
+    atelierFrame(this, root, 640, 368, 920, 430);
     const instruction = complete ? this.lesson.conclusion : `Try this first: ${this.lesson.steps[0]} Retry here; your saved flight is unchanged.`;
-    root.add(this.add.text(640, 230, complete ? 'Lesson complete' : 'Give it another try', { fontFamily: TOKEN_DISPLAY_FONT, fontSize: '36px', color: DECISION_UI.text }).setOrigin(0.5).setResolution(2));
-    root.add(this.add.text(640, 340, instruction, { fontFamily: TOKEN_FONT, fontSize: '24px', color: DECISION_UI.secondary,
-      wordWrap: { width: 800 }, align: 'center', lineSpacing: 6 }).setOrigin(0.5).setResolution(2));
+    root.add(this.add.text(640, 224, complete ? 'Lesson complete' : 'Give it another try', { fontFamily: TOKEN_DISPLAY_FONT, fontSize: '36px', color: '#f7eedb' }).setOrigin(0.5).setResolution(2));
+    root.add(this.add.rectangle(640, 268, 760, 1, 0xc9b079, 0.34));
+    root.add(this.add.text(640, 348, instruction, { fontFamily: TOKEN_FONT, fontSize: '23px', color: DECISION_UI.secondary,
+      wordWrap: { width: 760 }, align: 'center', lineSpacing: 6 }).setOrigin(0.5).setResolution(2));
     const back = () => { r.scene.start('MenuScene', { reopenHelp: true }); this.scene.stop(); };
     const retry = () => { r.scene.restart({ runState: lessonRun(this.lesson) }); this.scene.restart({ id: this.lesson.id }); };
-    const actions = [button(this, root, 450, 510, 320, 'Back to How to Play', back),
-      button(this, root, 830, 510, 280, 'Retry lesson', retry)];
+    const actions = [button(this, root, 480, 496, 296, 'Back to How to Play', back),
+      button(this, root, 800, 496, 296, 'Retry lesson', retry)];
     bindActionFocus(this, root, actions, back, { initialIndex: complete ? 0 : 1 });
     this.registry.set(STATE, { id: this.lesson.id, title: this.lesson.title, instruction, complete, finished: true });
     announceScreenReader(`${complete ? 'Lesson complete.' : 'Give it another try.'} ${instruction}`);
@@ -234,7 +287,7 @@ class GuidedPracticeScene extends Phaser.Scene {
     this.lastStep = -1; this.moltPlays = -1; this.moltTurn = -1;
     this.protectedTurn = -1; this.usedAlternate = false; this.finished = false;
     this.prompt = this.add.container(0, 0);
-    this.prompt.add(this.add.rectangle(400, 150, 600, 82, DECISION_UI.surface, 0.97).setStrokeStyle(1, 0xd8bc77, 0.52).setName('practice-lesson-panel'));
+    this.prompt.add(this.add.rectangle(400, 150, 600, 82, 0x08131e, 0.97).setRounded(10).setStrokeStyle(1.4, 0xd8bc77, 0.68).setName('practice-lesson-panel'));
     this.pips = this.add.graphics();
     this.prompt.add(this.pips);
     this.copy = this.add.text(400, 150, '', {
@@ -304,14 +357,16 @@ class GuidedPracticeScene extends Phaser.Scene {
     this.prompt.destroy(true);
     this.battle.scene.pause();
     const root = this.add.container(0, 0);
-    root.add(this.add.rectangle(640, 360, 1280, 720, 0x050d15, 0.93).setInteractive());
-    root.add(this.add.text(640, 245, complete ? 'Lesson complete' : 'Give it another try', {
-      fontFamily: TOKEN_DISPLAY_FONT, fontSize: '36px', color: DECISION_UI.text,
+    root.add(this.add.rectangle(640, 360, 1280, 720, 0x02060c, 0.93).setInteractive());
+    atelierFrame(this, root, 640, 372, 920, 444);
+    root.add(this.add.text(640, 226, complete ? 'Lesson complete' : 'Give it another try', {
+      fontFamily: TOKEN_DISPLAY_FONT, fontSize: '36px', color: '#f7eedb',
     }).setResolution(2).setOrigin(0.5));
+    root.add(this.add.rectangle(640, 270, 760, 1, 0xc9b079, 0.34));
     const instruction = complete ? this.lesson.conclusion
       : `Try this first: ${this.lesson.steps[0]} Retry here; your saved flight is unchanged.`;
-    root.add(this.add.text(640, 340, instruction, {
-      fontFamily: TOKEN_FONT, fontSize: '24px', color: DECISION_UI.secondary,
+    root.add(this.add.text(640, 344, instruction, {
+      fontFamily: TOKEN_FONT, fontSize: '23px', color: DECISION_UI.secondary,
       wordWrap: { width: 740 }, align: 'center', lineSpacing: 8,
     }).setResolution(2).setOrigin(0.5));
     const back = () => this.battle.scene.start('MenuScene', { reopenHelp: true });
@@ -322,8 +377,8 @@ class GuidedPracticeScene extends Phaser.Scene {
       this.battle.scene.restart({ runState: lessonRun(this.lesson), routeNodeId: 'm1_entry' });
       this.scene.restart({ id: this.lesson.id });
     };
-    const actions = [button(this, root, 450, 478, 320, 'Back to How to Play', back),
-      button(this, root, 830, 478, 280, 'Retry lesson', retry)];
+    const actions = [button(this, root, 480, 486, 296, 'Back to How to Play', back),
+      button(this, root, 800, 486, 296, 'Retry lesson', retry)];
     bindActionFocus(this, root, actions, back, { initialIndex: complete ? 0 : 1 });
     root.add(this.add.text(640, 550, `${controlBindingLabel('confirm')} / A: Continue  ·  Nothing saved`, {
       fontFamily: TOKEN_FONT, fontSize: '18px', color: DECISION_UI.secondary,

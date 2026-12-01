@@ -44,9 +44,9 @@ export function dressLife(scene: Phaser.Scene, arriving: boolean) {
   if (key === 'BootScene') return false;
   // The Codex and Flock Record are whole-screen readers over a run: quieten the bed.
   if (key === 'CodexScene' || key === 'ProfileScene') {
-    const owner = scene.add.zone(0, 0, 1, 1).setName('overlay-ambience');
+    const owner = new Phaser.Events.EventEmitter();
     overlayAmbience(owner, key === 'CodexScene' ? 'codex' : 'profile');
-    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => owner.destroy());
+    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => owner.emit('destroy'));
   }
   dressButtons(scene);
   const lists = LISTS[key];

@@ -47,19 +47,22 @@ export function sceneNow(scene: Phaser.Scene) {
 export const wallNow = () => performance.now();
 
 export interface Pose {
-  dx?: number; dy?: number; alpha?: number; scale?: number;
+  dx?: number; dy?: number; alpha?: number; scale?: number; rot?: number;
   /** Horizontal scale only, for a card turning over. */
   sx?: number;
   /** Multiply tint per corner: top-left, top-right, bottom-left, bottom-right. */
   tint?: readonly [number, number, number, number];
 }
 type Posable = Phaser.GameObjects.GameObject & {
-  x: number; y: number; alpha?: number; scaleX?: number; scaleY?: number;
+  x: number; y: number; alpha?: number; scaleX?: number; scaleY?: number; rotation?: number;
   tintTopLeft?: number; tintTopRight?: number; tintBottomLeft?: number; tintBottomRight?: number;
 };
 const POSE = Symbol('life-pose');
 type Sampler = () => Pose | undefined;
 type Channels = Map<string, Sampler>;
+
+const hasOffset = (p: Pose) => Boolean(p.dx || p.dy || p.rot || p.tint
+  || (p.alpha !== undefined && p.alpha !== 1) || (p.scale !== undefined && p.scale !== 1) || (p.sx !== undefined && p.sx !== 1));
 
 /** Merge every live channel; drop the ones that have finished. */
 function samplePose(channels: Channels): Pose | undefined {
@@ -67,8 +70,10 @@ function samplePose(channels: Channels): Pose | undefined {
   for (const [channel, sampler] of channels) {
     const next = sampler();
     if (!next) { channels.delete(channel); continue; }
+    if (!hasOffset(next)) continue;
     pose = pose ? {
       dx: (pose.dx ?? 0) + (next.dx ?? 0), dy: (pose.dy ?? 0) + (next.dy ?? 0),
+      rot: (pose.rot ?? 0) + (next.rot ?? 0),
       alpha: (pose.alpha ?? 1) * (next.alpha ?? 1), scale: (pose.scale ?? 1) * (next.scale ?? 1),
       sx: (pose.sx ?? 1) * (next.sx ?? 1), tint: next.tint ?? pose.tint,
     } : next;
@@ -86,24 +91,32 @@ export function renderPose(object: Phaser.GameObjects.GameObject, sampler: Sampl
   if (installed) { installed.set(channel, sampler); return; }
   const channels: Channels = new Map([[channel, sampler]]);
   target[POSE] = channels;
+  const proto = Object.getPrototypeOf(target) as Record<string, unknown>;
+  const saved: Partial<Record<'renderWebGLStep' | 'renderCanvas', unknown>> = {};
   for (const method of ['renderWebGLStep', 'renderCanvas'] as const) {
     const base = target[method] as ((...args: unknown[]) => unknown) | undefined;
     if (typeof base !== 'function') continue;
+    saved[method] = base;
     target[method] = function (this: unknown, ...args: unknown[]) {
       const pose = samplePose(channels);
       if (!pose) {
         if (!channels.size) {
           target[POSE] = undefined;
-          delete (target as Record<string, unknown>).renderWebGLStep;
-          delete (target as Record<string, unknown>).renderCanvas;
+          for (const m of ['renderWebGLStep', 'renderCanvas'] as const) {
+            if (!saved[m]) continue;
+            if (saved[m] === proto[m]) delete (target as Record<string, unknown>)[m];
+            else (target as Record<string, unknown>)[m] = saved[m];
+          }
         }
         return base.apply(this, args);
       }
-      const { x, y, alpha, scaleX, scaleY } = target;
+      const { x, y, alpha, scaleX, scaleY, rotation } = target;
       const tints = pose.tint && target.tintTopLeft !== undefined
         ? [target.tintTopLeft, target.tintTopRight, target.tintBottomLeft, target.tintBottomRight] as number[] : undefined;
       target.x = x + (pose.dx ?? 0);
       target.y = y + (pose.dy ?? 0);
+      const spin = pose.rot !== undefined && typeof rotation === 'number';
+      if (spin) target.rotation = rotation! + pose.rot!;
       const fade = pose.alpha !== undefined && typeof alpha === 'number';
       if (fade) target.alpha = alpha! * pose.alpha!;
       const grow = (pose.scale !== undefined || pose.sx !== undefined) && typeof scaleX === 'number' && typeof scaleY === 'number';
@@ -114,6 +127,7 @@ export function renderPose(object: Phaser.GameObjects.GameObject, sampler: Sampl
       } finally {
         target.x = x;
         target.y = y;
+        if (spin) target.rotation = rotation;
         if (fade) target.alpha = alpha;
         if (grow) { target.scaleX = scaleX; target.scaleY = scaleY; }
         if (tints) [target.tintTopLeft, target.tintTopRight, target.tintBottomLeft, target.tintBottomRight] = tints;

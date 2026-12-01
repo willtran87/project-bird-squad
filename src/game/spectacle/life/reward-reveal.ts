@@ -232,9 +232,9 @@ function dress(scene: Phaser.Scene, spec: Spec, state: State, frames: Framed[]) 
         if (!f.shown) return { alpha: 0 };
         if (f.sx < 1) return { sx: f.sx, dx: (member.x - local.x) * (f.sx - 1), dy: -8 * (1 - f.sx) };
       }
-      if (motion() !== 'full') return undefined;
+      if (motion() !== 'full') return {};
       const p = scene.input?.activePointer;
-      if (!p || !bounds.contains(p.worldX, p.worldY)) return undefined;
+      if (!p || !bounds.contains(p.worldX, p.worldY)) return {};
       const nx = (p.worldX - bounds.centerX) / Math.max(1, bounds.width * 0.5);
       return { dy: -4, rot: nx * 0.025 };
     })(member));

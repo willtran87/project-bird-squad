@@ -5,6 +5,7 @@
 
 export type StatusIcon = 'cover' | 'winded' | 'ruffled' | 'openSky' | 'resonance' | 'molt' | 'fouled' | 'guard';
 export type IntentIcon = 'attack' | 'defend' | 'buff' | 'debuff' | 'unknown';
+export type FlockWardState = 'none' | 'incoming' | 'shield';
 export interface StatusBadge { icon: StatusIcon; stacks?: number; label: string }
 
 export const STATUS_COLOR: Record<StatusIcon, number> = {
@@ -32,6 +33,21 @@ export function flockBadges(flock: FlockLike, resonance = 0): StatusBadge[] {
   if (flock.molt) out.push({ icon: 'molt', label: 'Molt' });
   if (resonance > 0) out.push({ icon: 'resonance', stacks: resonance, label: `Resonance ${resonance}` });
   return out;
+}
+
+/**
+ * Front ward state in front of the player's bird:
+ * - `'incoming'`: unblocked damage will be received (`hpLoss > 0`).
+ * - `'shield'`: incoming damage is prevented (`total > 0 && hpLoss <= 0`), or Cover is held with no unblocked hit incoming.
+ * - `'none'`: no Cover held and no incoming attack.
+ */
+export function flockWardState(
+  block: number,
+  incoming?: { total: number; hpLoss: number },
+): FlockWardState {
+  if ((incoming?.hpLoss ?? 0) > 0) return 'incoming';
+  if (block > 0 || (incoming?.total ?? 0) > 0) return 'shield';
+  return 'none';
 }
 
 /** An enemy's badges, in the same order as its status text ("7 Cover / 2 Winded"). */

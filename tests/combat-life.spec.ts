@@ -304,3 +304,48 @@ test('Reduced Motion and Lean graphics keep badges but drop motion, particles, r
   expect(result.cardVisible).toBe(true);
   expect(errors).toEqual([]);
 });
+
+test('front ward indicates incoming unblocked damage and switches to the shield icon once damage is prevented', async ({ page }, info) => {
+  const errors = await openBattle(page);
+  const incomingState = await page.evaluate(() => {
+    const w = window as any, b = w.__birdSquadGame.scene.getScene('BattleScene');
+    b.flock.block = 0;
+    b.renderAll(); w.advanceTime(600);
+    const shield = () => b.root.getByName('combat-life-flock')?.getByName('combat-life-cover-shield');
+    const preview0 = b.incomingFlockDamagePreview();
+    const zeroCover = { visible: shield()?.visible, ward: b.combatLife.debugState().ward, icon: shield()?.getData('icon'), hpLoss: preview0.hpLoss, total: preview0.total };
+    b.flock.block = Math.max(1, preview0.total - 1);
+    b.renderAll(); w.advanceTime(600);
+    const partial = { visible: shield()?.visible, ward: b.combatLife.debugState().ward, icon: shield()?.getData('icon'), hpLoss: b.incomingFlockDamagePreview().hpLoss };
+    return { zeroCover, partial, total: preview0.total };
+  });
+  expect(incomingState.total).toBeGreaterThan(1);
+  expect(incomingState.zeroCover).toMatchObject({ visible: true, ward: 'incoming', icon: 'incoming-damage' });
+  expect(incomingState.partial).toMatchObject({ visible: true, ward: 'incoming', icon: 'incoming-damage', hpLoss: 1 });
+  await shot(page, 'ward-incoming', info);
+
+  const preventedState = await page.evaluate((total: number) => {
+    const w = window as any, b = w.__birdSquadGame.scene.getScene('BattleScene');
+    const shield = () => b.root.getByName('combat-life-flock')?.getByName('combat-life-cover-shield');
+    b.flock.block = total;
+    b.renderAll(); w.advanceTime(120);
+    const forming = b.combatLife.debugState().pieces;
+    w.advanceTime(500);
+    const blocked = { visible: shield()?.visible, ward: b.combatLife.debugState().ward, icon: shield()?.getData('icon'), hpLoss: b.incomingFlockDamagePreview().hpLoss };
+    return { forming, blocked };
+  }, incomingState.total);
+  expect(preventedState.forming).toContain('cover-form');
+  expect(preventedState.blocked).toMatchObject({ visible: true, ward: 'shield', icon: 'cover-shield', hpLoss: 0 });
+  await shot(page, 'ward-shield', info);
+
+  const idleState = await page.evaluate(() => {
+    const w = window as any, b = w.__birdSquadGame.scene.getScene('BattleScene');
+    const shield = () => b.root.getByName('combat-life-flock')?.getByName('combat-life-cover-shield');
+    b.flock.block = 0;
+    for (const enemy of b.enemies) enemy.runtime = { ...enemy.runtime, moves: [{ id: 'wait', label: 'Wait', effects: ['gainCover(3)'] }] };
+    b.renderAll(); w.advanceTime(200);
+    return { visible: shield()?.visible, ward: b.combatLife.debugState().ward, icon: shield()?.getData('icon') };
+  });
+  expect(idleState).toMatchObject({ visible: false, ward: 'none', icon: 'none' });
+  expect(errors).toEqual([]);
+});
