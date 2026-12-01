@@ -140,8 +140,8 @@ export function dressBackdropLife(scene: Phaser.Scene) {
   let signature = '';
   // Smoothed pointer offset, -1..1 on each axis.
   const drift = { x: 0, y: 0 };
-  const depthPose = (amount: number) => (): Pose | undefined =>
-    (motion() === 'full' ? { dx: -drift.x * amount, dy: -drift.y * amount * 0.6 } : undefined);
+  const depthPose = (amount: number) => (): Pose =>
+    (motion() === 'full' ? { dx: -drift.x * amount, dy: -drift.y * amount * 0.6 } : {});
 
   const clear = () => { life?.layer.destroy(); life = undefined; };
   const build = (image: Phaser.GameObjects.Image, plan: LifePlan, mode: 'full' | 'reduced') => {

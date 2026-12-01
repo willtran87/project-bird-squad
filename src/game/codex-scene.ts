@@ -196,6 +196,10 @@ interface CollectionProgress {
   complete: boolean;
 }
 
+const sharedCodexBoundsCache = new Map<string, TextureVisibleBounds>();
+let codexBoundsCanvas: HTMLCanvasElement | undefined;
+let codexBoundsCtx: CanvasRenderingContext2D | null | undefined;
+
 export class CodexScene extends Phaser.Scene {
   private root!: Phaser.GameObjects.Container;
   private returnScene: 'MenuScene' | 'RouteScene' = 'MenuScene';
@@ -4706,20 +4710,24 @@ export class CodexScene extends Phaser.Scene {
 
 
   private textureVisibleBounds(key: string): TextureVisibleBounds {
-    const cached = this.textureBoundsCache.get(key);
+    const cached = sharedCodexBoundsCache.get(key) ?? this.textureBoundsCache.get(key);
     if (cached) return cached;
 
     const src = this.textures.get(key).getSourceImage() as CanvasImageSource & { width?: number; height?: number };
-    const width = Math.max(1, Number(src.width ?? 1));
-    const height = Math.max(1, Number(src.height ?? 1));
+    const srcW = Math.max(1, Number(src.width ?? 1));
+    const srcH = Math.max(1, Number(src.height ?? 1));
+    const width = Math.min(srcW, 192);
+    const height = Math.max(1, Math.round((srcH * width) / srcW));
     let bounds: TextureVisibleBounds = { left: 0, right: 1, top: 0, bottom: 1 };
 
     try {
-      const canvas = document.createElement('canvas');
-      canvas.width = width;
-      canvas.height = height;
-      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      if (!codexBoundsCanvas) codexBoundsCanvas = document.createElement('canvas');
+      if (codexBoundsCanvas.width !== width) codexBoundsCanvas.width = width;
+      if (codexBoundsCanvas.height !== height) codexBoundsCanvas.height = height;
+      codexBoundsCtx ??= codexBoundsCanvas.getContext('2d', { willReadFrequently: true });
+      const ctx = codexBoundsCtx;
       if (ctx) {
+        ctx.clearRect(0, 0, width, height);
         ctx.drawImage(src, 0, 0, width, height);
         const alpha = ctx.getImageData(0, 0, width, height).data;
         let minX = width;
@@ -4730,10 +4738,10 @@ export class CodexScene extends Phaser.Scene {
         for (let y = 0; y < height; y += 1) {
           for (let x = 0; x < width; x += 1) {
             if (alpha[(y * width + x) * 4 + 3] <= alphaThreshold) continue;
-            minX = Math.min(minX, x);
-            minY = Math.min(minY, y);
-            maxX = Math.max(maxX, x);
-            maxY = Math.max(maxY, y);
+            if (x < minX) minX = x;
+            if (y < minY) minY = y;
+            if (x > maxX) maxX = x;
+            if (y > maxY) maxY = y;
           }
         }
         if (maxX >= minX && maxY >= minY) {
@@ -4749,6 +4757,7 @@ export class CodexScene extends Phaser.Scene {
       // Fall back to the full texture box if the browser refuses pixel reads.
     }
 
+    sharedCodexBoundsCache.set(key, bounds);
     this.textureBoundsCache.set(key, bounds);
     return bounds;
   }

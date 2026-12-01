@@ -39,13 +39,9 @@ export function flightDateLabel(runId: string): string {
 export const recapFilename = (seed: string) => `bird-squad-flight-${seed.replace(/[^a-z0-9_-]/gi, '').slice(0, 32) || 'recap'}.png`;
 
 function downloadPng(dataUrl: string, filename: string) {
-  const encoded = atob(dataUrl.slice(dataUrl.indexOf(',') + 1));
-  const bytes = new Uint8Array(encoded.length);
-  for (let index = 0; index < encoded.length; index += 1) bytes[index] = encoded.charCodeAt(index);
+  const bytes = Uint8Array.from(atob(dataUrl.slice(dataUrl.indexOf(',') + 1)), (c) => c.charCodeAt(0));
   const url = URL.createObjectURL(new Blob([bytes], { type: 'image/png' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
+  const link = Object.assign(document.createElement('a'), { href: url, download: filename });
   document.body.append(link);
   link.click();
   link.remove();
@@ -127,21 +123,21 @@ export class RecapScene extends Phaser.Scene {
     this.photoHint = label(this, W / 2, H - 22, '', 19, C.muted).setOrigin(0.5).setVisible(false);
 
     const go = (to: number) => () => { playUiSound('confirm'); this.scene.restart({ runId: runs[to].id, returnTo }); };
-    const specs: Array<{ id: string; text: string; width: number; run: () => void; enabled?: boolean; primary?: boolean }> = [
-      { id: 'older', text: '‹ Older', width: 156, run: go(index - 1), enabled: index > 0 },
-      { id: 'newer', text: 'Newer ›', width: 156, run: go(index + 1), enabled: index < runs.length - 1 },
-      { id: 'photo', text: 'Photo view', width: 196, run: () => { playUiSound('confirm'); this.setView('photo'); }, primary: true },
-      { id: 'save', text: 'Save PNG', width: 196, run: () => this.savePhoto(recapFilename(summary.seed)) },
-      { id: 'back', text: 'Back', width: 156, run: back },
+    const specs: Array<[string, string, number, () => void, boolean?, boolean?]> = [
+      ['older', '‹ Older', 156, go(index - 1), index > 0],
+      ['newer', 'Newer ›', 156, go(index + 1), index < runs.length - 1],
+      ['photo', 'Photo view', 196, () => { playUiSound('confirm'); this.setView('photo'); }, true, true],
+      ['save', 'Save PNG', 196, () => this.savePhoto(recapFilename(summary.seed))],
+      ['back', 'Back', 156, back],
     ];
     const gap = 16;
-    let x = (W - specs.reduce((sum, spec) => sum + spec.width, 0) - gap * (specs.length - 1)) / 2;
-    const actions = specs.map((spec) => {
-      const hit = quietButton(this, { x: x + spec.width / 2, y: 660, width: spec.width, label: spec.text, name: `recap-${spec.id}`,
-        kind: spec.primary ? 'primary' : 'secondary', enabled: spec.enabled !== false, onActivate: spec.run });
-      x += spec.width + gap;
+    let x = (W - specs.reduce((sum, s) => sum + s[2], 0) - gap * 4) / 2;
+    const actions = specs.map(([id, text, width, run, enabled, primary]) => {
+      const hit = quietButton(this, { x: x + width / 2, y: 660, width, label: text, name: `recap-${id}`,
+        kind: primary ? 'primary' : 'secondary', enabled: enabled !== false, onActivate: run });
+      x += width + gap;
       this.chrome.push(hit, hit.getData('labelObject'));
-      return { hit, label: spec.text, run: spec.run };
+      return { hit, label: text, run };
     });
     bindActionFocus(this, owner, actions, back, { initialIndex: 2 });
 
@@ -247,17 +243,11 @@ export class RecapScene extends Phaser.Scene {
     seal.fillStyle(0x050b12, 0.92).fillCircle(sx, sy, 32).lineStyle(2.2, accent, 0.92).strokeCircle(sx, sy, 32)
       .lineStyle(1, accent, 0.48).strokeCircle(sx, sy, 26);
     if (win) {
-      seal.lineStyle(1.4, 0xffe6a3, 0.55);
-      for (let i = 0; i < 8; i += 1) {
-        const a = i * 0.7854;
-        seal.lineBetween(sx + Math.cos(a) * 27, sy + Math.sin(a) * 27, sx + Math.cos(a) * 31, sy + Math.sin(a) * 31);
-      }
       const b = birdTexture(this);
       card.add([seal, this.add.image(sx, sy - 4, b).setScale(0.68).setTint(0xffe6a3),
         this.add.image(sx - 10, sy + 7, b).setScale(0.46).setTint(0xf2c96b), this.add.image(sx + 10, sy + 7, b).setScale(0.46).setTint(0xf2c96b)]);
     } else {
-      seal.lineStyle(2.2, 0xff9a86, 0.85).lineBetween(sx - 14, sy - 11, sx + 14, sy + 11).lineBetween(sx - 9, sy + 13, sx + 11, sy - 13);
-      card.add(seal);
+      card.add(seal.lineStyle(2.2, 0xff9a86, 0.85).lineBetween(sx - 14, sy - 11, sx + 14, sy + 11).lineBetween(sx - 9, sy + 13, sx + 11, sy - 13));
     }
 
     const spark = this.add.graphics().setName('recap-sparkline');

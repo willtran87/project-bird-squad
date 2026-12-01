@@ -178,10 +178,12 @@ function show(scene: Host, state: State, line: Line) {
 }
 
 function tick(scene: Host, state: State) {
+  const on = enabled();
+  if (!on && !state.queue.length && !state.shown.length) return;
   const at = now(scene);
   const snap = snapshot(scene);
   const seed = `${scene.runState?.seed ?? 'flight'}`;
-  if (enabled()) {
+  if (on) {
     const moments = barkMoments(state.last, snap, state.started);
     if (moments.some(moment => moment.trigger === 'start')) state.started = true;
     for (const moment of moments) {
@@ -195,12 +197,15 @@ function tick(scene: Host, state: State) {
   }
   state.last = snap;
   const modal = Boolean(scene.inspectOverlay || scene.waymarkDrawerOpen || scene.supplyDrawerOpen || scene.pauseOverlayOpen || scene.settingsOverlayOpen);
-  if (snap.mode !== 'battle') state.queue = [];
-  for (const line of [...state.queue]) {
-    if (line.due > at) continue;
-    state.queue.splice(state.queue.indexOf(line), 1);
-    if (!modal && enabled()) show(scene, state, line);
+  if (snap.mode !== 'battle') state.queue.length = 0;
+  if (state.queue.length) {
+    for (const line of [...state.queue]) {
+      if (line.due > at) continue;
+      state.queue.splice(state.queue.indexOf(line), 1);
+      if (!modal && on) show(scene, state, line);
+    }
   }
+  if (!state.shown.length) return;
   const still = prefersReducedMotion() || prefersLeanEffects();
   for (const entry of [...state.shown]) {
     if (!entry.tag.active || at >= entry.until || snap.mode !== 'battle') {

@@ -620,7 +620,8 @@ export function mountInspectFace(scene: Phaser.Scene, layer: Phaser.GameObjects.
     if (object.name) object.setName(`inspect-${object.name}`);
   }
   const captionY = INSPECT_FACE.y + options.cardHeight * INSPECT_FACE.scale / 2 + 12;
-  const caption = scene.add.text(INSPECT_FACE.x, captionY, `${RARITY_LABEL[rarity]} · ${options.label}`, {
+  const subLabel = rarity === 'legendary' ? options.label.replace(/^LEGEND(?:\s*·\s*)?/i, '') : options.label;
+  const caption = scene.add.text(INSPECT_FACE.x, captionY, subLabel ? `${RARITY_LABEL[rarity]} · ${subLabel}` : RARITY_LABEL[rarity], {
     fontFamily: options.fontFamily, fontSize: options.fontSize, fontStyle: options.boldFontStyle, resolution: options.resolution,
     color: { common: '#c5d0dc', uncommon: '#b9f3e4', rare: '#ffe08a', legendary: '#ffd0f0' }[rarity],
   }).setOrigin(0.5, 0).setName('combat-card-detail-rarity');

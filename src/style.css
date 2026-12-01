@@ -49,31 +49,35 @@ body,
   max-height: calc(100vh - 32px);
   overflow: auto;
   width: min(720px, calc(100vw - 32px));
-  padding: 20px 24px;
-  border: 1px solid #77d9df;
+  padding: 22px 26px;
+  border: 1.5px solid #c9b079;
   border-radius: 12px;
-  background: #0b151f;
+  background: linear-gradient(180deg, #0e1b29 0%, #08111b 100%);
   color: #edf2f5;
-  box-shadow: 0 12px 48px #0009;
+  box-shadow: 0 18px 56px rgba(0, 0, 0, 0.72), inset 0 0 0 1px rgba(242, 211, 152, 0.16);
   font-size: 18px;
   line-height: 1.5;
 }
 #update-recovery p { margin: 0 0 16px; }
-#update-recovery::backdrop { background: rgb(2 4 9 / 85%); }
+#update-recovery::backdrop { background: rgb(2 5 11 / 88%); }
 #update-recovery button {
   min-height: 48px;
   margin-right: 12px;
-  padding: 10px 16px;
-  border: 1px solid #77d9df;
-  border-radius: 6px;
-  background: #152b36;
+  padding: 10px 18px;
+  border: 1px solid #6b8294;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #16293a 0%, #0e1c29 100%);
   color: #edf2f5;
-  font: inherit;
+  font: 700 18px/1.35 BirdSquadUI, ui-sans-serif, system-ui, sans-serif;
   cursor: pointer;
 }
-#update-recovery button:last-child { background: #d6b66f; color: #0b151f; font-weight: 600; }
+#update-recovery button:last-child {
+  background: linear-gradient(180deg, #e7c985 0%, #cca75d 100%);
+  border-color: #f3dba0;
+  color: #09121b;
+}
 /* Controller focus is programmatic and may follow a pointer action. */
-#update-recovery button:focus { outline: 3px solid #77d9df; outline-offset: 3px; }
+#update-recovery button:focus { outline: 3px solid #ffe1a3; outline-offset: 3px; }
 
 .screen-reader-status {
   position: fixed;
@@ -104,31 +108,36 @@ html[data-layout="compact"] #game-container {
   flex-direction: column;
   gap: 8px;
   padding: 8px 6px;
-  background: #07101a;
+  background: linear-gradient(180deg, #091420 0%, #060e17 100%);
   color: #e7eef7;
   font-family: BirdSquadUI, ui-sans-serif, system-ui, sans-serif;
   -webkit-user-select: none;
   user-select: none;
   touch-action: manipulation;
 }
-.compact-rail-left { left: 0; border-right: 1px solid #1d3442; }
-.compact-rail-right { right: 0; border-left: 1px solid #1d3442; }
+.compact-rail-left { left: 0; border-right: 1px solid rgba(201, 176, 121, 0.36); }
+.compact-rail-right { right: 0; border-left: 1px solid rgba(201, 176, 121, 0.36); }
 .compact-rail .compact-stat { display: grid; gap: 1px; text-align: center; }
-.compact-rail .compact-stat span { color: #9fb4c2; font-size: 12px; font-weight: 700; letter-spacing: 0; }
-.compact-rail .compact-stat strong { font-size: 16px; line-height: 1.15; overflow-wrap: anywhere; }
-.compact-rail .compact-note { color: #9fb4c2; font-size: 12px; line-height: 1.3; text-align: center; }
+.compact-rail .compact-stat span { color: #b7c8d6; font-size: 12px; font-weight: 700; letter-spacing: 0; }
+.compact-rail .compact-stat strong { font-size: 16px; line-height: 1.15; color: #f6eedb; overflow-wrap: anywhere; }
+.compact-rail .compact-note { color: #b7c8d6; font-size: 12px; line-height: 1.3; text-align: center; }
 .compact-rail button {
   min-height: 48px;
   padding: 4px 2px;
-  border: 1px solid #3b6272;
-  border-radius: 6px;
-  background: #102331;
-  color: #e7eef7;
+  border: 1px solid #546d7e;
+  border-radius: 7px;
+  background: linear-gradient(180deg, #142636 0%, #0d1a26 100%);
+  color: #edf2f7;
   font: 700 14px/1.15 BirdSquadUI, ui-sans-serif, system-ui, sans-serif;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
   overflow-wrap: anywhere;
   -webkit-tap-highlight-color: transparent;
 }
-.compact-rail button[data-kind="primary"] { background: #d6b66f; border-color: #f1d796; color: #0b151f; }
+.compact-rail button[data-kind="primary"] {
+  background: linear-gradient(180deg, #e6c782 0%, #cca65b 100%);
+  border-color: #f3dba0;
+  color: #09121b;
+}
 .compact-rail button[aria-pressed="true"] { border-color: #8df4ff; box-shadow: inset 0 0 0 2px #8df4ff; }
 .compact-rail button:disabled { opacity: 0.55; }
 .compact-rail .compact-spacer { flex: 1; }
@@ -190,7 +199,7 @@ html[data-layout="compact"] #game-container {
   }
 
   .portrait-gate-title {
-    color: #8df4ff;
+    color: #dfc18b;
     font-size: 18px;
     font-weight: 700;
   }
@@ -198,7 +207,7 @@ html[data-layout="compact"] #game-container {
   #portrait-gate p {
     max-width: 360px;
     margin: 0;
-    color: #bcd8e3;
+    color: #c8dae6;
     font-size: 16px;
     line-height: 1.5;
   }
@@ -206,9 +215,9 @@ html[data-layout="compact"] #game-container {
   .portrait-gate-mark {
     width: 64px;
     height: 44px;
-    border: 3px solid #8df4ff;
-    border-radius: 6px;
-    box-shadow: inset 0 0 0 5px rgba(3, 8, 14, 0.82), 0 2px 10px #020409;
+    border: 2.5px solid #dfc18b;
+    border-radius: 8px;
+    box-shadow: inset 0 0 0 5px rgba(5, 11, 18, 0.88), 0 4px 16px rgba(0, 0, 0, 0.65);
     transform: rotate(90deg);
   }
 

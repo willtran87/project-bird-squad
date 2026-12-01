@@ -63,26 +63,30 @@ export function installLivingPerformances(scene:Scene) {
   };
   const update=()=>{
     if(!alive||scene.sys.isPaused())return;
-    const still=prefersReducedMotion()||prefersLeanEffects();
-    for(const [id,a] of actions){
-      const elapsed=a.clock.getElapsed(),since=elapsed-(a.impact??Infinity);
-      if(elapsed>=a.until||scene.mode!=='battle'||a.enemyId&&!scene.enemies.some(e=>e.id===a.enemyId&&e.hp>0)){retire(id);continue;}
-      if(id==='leader'){
-        const original=pose();
-        if(original){
-          // Bounded offsets, stable scale, no second body or crossfade.
-          const strength=still||a.kind==='cast'?0
-            :a.kind==='hit'?-Math.sin(Math.PI*Math.min(1,elapsed/300))
-            :a.impact!==undefined?Math.max(0,1-since/240)
-            :a.kind==='call'?Math.sin(Math.PI*Math.min(1,elapsed/480))
-            :Math.min(1,elapsed/Math.max(1,a.budget));
-          const defensive=a.style==='shelter'||a.style==='retreat';
-          original.setPosition(strength*(defensive?-4:10),strength*(defensive?3:-4)).setAngle(strength*(defensive?-1:1.5))
-            .setScale(1).setAlpha(1).setData('performancePose',phase(a));
+    if(actions.size){
+      const still=prefersReducedMotion()||prefersLeanEffects();
+      for(const [id,a] of actions){
+        const elapsed=a.clock.getElapsed(),since=elapsed-(a.impact??Infinity);
+        if(elapsed>=a.until||scene.mode!=='battle'||a.enemyId&&!scene.enemies.some(e=>e.id===a.enemyId&&e.hp>0)){retire(id);continue;}
+        if(id==='leader'){
+          const original=pose();
+          if(original){
+            // Bounded offsets, stable scale, no second body or crossfade.
+            const strength=still||a.kind==='cast'?0
+              :a.kind==='hit'?-Math.sin(Math.PI*Math.min(1,elapsed/300))
+              :a.impact!==undefined?Math.max(0,1-since/240)
+              :a.kind==='call'?Math.sin(Math.PI*Math.min(1,elapsed/480))
+              :Math.min(1,elapsed/Math.max(1,a.budget));
+            const defensive=a.style==='shelter'||a.style==='retreat';
+            original.setPosition(strength*(defensive?-4:10),strength*(defensive?3:-4)).setAngle(strength*(defensive?-1:1.5))
+              .setScale(1).setAlpha(1).setData('performancePose',phase(a));
+          }
         }
       }
+      status.active=[...actions.values()].map(a=>({bird:a.bird,pose:phase(a)}));
+    } else if(status.active.length){
+      status.active=[];
     }
-    status.active=[...actions.values()].map(a=>({bird:a.bird,pose:phase(a)}));
     // Weather yields to an action without owning its movement tween or hiding
     // any tactical information. The outer container owns only this opacity.
     const weather=scene.backdropLayer?.getByName('combat-weather-priority') as Phaser.GameObjects.Container | null | undefined;
