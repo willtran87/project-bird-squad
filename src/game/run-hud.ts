@@ -7,7 +7,8 @@ import { renderPracticeBadge, practiceHudOffset } from './practice-session';
 
 export function renderRouteDistrictBanner(scene: Phaser.Scene, title: string) {
   scene.add.rectangle(382, 156, 650, 42, 0x091622, 0.96)
-    .setStrokeStyle(1.2, UI_FIELD.brass, 0.68).setName('route-district-banner');
+    .setRounded(6).setStrokeStyle(1.3, UI_FIELD.brass, 0.78).setName('route-district-banner');
+  scene.add.rectangle(382, 137, 614, 1.5, 0xffe29a, 0.55);
   scene.add.text(382, 156, title, {
     fontFamily: TOKEN_DISPLAY_FONT, fontSize: '21px', fontStyle: UI_BOLD,
     color: UI_GOLD, align: 'center', fixedWidth: 626, maxLines: 1,
@@ -15,11 +16,11 @@ export function renderRouteDistrictBanner(scene: Phaser.Scene, title: string) {
 }
 
 export function renderRouteMapFrame(scene: Phaser.Scene, { cx, cy, w, h }: { cx: number; cy: number; w: number; h: number }) {
-  const accent = 0x49606d;
+  const accent = 0x6a8696;
   const key = uiIconAssets['route-map-frame'].key;
   if (scene.textures.exists(key)) {
     setTextureFilter(scene.textures.get(key), Phaser.Textures.FilterMode.LINEAR);
-    scene.add.nineslice(cx, cy, key, undefined, w, h, 64, 64, 42, 42).setAlpha(0.14).setName('route-map-frame');
+    scene.add.nineslice(cx, cy, key, undefined, w, h, 64, 64, 42, 42).setAlpha(0.42).setName('route-map-frame');
     return;
   }
   const left = cx - w / 2, right = cx + w / 2, top = cy - h / 2, bottom = cy + h / 2, corner = 28;
@@ -97,13 +98,13 @@ export function renderUnifiedRunHud(
   }
   const accent = data.statusColor ? Phaser.Display.Color.HexStringToColor(data.statusColor).color : UI_FIELD.gold;
   const highlight = data.statusLabel && !['ROUTE', 'HOLDING'].includes(data.statusLabel);
-  if (data.context !== 'battle' && data.railIcon && scene.textures.exists(uiIconAssets[data.railIcon].key)) {
+  if (data.railIcon && scene.textures.exists(uiIconAssets[data.railIcon].key)) {
     setTextureFilter(scene.textures.get(uiIconAssets[data.railIcon].key), Phaser.Textures.FilterMode.LINEAR);
-    const rail = scene.add.image(GAME_WIDTH / 2, 47, uiIconAssets[data.railIcon].key)
-      .setDisplaySize(1284, 118)
-      .setAlpha(prefersReducedMotion() ? 0.42 : 0.54);
+    const rail = scene.add.image(GAME_WIDTH / 2, data.context === 'battle' ? 54 : 47, uiIconAssets[data.railIcon].key)
+      .setDisplaySize(1284, data.context === 'battle' ? 112 : 118)
+      .setAlpha(data.context === 'battle' ? 0.28 : prefersReducedMotion() ? 0.42 : 0.54);
     addUi(addTo, rail);
-    if (!prefersReducedMotion()) {
+    if (!prefersReducedMotion() && data.context !== 'battle') {
       scene.tweens.add({
         targets: rail,
         alpha: 0.42,
@@ -117,22 +118,25 @@ export function renderUnifiedRunHud(
     }
   }
   const battleHud = data.context === 'battle';
-  addUi(addTo, scene.add.rectangle(GAME_WIDTH / 2, battleHud ? 56 : 47, GAME_WIDTH - 28, battleHud ? 80 : 62, 0x070b12, battleHud ? 0.94 : 0.78)
-    .setStrokeStyle(1, accent, battleHud ? 0.10 : highlight ? 0.78 : 0.26)
+  addUi(addTo, scene.add.rectangle(GAME_WIDTH / 2, battleHud ? 56 : 47, GAME_WIDTH - 28, battleHud ? 80 : 62, 0x08111c, battleHud ? 0.90 : 0.80)
+    .setRounded(8).setStrokeStyle(1.2, accent, battleHud ? 0.34 : highlight ? 0.78 : 0.34)
     .setName('run-hud-surface'));
-  addUi(addTo, scene.add.rectangle(GAME_WIDTH / 2, 16, GAME_WIDTH - 62, 2, accent, battleHud ? 0.12 : highlight ? 0.82 : 0.32));
-  addUi(addTo, scene.add.rectangle(GAME_WIDTH / 2, battleHud ? 96 : 76, GAME_WIDTH - 62, 1, 0xffffff, 0.08));
+  addUi(addTo, scene.add.rectangle(GAME_WIDTH / 2, 16, GAME_WIDTH - 62, 2, accent, battleHud ? 0.42 : highlight ? 0.82 : 0.38));
+  addUi(addTo, scene.add.rectangle(GAME_WIDTH / 2, battleHud ? 96 : 76, GAME_WIDTH - 62, 1, 0xffe6a8, 0.14));
 
   const [hp, maxHp] = parseHudRatio(data.cohesion);
   const hpFrac = maxHp > 0 ? Math.max(0, Math.min(1, hp / maxHp)) : 0;
   const hpLeft = FLOCK_HP_BAR.x - FLOCK_HP_BAR.w / 2;
-  addUi(addTo, scene.add.rectangle(FLOCK_HP_BAR.x, FLOCK_HP_BAR.y, FLOCK_HP_BAR.w, FLOCK_HP_BAR.h, 0x0e1a12, 0.95)
-    .setStrokeStyle(1, 0x000000, 0.5));
+  addUi(addTo, scene.add.rectangle(FLOCK_HP_BAR.x, FLOCK_HP_BAR.y, FLOCK_HP_BAR.w, FLOCK_HP_BAR.h, 0x091410, 0.96)
+    .setRounded(5).setStrokeStyle(1, 0x000000, 0.6));
   const barW = FLOCK_HP_BAR.w * hpFrac, barH = FLOCK_HP_BAR.h - 6;
-  addUi(addTo, scene.add.rectangle(hpLeft + barW / 2, FLOCK_HP_BAR.y, Math.max(2, barW), barH, hpFrac > 0.34 ? 0x4fa777 : 0xe2b24a, 0.95));
-  if (hpFrac > 0.02) addUi(addTo, scene.add.rectangle(hpLeft + barW / 2, FLOCK_HP_BAR.y - barH * 0.26, Math.max(2, barW - 2), Math.max(2, barH * 0.36), 0xffffff, 0.16));
-  if (data.context !== 'battle') addUi(addTo, scene.add.rectangle(FLOCK_HP_BAR.x, FLOCK_HP_BAR.y,
-    FLOCK_HP_BAR.w, FLOCK_HP_BAR.h, 0, 0).setStrokeStyle(1, 0x49606d, 0.8)
+  addUi(addTo, scene.add.rectangle(hpLeft + barW / 2, FLOCK_HP_BAR.y, Math.max(2, barW), barH, hpFrac > 0.34 ? 0x4fb37c : 0xe6b44c, 0.96).setRounded(3));
+  if (hpFrac > 0.02) addUi(addTo, scene.add.rectangle(hpLeft + barW / 2, FLOCK_HP_BAR.y - barH * 0.26, Math.max(2, barW - 2), Math.max(2, barH * 0.36), 0xffffff, 0.22));
+  for (const frac of [0.25, 0.5, 0.75]) {
+    addUi(addTo, scene.add.rectangle(hpLeft + FLOCK_HP_BAR.w * frac, FLOCK_HP_BAR.y - barH * 0.3, 1, 5, 0xffe6a8, 0.28));
+  }
+  addUi(addTo, scene.add.rectangle(FLOCK_HP_BAR.x, FLOCK_HP_BAR.y,
+    FLOCK_HP_BAR.w, FLOCK_HP_BAR.h, 0, 0).setRounded(5).setStrokeStyle(1.3, 0xc9b079, battleHud ? 0.58 : 0.8)
     .setName('combat-cohesion-gauge-frame'));
   const incoming = data.incoming;
   if (incoming && incoming.hpLoss > 0 && maxHp > 0) {
@@ -165,8 +169,8 @@ export function renderUnifiedRunHud(
         .setAlpha(0.9)
         .setName('combat-incoming-forecast-frame'));
     } else {
-      addUi(addTo, scene.add.rectangle(fx, fy, 188, 30, battleHud ? 0x070b12 : 0x180807, battleHud ? 0 : 0.82)
-        .setStrokeStyle(battleHud ? 0 : 1, 0xff6f6f, 0.7)
+      addUi(addTo, scene.add.rectangle(fx, fy, 188, 28, 0x20090c, 0.88)
+        .setRounded(6).setStrokeStyle(1, 0xff7a6e, 0.68)
         .setName('combat-incoming-forecast-frame-fallback'));
     }
     const est = incoming.uncertainty?.length ? 'Est. ' : '';
@@ -340,31 +344,35 @@ function renderHudMetricChip(
     addUi(addTo, scene.add.image(cx, cy, frameKey)
       .setDisplaySize(width + 16, height + 8)
       .setAlpha(0.94));
-  } else if (!opts.quiet) {
-    addUi(addTo, scene.add.rectangle(cx, topRailY, width - 18, 2, accent, 0.72));
+  } else {
+    addUi(addTo, scene.add.rectangle(cx, cy - 2, width - 4, height + 10, 0x0d1a27, 0.48)
+      .setRounded(6).setStrokeStyle(1, accent, opts.emphasis === 'primary' ? 0.34 : 0.18));
+    addUi(addTo, scene.add.rectangle(cx, cy - height / 2 - 5, width - 16, 1.5, accent, opts.emphasis === 'primary' ? 0.62 : 0.36));
   }
-  const iconId = opts.quiet ? undefined : opts.icon ?? hudIconForLabel(label);
+  const iconId = opts.icon ?? hudIconForLabel(label);
   const hasIcon = Boolean(iconId && scene.textures.exists(uiIconAssets[iconId].key));
-  if (iconId) {
-    const icon = addUiIconImage(scene, iconId, cx - width / 2 + 24, cy + 1, Math.min(28, height - 8));
-    if (icon) addUi(addTo, icon);
-  }
-  const textLeft = cx - width / 2 + (hasIcon ? 58 : 10);
+  const textLeft = cx - width / 2 + (!opts.quiet && hasIcon ? 58 : 8);
   const wingbeat = label === 'Wingbeats' && opts.emphasis === 'primary';
-  if (!hasIcon) {
+  const valueY = !opts.quiet && hasIcon ? cy + 1 : cy + (compact || wingbeat ? 7 : 8);
+  if (iconId) {
+    const icon = addUiIconImage(scene, iconId, opts.quiet ? textLeft + 7 : cx - width / 2 + 24, opts.quiet ? valueY : cy + 1, opts.quiet ? 16 : Math.min(28, height - 8));
+    if (icon) addUi(addTo, icon.setAlpha(opts.emphasis === 'secondary' ? 0.88 : 0.98));
+  }
+  if (opts.quiet || !hasIcon) {
     addUi(addTo, scene.add.text(textLeft, wingbeat ? cy - 29 : opts.emphasis || opts.quiet ? cy - 28 : cy - height / 2 + 6, opts.emphasis || opts.quiet ? label : label.toUpperCase(), {
       fontFamily: UI_FONT,
       fontSize: opts.emphasis || opts.quiet ? '19px' : compact ? '7px' : '8px',
       fontStyle: opts.emphasis === 'secondary' ? 'normal' : UI_BOLD,
-      color: opts.emphasis === 'secondary' ? '#96acba' : '#aabcc8', resolution: 2
+      color: opts.emphasis === 'secondary' ? '#a4bac8' : '#bcd0dc', resolution: 2
     }).setName(`hud-label-${label}`));
   }
-  addUi(addTo, scene.add.text(hasIcon ? cx + 16 : textLeft, hasIcon ? cy + 1 : cy + (compact || wingbeat ? 7 : 8), value, {
+  const valLeft = opts.quiet && hasIcon ? textLeft + 19 : !opts.quiet && hasIcon ? cx + 16 : textLeft;
+  addUi(addTo, scene.add.text(valLeft, valueY, value, {
     fontFamily: UI_FONT,
     fontSize: wingbeat ? '23px' : opts.emphasis === 'primary' ? '22px' : opts.emphasis === 'secondary' ? '19px' : opts.quiet ? '21px' : hasIcon ? '17px' : compact ? '13px' : '16px',
     fontStyle: UI_BOLD,
-    color: opts.emphasis === 'secondary' ? '#b7c7d4' : opts.valueColor ?? '#e7eef7', resolution: 2
-  }).setOrigin(hasIcon ? 0.5 : 0, 0.5).setName(`hud-value-${label}`)
+    color: opts.emphasis === 'secondary' ? '#d4e4ef' : opts.valueColor ?? '#eef6ff', resolution: 2
+  }).setOrigin(!opts.quiet && hasIcon ? 0.5 : 0, 0.5).setName(`hud-value-${label}`)
     .setData('textRole', opts.emphasis === 'secondary' ? 'secondary' : 'primary'));
   const rect = addUi(addTo, scene.add.rectangle(cx, cy, width, height, 0x0b1017, hasFrame ? 0.001 : 0)
     .setStrokeStyle(0, accent, 0));

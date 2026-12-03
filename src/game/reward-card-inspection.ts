@@ -1615,6 +1615,11 @@ export function requestCombatRewardAt(scene: BattleScene, index: number, onArm: 
   return reward ? requestCombatReward(scene, reward.id, onArm) : false;
 }
 
+export function landmarkEyebrow(scene: Phaser.Scene) {
+  const idx = (scene as unknown as { runState?: { mapIndex?: number } }).runState?.mapIndex ?? 0;
+  return `${['ROOFTOP', 'CANAL', 'SPIRE', 'HIGH ROOST'][idx] ?? 'ROOFTOP'} LANDMARK`;
+}
+
 export function renderCombatRewardLoading(scene: BattleScene) {
   const target = scene.root;
   const waymark = scene.mode === 'waymarkReward';
@@ -1627,7 +1632,7 @@ export function renderCombatRewardLoading(scene: BattleScene) {
   target.add(scene.add.rectangle(640, 98, 612, 114, 0x07101c, 0.82)
     .setStrokeStyle(2, 0xd8a840, 0.46)
     .setName('reward-loading-header'));
-  target.add(scene.add.text(640, 64, 'ROOFTOP LANDMARK', {
+  target.add(scene.add.text(640, 64, landmarkEyebrow(scene), {
     fontFamily: UI_FONT, fontSize: UI_TYPE.secondary, resolution: 2, fontStyle: UI_BOLD, color: UI_CYAN
   }).setOrigin(0.5));
   target.add(scene.add.text(640, 91, title, {
@@ -1693,7 +1698,7 @@ export function renderWaymarkRewardChoice(context: Pick<RewardCeremonyRenderCont
       .setName('reward-input-focus-ring'));
   }
   if (waymark.artKey && scene.textures.exists(waymark.artKey)) {
-    setTextureFilter(scene.textures.get(waymark.artKey), Phaser.Textures.FilterMode.NEAREST);
+    setTextureFilter(scene.textures.get(waymark.artKey), Phaser.Textures.FilterMode.LINEAR);
     target.add(scene.add.image(x - 96, 280, waymark.artKey).setDisplaySize(64, 64));
   } else {
     target.add(scene.add.text(x - 96, 280, waymark.glyph, {

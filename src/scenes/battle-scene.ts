@@ -244,6 +244,7 @@ export class BattleScene extends Phaser.Scene implements FlywaySceneHost, Battle
   cardsPlayedThisTurn = 0;
   private activeTermIntroduction?: ActiveTermIntroduction;
   private termCalloutModule?: typeof import('../game/battle/term-callout');
+  private relicImpact?: typeof import('../game/relic-supply-impact');
   // Last-rendered formation state, so transitions fire a one-shot banner/FX.
   private lastFlockState: FlockState = 'holding';
   // Floating large-card preview shown while hovering a hand card.
@@ -914,25 +915,21 @@ export class BattleScene extends Phaser.Scene implements FlywaySceneHost, Battle
   }
 
   private markFeedbackSummary(mark: RuntimeRouteMark) {
-    const effect = routeMarkEffectText(mark)
-      .replace(/\.$/, '')
+    const effect = routeMarkEffectText(mark).replace(/\.$/, '')
       .replace(/^The next Supply resolves /, 'Next Supply x')
       .replace(/^Next district starts with /, 'Next district: ');
-    if (mark.trigger === 'combatStart') return effect;
-    if (mark.trigger === 'onSupplyUsed') return `Supply combo: ${effect}`;
-    if (mark.trigger === 'onEnemyCoverBroken') return `Cover broken: ${effect}`;
-    if (mark.trigger === 'onEnterMolt') return `Molt: ${effect}`;
-    if (mark.trigger === 'onHealFlock') return `Healing: ${effect}`;
-    if (mark.trigger === 'onRoostWithWingbeat') return `Unspent Wingbeat: ${effect}`;
-    if (mark.trigger === 'onRoostWithCardsInHand') return `Held card: ${effect}`;
-    if (mark.trigger === 'onTurnEndNoOverextension') return `Clean Roost: ${effect}`;
+    const map: Record<string, string> = {
+      onSupplyUsed: 'Supply combo', onEnemyCoverBroken: 'Cover broken', onEnterMolt: 'Molt',
+      onHealFlock: 'Healing', onRoostWithWingbeat: 'Unspent Wingbeat',
+      onRoostWithCardsInHand: 'Held card', onTurnEndNoOverextension: 'Clean Roost',
+    };
+    if (map[mark.trigger]) return `${map[mark.trigger]}: ${effect}`;
     const suit = /^onSuitPlayed\(([^)]+)\)$/.exec(mark.trigger)?.[1];
     if (suit) return `${suit[0].toUpperCase()}${suit.slice(1)}: ${effect}`;
     const nth = /^onNthCardThisTurn\((\d+)\)$/.exec(mark.trigger)?.[1];
     if (nth) return `Card ${nth}: ${effect}`;
     const lowCard = /^onLowCardTurn\((\d+)\)$/.exec(mark.trigger)?.[1];
-    if (lowCard) return `${lowCard}-card Roost: ${effect}`;
-    return effect;
+    return lowCard ? `${lowCard}-card Roost: ${effect}` : effect;
   }
 
   private showWaymarkFeedback(mark: RuntimeRouteMark) {
@@ -1129,33 +1126,19 @@ export class BattleScene extends Phaser.Scene implements FlywaySceneHost, Battle
   }
 
   private checkEnterMoltMarks() {
-    for (const mark of this.ownedMarkDefs()) {
-      if (mark.trigger !== 'onEnterMolt') continue;
-      this.fireOncePerCombatMark(mark);
-    }
+    for (const m of this.ownedMarkDefs()) if (m.trigger === 'onEnterMolt') this.fireOncePerCombatMark(m);
   }
 
   private checkSuitPlayedMarks(suit: string | null) {
-    if (!suit) return;
-    for (const mark of this.ownedMarkDefs()) {
-      const suitTrigger = /^onSuitPlayed\((plumes|quills|basins|nests)\)$/.exec(mark.trigger);
-      if (!suitTrigger || suitTrigger[1] !== suit) continue;
-      this.fireOncePerTurnMark(mark);
-    }
+    if (suit) for (const m of this.ownedMarkDefs()) if (m.trigger === `onSuitPlayed(${suit})`) this.fireOncePerTurnMark(m);
   }
 
   private checkHealFlockMarks() {
-    for (const mark of this.ownedMarkDefs()) {
-      if (mark.trigger !== 'onHealFlock') continue;
-      this.fireOncePerTurnMark(mark);
-    }
+    for (const m of this.ownedMarkDefs()) if (m.trigger === 'onHealFlock') this.fireOncePerTurnMark(m);
   }
 
   private checkEnemyCoverBrokenMarks() {
-    for (const mark of this.ownedMarkDefs()) {
-      if (mark.trigger !== 'onEnemyCoverBroken') continue;
-      this.fireOncePerTurnMark(mark);
-    }
+    for (const m of this.ownedMarkDefs()) if (m.trigger === 'onEnemyCoverBroken') this.fireOncePerTurnMark(m);
   }
 
   private checkResonanceSpentMarks() {
@@ -5691,7 +5674,10 @@ private playBattleIntro(onComplete?: () => void) {
     const marks = this.ownedMarkDefs();
     this.queueCurrentWaymarkArtLoad();
     if (this.waymarkReviewModule) {
-      this.waymarkReviewModule.renderBattleWaymarks(this, marks.map(mark => ownedWaymarkReviewEntry(mark, this.waymarkFamilyLabel(mark))), () => this.closeBattleWaymarks());
+      this.waymarkReviewModule.renderBattleWaymarks(this, marks.map(m => {
+        const b = ownedWaymarkReviewEntry(m, this.waymarkFamilyLabel(m));
+        return this.relicImpact ? this.relicImpact.decorateWaymarkEntry(b, this.runStartedAtMs, activeSeed, this.routeMarks, this.flyway?.capstone, m.family) : b;
+      }), () => this.closeBattleWaymarks());
       return;
     }
     this.root.add(this.add.rectangle(640, 360, 1280, 720, 0x020409, 0.9).setInteractive());
@@ -5718,7 +5704,7 @@ private playBattleIntro(onComplete?: () => void) {
     playUiSound('close'); this.requestBattleRender();
   }
 
-  private toggleBattleWaymarks() {
+  toggleBattleWaymarks(_focusId?: string) {
     if (!this.fxLayer?.active || this.combatInteractionLocked() || this.supplyDrawerOpen) return;
     if (this.waymarkDrawerOpen) { this.closeBattleWaymarks(); return; }
     this.waymarkDrawerOpen = true;
@@ -5742,25 +5728,26 @@ private playBattleIntro(onComplete?: () => void) {
     if (!supply || supply.timing === 'route') return;
     const repeats = this.pendingSupplyRepeats > 0 ? 1 + this.pendingSupplyRepeats : 1;
     this.pendingSupplyRepeats = 0;
-    const effects = Array.from({ length: repeats }, () => supply.effects).flat();
-    // A consumed combat Supply commits back to the battlefield. Interactive
-    // card-zone choices must never remain hidden behind the kit drawer.
+    const plan = this.relicImpact?.prepareSupplyUsePlan(this.runStartedAtMs, activeSeed, id, supply, repeats);
+    const effects = plan ? plan.effects : Array.from({ length: repeats }, () => supply.effects).flat();
+    const tv = this.normalizeSelectedEnemy() ? this.enemyView(this.normalizeSelectedEnemy()!) : undefined;
     this.supplyDrawerOpen = false;
     this.supplyDrawerArmedIndex = undefined;
     this.supplyDrawerInputActive = false;
     this.resolveSupplyEffectsInteractive(effects, supply.name, () => {
-      const liveIndex = this.runSupplies.indexOf(id);
-      if (liveIndex >= 0) this.runSupplies.splice(liveIndex, 1);
+      const retain = Boolean(this.relicImpact?.finalizeSupplyConsumption(this.runStartedAtMs, activeSeed, id));
+      if (!retain) {
+        const liveIndex = this.runSupplies.indexOf(id);
+        if (liveIndex >= 0) this.runSupplies.splice(liveIndex, 1);
+      }
       this.runSuppliesUsed.push(id);
       this.showSupplyFeedback(supply, repeats);
       birdAudio.play('supplyUse', Math.min(1.25, 0.86 + repeats * 0.08));
-      this.combatSupplyUseBurst(344, 232, repeats > 1 ? 0.76 : 0.64);
+      this.combatSupplyUseBurst(tv?.x ?? 344, tv?.y ?? 232, repeats > 1 ? 0.76 : 0.64);
+      this.events.emit('supply-used-vfx', supply, repeats, Boolean(plan?.tempered), tv);
       this.checkSupplyUsedMarks();
       this.updateFlywayBossBreaks();
       this.logEvent(`Used ${supply.name}.`);
-      // Complete costs, choices, consumption and Supply-triggered effects
-      // before handing the final state to rewards. A lethal Supply should
-      // never need an extra card or Roost to clear an empty battlefield.
       this.checkOutcome();
       this.requestBattleRender();
     });
@@ -5806,6 +5793,9 @@ private playBattleIntro(onComplete?: () => void) {
   private checkSupplyCondition(condition: string) {
     const visitedType = /^visitedNodeType\(([a-zA-Z0-9_]+)\)$/.exec(condition);
     if (visitedType) {
+      if (this.completedRouteNodeIds.length > 0 && (this.relicImpact?.activeFamilyTier(this.routeMarks, 'route', this.flyway?.capstone) ?? 0) >= 2) {
+        return true;
+      }
       const wantedType = visitedType[1];
       return currentMap().nodes.some((node) =>
         node.type === wantedType && this.completedRouteNodeIds.includes(node.id)
@@ -7601,21 +7591,21 @@ private playBattleIntro(onComplete?: () => void) {
       pulseHaptic(this, 'surge');
       birdAudio.play('formation', 1.08);
       this.combatFormationShift(now, FLOCK_FX_X + 112, FLOCK_FX_Y - 92, 1);
-      banner(this, this.fxLayer, FLOCK_FX_X, FLOCK_FX_Y - 64, 'Surge!', '#8df4ff', { fontFamily: TOKEN_DISPLAY_FONT });
-      burst(this, this.fxLayer, FLOCK_FX_X, FLOCK_FX_Y, 0x8df4ff, 12);
+      banner(this, this.fxLayer, FLOCK_FX_X + 136, FLOCK_FX_Y - 82, 'Surge!', '#8df4ff', { fontFamily: TOKEN_DISPLAY_FONT });
+      burst(this, this.fxLayer, FLOCK_FX_X + 96, FLOCK_FX_Y - 36, 0x8df4ff, 12);
     } else if (now === 'scattered') {
       birdAudio.play('formation', 0.88);
       this.combatFormationShift(now, FLOCK_FX_X + 106, FLOCK_FX_Y - 70, 0.96);
-      banner(this, this.fxLayer, FLOCK_FX_X, FLOCK_FX_Y - 64, 'Scattered!', '#ff7a6e', { fontFamily: TOKEN_DISPLAY_FONT });
+      banner(this, this.fxLayer, FLOCK_FX_X + 136, FLOCK_FX_Y - 82, 'Scattered!', '#ff7a6e', { fontFamily: TOKEN_DISPLAY_FONT });
     } else if (prev === 'scattered') {
       birdAudio.play('formation', 0.98);
       this.combatFormationShift(now, FLOCK_FX_X + 106, FLOCK_FX_Y - 82, 0.94);
-      this.regroupRecovery(); // Scattered Ã¢â€ â€™ Holding/Surging: the flock pulls back together
+      this.regroupRecovery(); // Scattered → Holding/Surging: the flock pulls back together
     }
   }
 
   private regroupRecovery() {
-    banner(this, this.fxLayer, FLOCK_FX_X, FLOCK_FX_Y - 64, 'Regroup!', '#8fd6a0', { fontFamily: TOKEN_DISPLAY_FONT });
+    banner(this, this.fxLayer, FLOCK_FX_X + 136, FLOCK_FX_Y - 82, 'Regroup!', '#8fd6a0', { fontFamily: TOKEN_DISPLAY_FONT });
     this.healFlock(4, 'Regroup');
   }
 
@@ -8618,6 +8608,7 @@ private playBattleIntro(onComplete?: () => void) {
     this.routeMarks = result.routeMarks;
     this.combatRouteMarkAwarded = mark;
     this.combatRouteMarkResolved = true;
+    this.events.emit('waymark-claimed', mark, result.replaced);
     if (result.replaced) {
       const replaced = alphaRouteMarkLibrary.get(result.replaced);
       this.logEvent(`${mark.name} replaces ${replaced?.name ?? 'an older Waymark'}; active Waymarks are capped at ${WAYMARK_ACTIVE_CAP}.`);
@@ -8783,6 +8774,7 @@ private playBattleIntro(onComplete?: () => void) {
       contract.rewardClaimed = true;
       this.scrap += definition.rewardScrap;
       this.runScrapEarned += definition.rewardScrap;
+      this.relicImpact?.awardContractGild(this, this.runStartedAtMs, activeSeed, this.routeMarks);
     }
     this.logEvent(`Contract complete: ${definition.name}. +${definition.rewardScrap} Scrap and record badge secured.`);
   }
@@ -8942,20 +8934,12 @@ private playBattleIntro(onComplete?: () => void) {
     if (!routeNode || this.combatRouteMarkResolved) return [];
     const profile = rewardProfileForRouteNode(routeNode);
     const guaranteed = routeNode.type === 'rival' || routeNode.type === 'boss' || profile?.routeMarkGuaranteed;
-    const chance = profile?.routeMarkChance ?? 0;
-    const rolled = chance > 0 && deterministicChance(`${activeSeed}:${routeNode.id}:route-mark`, chance);
-    if (!guaranteed && !rolled) return [];
-
-    const choiceCount = WAYMARK_REWARD_CHOICE_COUNT;
-    const primaryPoolIds = routeNode.type === 'boss' ? HIGH_TIER_ROUTE_MARK_IDS : MARKET_ROUTE_MARK_IDS;
-    const fallbackPoolIds = routeNode.type === 'boss' ? ALL_ROUTE_MARK_IDS : MARKET_ROUTE_MARK_IDS;
-    return this.selectWaymarkRewardChoices(
-      primaryPoolIds,
-      fallbackPoolIds,
-      choiceCount,
-      `${activeSeed}:${routeNode.id}:waymark-reward`,
-      routeNode.type === 'boss'
-    );
+    const pity = routeNode.type === 'street' && !this.routeMarks.length ? Math.min(0.24, this.runCombatResults.filter(c => c.nodeType === 'street').length * 0.08) : 0;
+    const chance = Math.min(0.85, (profile?.routeMarkChance ?? 0) + pity);
+    if (!guaranteed && !(chance > 0 && deterministicChance(`${activeSeed}:${routeNode.id}:route-mark`, chance))) return [];
+    const primaryPoolIds = routeNode.type === 'boss' ? HIGH_TIER_ROUTE_MARK_IDS
+      : routeNode.type === 'rival' ? MARKET_ROUTE_MARK_IDS.filter(id => alphaRouteMarkLibrary.get(id)?.rarity !== 'common') : MARKET_ROUTE_MARK_IDS;
+    return this.selectWaymarkRewardChoices(primaryPoolIds, routeNode.type === 'boss' ? ALL_ROUTE_MARK_IDS : MARKET_ROUTE_MARK_IDS, WAYMARK_REWARD_CHOICE_COUNT, `${activeSeed}:${routeNode.id}:waymark-reward`, routeNode.type === 'boss');
   }
 
   private selectWaymarkRewardChoices(

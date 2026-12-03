@@ -157,7 +157,7 @@ export function fitDeferredHandRules(source: string, fits: (text: string) => boo
 /** Wrap with measured words, keeping short verb/quantity pairs together. */
 export function wrapHandRules(source: string, measure: (text: string) => number, width: number) {
   return source.split('\n').flatMap(clause => {
-    const words = clause.match(/\b(?:[Dd]eal|[Dd]raw|[Rr]etain|[Hh]eal|[Dd]iscard) \d+[.!;,]?|\d+\+? (?:damage|Cover|Resonance|Winded)[.!:;,]?|\S+/g) ?? [];
+    const words = clause.match(/\b(?:[Dd]eal|[Dd]raw|[Rr]etain|[Hh]eal|[Dd]iscard|[Gg]ain|[Aa]pply|[Ss]pend) \d+[).!;,:]*|\d+\+? (?:damage|Cover|Resonance|Winded)[).!:;,]*|\S+/g) ?? [];
     const lines: string[] = [];
     let line = '';
     for (const word of words) {

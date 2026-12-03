@@ -8,8 +8,9 @@ export function pendingOverlay<T>(scene: Phaser.Scene, addTo: (o: Phaser.GameObj
   load: () => Promise<T>, render: (module: T) => void, onClose: () => void, closeLabel = 'Close') {
   const root = scene.add.container(0, 0).setName('pending-overlay');
   addTo(root);
-  root.add(scene.add.rectangle(640, 360, 1280, 720, 0x020409, 0.94).setInteractive());
-  root.add(scene.add.rectangle(640, 360, 640, 280, 0x0b151f).setStrokeStyle(1, 0x718b98));
+  root.add(scene.add.rectangle(640, 360, 1280, 720, 0x020409, 0.88).setInteractive());
+  root.add(scene.add.rectangle(640, 360, 640, 280, 0x0a1522, 0.98).setRounded(10).setStrokeStyle(1.4, 0xc9b079, 0.68));
+  root.add(scene.add.rectangle(640, 232, 588, 2, 0xd8bc77, 0.72));
   const message = quietText(scene, 360, 266, 'Opening panel…', 560, 26).setName('pending-overlay-message');
   const detail = quietText(scene, 360, 316, 'You can close this panel while it downloads.', 560);
   root.add([message, detail]);

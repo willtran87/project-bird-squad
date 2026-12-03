@@ -25,6 +25,7 @@ function queueReserveEnemyArtAssets(
 import { codexLeaderArtAssets } from './leader-portrait-assets';
 import { supplySynergyTags } from './supply-synergy';
 import { itemKeywordSections } from './keyword-definitions';
+import { getRelicMasteryStore } from './relic-supply-impact';
 import { createCardJournalEditor } from './card-journal-editor';
 import { MIN_SUPPORTED_TOUCH_TARGET } from './theme';
 import { safeStorageGet, safeStorageSet, writeJournaledJson } from './safe-storage';
@@ -3439,23 +3440,53 @@ export class CodexScene extends Phaser.Scene {
     scrim.on('pointerdown', () => this.closeCollectionAtlas());
     this.root.add(scrim);
     this.root.add(this.add.rectangle(640, 356, 1200, 684, 0x09131f, 1)
-      .setStrokeStyle(1, UI_FIELD.cyan, 0.6).setInteractive().setName('codex-collection-atlas-panel'));
+      .setRounded(10).setStrokeStyle(1.4, 0xc9b079, 0.68).setInteractive().setName('codex-collection-atlas-panel'));
+    const atlasTrim = this.add.graphics().setName('codex-collection-atlas-trim');
+    if ('fillGradientStyle' in atlasTrim) {
+      atlasTrim.fillGradientStyle(0x1a3247, 0x1a3247, 0x09131f, 0x09131f, 0.38, 0.38, 0, 0).fillRect(42, 16, 1196, 108);
+    }
+    atlasTrim.fillStyle(0xd8bc77, 0.78).fillRect(64, 22, 1152, 2);
+    for (const [cx0, cy0, sx, sy] of [[52, 26, 1, 1], [1228, 26, -1, 1], [52, 686, 1, -1], [1228, 686, -1, -1]] as const) {
+      atlasTrim.lineStyle(1.6, 0xffe29a, 0.75).lineBetween(cx0, cy0, cx0 + sx * 16, cy0).lineBetween(cx0, cy0, cx0, cy0 + sy * 16);
+    }
+    this.root.add(atlasTrim);
     text('Collection Atlas', 64, 45, 900, 30, 'title', UI_GOLD).setFontFamily(TOKEN_DISPLAY_FONT).setFontStyle(UI_BOLD);
     text('A permanent record of cards brought home from your flights.', 64, 86, 1060, 18, 'intro', UI_SOFT);
     text(atlas.overall.owned + ' collected  ·  ' + atlas.overall.discovered + ' encountered  ·  ' + atlas.overall.total + ' total',
       64, 123, 850, 22, 'totals', '#dffbff');
     text(atlas.overall.stage, 1216, 125, 280, 18, 'stage', UI_GOLD).setOrigin(1, 0);
-    this.root.add(this.add.rectangle(64, 160, 1152, 4, 0x263748, 1).setOrigin(0, 0.5));
+    this.root.add(this.add.rectangle(64, 160, 1152, 5, 0x1d2e3d, 1).setOrigin(0, 0.5));
+    if (atlas.overall.discovered > atlas.overall.owned) this.root.add(this.add.rectangle(64, 160,
+      1152 * atlas.overall.discovered / Math.max(1, atlas.overall.total), 5, 0x5ca8c2, 0.5).setOrigin(0, 0.5));
     if (atlas.overall.owned > 0) this.root.add(this.add.rectangle(64, 160,
-      1152 * atlas.overall.owned / Math.max(1, atlas.overall.total), 4, UI_FIELD.gold, 1).setOrigin(0, 0.5));
+      1152 * atlas.overall.owned / Math.max(1, atlas.overall.total), 5, UI_FIELD.gold, 1).setOrigin(0, 0.5));
     this.renderCodexCloseControl(1190, 60, () => this.closeCollectionAtlas());
 
+    const famColors: Record<string, number> = {
+      major: 0xe8b830, aviary: 0xe8c24a, plumes: 0xff9d4d, quills: 0xc9a6ff, basins: 0x6fd0e6, nests: 0x8fd6a0, snags: 0xff7a6e,
+    };
     text('Sets · collected / total', 64, 163, 552, 18, 'sets-heading', UI_CYAN);
     atlas.families.forEach((family, index) => {
       const y = ATLAS_ROW_Y + index * ATLAS_ROW_STEP;
       const selected = index === atlas.selectedIndex;
-      const row = this.add.rectangle(ATLAS_ROW_X, y, ATLAS_ROW_WIDTH, 58, selected ? 0x173148 : 0x0b1826, 1);
+      const fCol = famColors[family.id] ?? UI_FIELD.cyan;
+      const row = this.add.rectangle(ATLAS_ROW_X, y, ATLAS_ROW_WIDTH, 58, selected ? 0x173148 : 0x0b1826, 1)
+        .setRounded(6).setStrokeStyle(1, selected ? 0x8df4ff : fCol, selected ? 0.85 : 0.28);
       this.root.add(row);
+      const barTrack = this.add.graphics();
+      barTrack.fillStyle(fCol, selected ? 0.95 : 0.72).fillRoundedRect(65, y - 27, 4, 54, 2);
+      barTrack.fillStyle(fCol, 0.9).fillPoints([
+        new Phaser.Math.Vector2(76, y - 14 - 4), new Phaser.Math.Vector2(76 + 4, y - 14),
+        new Phaser.Math.Vector2(76, y - 14 + 4), new Phaser.Math.Vector2(76 - 4, y - 14),
+      ], true);
+      barTrack.fillStyle(0x06101a, 0.9).fillRoundedRect(88, y + 23, 508, 3.5, 1.5);
+      if (family.discovered > 0) {
+        barTrack.fillStyle(0x64b8d0, 0.45).fillRoundedRect(88, y + 23, Math.max(4, 508 * (family.discovered / Math.max(1, family.total))), 3.5, 1.5);
+      }
+      if (family.owned > 0) {
+        barTrack.fillStyle(fCol, 0.95).fillRoundedRect(88, y + 23, Math.max(4, 508 * (family.owned / Math.max(1, family.total))), 3.5, 1.5);
+      }
+      this.root.add(barTrack);
       const hit = this.add.rectangle(ATLAS_ROW_X, y, ATLAS_ROW_WIDTH, 58, 0, 0.001)
         .setInteractive({ useHandCursor: true }).setName('codex-collection-atlas-family-hit')
         .setData('family', family.id).setData('index', index);
@@ -3463,17 +3494,26 @@ export class CodexScene extends Phaser.Scene {
       hit.on('pointerout', () => row.setFillStyle(selected ? 0x173148 : 0x0b1826, 1));
       hit.on('pointerdown', () => this.selectCollectionAtlasFamily(index));
       this.root.add(hit);
-      text(family.name, 82, y - 25, 400, 22, 'family-name', selected ? UI_GOLD : '#dffbff').setFontStyle(UI_BOLD);
-      text(family.stage + ' · ' + family.discovered + ' encountered', 82, y + 3, 510, 18, 'family-stage', UI_SOFT);
+      text(family.name, 88, y - 25, 394, 22, 'family-name', selected ? UI_GOLD : '#dffbff').setFontStyle(UI_BOLD);
+      text(family.stage + ' · ' + family.discovered + ' encountered', 88, y + 1, 504, 18, 'family-stage', UI_SOFT);
       text(family.owned + '/' + family.total, 598, y - 24, 100, 22, 'family-count', family.complete ? UI_GOLD : '#b8e8f4').setOrigin(1, 0);
     });
     text('Permanent cards. No rotation, season, or store gate.\nMilestones grant badges, never power.',
       64, 651, 552, 18, 'availability', UI_SOFT);
 
+    const rarColors = [0xaebec9, 0x6fd0e6, 0xf2c97d, 0xdf9eff] as const;
     text('Rarity · collected / total', 672, 183, 544, 18, 'rarity-heading', UI_CYAN);
     atlas.rarities.forEach((rarity, index) => {
-      const y = 214 + index * 36;
-      text(rarity.name, 672, y, 160, 20, 'rarity-name', '#dffbff');
+      const y = 214 + index * 36, rCol = rarColors[index] ?? 0x8df4ff;
+      atlasTrim.fillStyle(rCol, 0.92).fillPoints([
+        new Phaser.Math.Vector2(678, y + 11 - 4.5), new Phaser.Math.Vector2(678 + 4.5, y + 11),
+        new Phaser.Math.Vector2(678, y + 11 + 4.5), new Phaser.Math.Vector2(678 - 4.5, y + 11),
+      ], true);
+      atlasTrim.fillStyle(0x06101a, 0.9).fillRoundedRect(690, y + 27, 526, 3, 1.5);
+      if (rarity.owned > 0) {
+        atlasTrim.fillStyle(rCol, 0.92).fillRoundedRect(690, y + 27, Math.max(4, 526 * (rarity.owned / Math.max(1, rarity.total))), 3, 1.5);
+      }
+      text(rarity.name, 690, y, 150, 20, 'rarity-name', '#dffbff');
       text(rarity.stage, 856, y + 2, 240, 18, 'rarity-stage', UI_SOFT);
       text(rarity.owned + '/' + rarity.total, 1216, y, 100, 20, 'rarity-count',
         rarity.complete ? UI_GOLD : '#b8e8f4').setOrigin(1, 0);
@@ -3494,12 +3534,17 @@ export class CodexScene extends Phaser.Scene {
       ...atlas.milestones.filter(m => m.complete).reverse()].slice(0, 3);
     featured.forEach((milestone, index) => {
       const y = 498 + index * 60;
+      const mCol = milestone.complete ? 0xf2c97d : 0x56829a;
       this.root.add(this.add.rectangle(944, y + 23, 544, 56, 0x0b1826, 1)
+        .setRounded(6).setStrokeStyle(1, mCol, milestone.complete ? 0.65 : 0.28)
         .setName('codex-collection-milestone-row').setData('milestoneId', milestone.id).setData('complete', milestone.complete));
-      text(milestone.name, 682, y, 360, 20, 'milestone-name', milestone.complete ? UI_GOLD : '#dffbff');
+      const mTrim = this.add.graphics();
+      mTrim.fillStyle(mCol, milestone.complete ? 0.95 : 0.55).fillRoundedRect(673, y - 4, 4, 54, 2);
+      this.root.add(mTrim);
+      text(milestone.name, 686, y, 360, 20, 'milestone-name', milestone.complete ? UI_GOLD : '#dffbff');
       text(milestone.complete ? 'Earned' : milestone.current + '/' + milestone.target, 1206, y, 100, 20,
         'milestone-count', milestone.complete ? UI_GOLD : '#b8e8f4').setOrigin(1, 0);
-      text(milestone.complete ? milestone.reward : milestone.description, 682, y + 25, 524, 18,
+      text(milestone.complete ? milestone.reward : milestone.description, 686, y + 25, 520, 18,
         'milestone-description', UI_SOFT);
     });
   }
@@ -3846,19 +3891,35 @@ export class CodexScene extends Phaser.Scene {
   }
 
   private drawLockedCardBack(layer: Phaser.GameObjects.Container, card: Card, cx: number, cy: number, aw: number, ah: number, accent: number) {
-    layer.add(this.add.rectangle(cx, cy, aw, ah, 0x08101b, 0.98).setStrokeStyle(1, 0x1b2c3e, 0.9));
-    layer.add(this.add.rectangle(cx, cy, aw - 18, ah - 18, 0x0d1420, 0.68).setStrokeStyle(1, accent, 0.46));
-    const lockedIcon = addUiIconImage(this, 'codex-locked-card-medallion', cx, cy - 4, 28);
+    layer.add(this.add.rectangle(cx, cy, aw, ah, 0x08111c, 0.98).setRounded(8).setStrokeStyle(1.4, accent, 0.36));
+    layer.add(this.add.rectangle(cx, cy, aw - 16, ah - 16, 0x0c1826, 0.82).setRounded(6).setStrokeStyle(1, accent, 0.56));
+    const foil = this.add.graphics();
+    foil.fillStyle(accent, 0.06).fillCircle(cx, cy - 10, 46);
+    foil.lineStyle(1, accent, 0.32).strokeCircle(cx, cy - 10, 36).strokeCircle(cx, cy - 10, 26);
+    for (let k = 0; k < 8; k += 1) {
+      const a = (k * Math.PI) / 4, r0 = 26, r1 = k % 2 === 0 ? 41 : 34;
+      foil.lineStyle(1, accent, k % 2 === 0 ? 0.45 : 0.24)
+        .lineBetween(cx + Math.cos(a) * r0, cy - 10 + Math.sin(a) * r0, cx + Math.cos(a) * r1, cy - 10 + Math.sin(a) * r1);
+    }
+    const il = cx - aw / 2 + 12, ir = cx + aw / 2 - 12, it = cy - ah / 2 + 12, ib = cy + ah / 2 - 12;
+    for (const [bx, by, sx, sy] of [[il, it, 1, 1], [ir, it, -1, 1], [il, ib, 1, -1], [ir, ib, -1, -1]] as const) {
+      foil.lineStyle(1.4, 0xffe29a, 0.48).lineBetween(bx, by, bx + sx * 10, by).lineBetween(bx, by, bx, by + sy * 10);
+    }
+    foil.fillStyle(accent, 0.72)
+      .fillTriangle(cx, it - 3, cx + 3.5, it + 0.5, cx, it + 4).fillTriangle(cx, it - 3, cx - 3.5, it + 0.5, cx, it + 4)
+      .fillTriangle(cx, ib - 4, cx + 3.5, ib - 0.5, cx, ib + 3).fillTriangle(cx, ib - 4, cx - 3.5, ib - 0.5, cx, ib + 3);
+    layer.add(foil);
+    const lockedIcon = addUiIconImage(this, 'codex-locked-card-medallion', cx, cy - 10, 28);
     if (lockedIcon) {
-      layer.add(lockedIcon.setAlpha(0.42).setTint(0x7f93a8).setName('codex-undiscovered-medallion'));
+      layer.add(lockedIcon.setAlpha(0.68).setTint(accent).setName('codex-undiscovered-medallion'));
     } else {
-      layer.add(this.add.circle(cx, cy - 4, 20, 0x142334).setStrokeStyle(1, accent, 0.4));
+      layer.add(this.add.circle(cx, cy - 10, 20, 0x142334).setStrokeStyle(1.2, accent, 0.55));
     }
     layer.add(this.add.text(cx, cy + 54, 'Find in flight', {
       fontFamily: UI_FONT,
       fontSize: '18px',
       fontStyle: UI_BOLD,
-      color: UI_MUTED,
+      color: '#9db4c6',
       align: 'center',
       fixedWidth: aw - 34,
     }).setResolution(2).setOrigin(0.5));
@@ -4449,7 +4510,7 @@ export class CodexScene extends Phaser.Scene {
     ];
     sections.push(...itemKeywordSections(sections));
     this.renderItemDossier({
-      kind: 'Supply', name: supply.name, accent: this.supplyAccent(supply),
+      id, kind: 'Supply', name: supply.name, accent: this.supplyAccent(supply),
       meta: `${this.supplyCategoryLabel(supply)} · ${supply.rarity} · Single use`,
       art: supplyArtAssets[id], glyph: this.supplyGlyph(supply),
       sections,
@@ -4458,7 +4519,7 @@ export class CodexScene extends Phaser.Scene {
 
   /** One measured, clipped reader for passive items and consumables; inspection never uses either. */
   private renderItemDossier(item: {
-    kind: 'Supply' | 'Waymark'; name: string; accent: number; meta: string;
+    id: string; kind: 'Supply' | 'Waymark'; name: string; accent: number; meta: string;
     art?: RuntimeImageAsset; glyph: string;
     sections: Array<{ title: string; text: string; secondary?: boolean }>;
   }) {
@@ -4481,6 +4542,19 @@ export class CodexScene extends Phaser.Scene {
         fontFamily: UI_FONT, fontSize: '48px', color: UI_BODY,
       }).setOrigin(0.5));
     }
+    const mastery = getRelicMasteryStore();
+    const wins = item.kind === 'Waymark' ? (mastery.waymarksWon[item.id] ?? 0) : (mastery.suppliesWon[item.id] ?? 0);
+    const uses = item.kind === 'Waymark' ? (mastery.waymarksPicked[item.id] ?? 0) : (mastery.suppliesUsed[item.id] ?? 0);
+    const stampPlate = this.add.rectangle(308, 362, 206, 62, wins > 0 ? 0x162418 : 0x09131e, 0.94)
+      .setRounded(8).setStrokeStyle(1.3, wins > 0 ? 0xffe29a : item.accent, wins > 0 ? 0.88 : 0.45)
+      .setName('codex-item-mastery-stamp');
+    const stampTitle = this.add.text(308, 349, wins > 0 ? `★ Mastered (${wins} Win${wins === 1 ? '' : 's'})` : 'Flight Record', {
+      fontFamily: UI_FONT, fontSize: '18px', fontStyle: UI_BOLD, color: wins > 0 ? UI_GOLD : '#bcd0dc', resolution: 2,
+    }).setOrigin(0.5);
+    const stampSub = this.add.text(308, 374, item.kind === 'Waymark' ? `Claimed ${uses}×` : `Deployed ${uses}×`, {
+      fontFamily: UI_FONT, fontSize: '18px', color: UI_MUTED, resolution: 2,
+    }).setOrigin(0.5);
+    this.root.add([stampPlate, stampTitle, stampSub]);
     // Phaser 4's WebGL renderer does not support legacy GeometryMask. Use the
     // same opaque reading-window curtains as card dossiers, owned by this render.
     const reader = this.add.container(0, 0).setName('codex-item-reader');
@@ -4561,7 +4635,7 @@ export class CodexScene extends Phaser.Scene {
     ];
     sections.push(...itemKeywordSections(sections));
     this.renderItemDossier({
-      kind: 'Waymark', name: mark.name, accent: this.waymarkAccent(mark),
+      id, kind: 'Waymark', name: mark.name, accent: this.waymarkAccent(mark),
       meta: `${this.waymarkFamilyLabel(mark)} · ${mark.rarity} · ${mark.source}`,
       art: waymarkArtAssets[id], glyph: waymarkGlyph(mark),
       sections,

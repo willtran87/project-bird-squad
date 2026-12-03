@@ -512,7 +512,7 @@ function runPauseIndependentUiFeedback(
 
 
 export function renderAudioToggleControl(scene: Phaser.Scene, addTo: UiAdd, x: number, y: number, onToggle?: () => void) {
-  const hit = addUi(addTo, scene.add.rectangle(x, y, MIN_SUPPORTED_TOUCH_TARGET, MIN_SUPPORTED_TOUCH_TARGET, 0x020409, 0.08)
+  const hit = addUi(addTo, scene.add.rectangle(x, y, MIN_SUPPORTED_TOUCH_TARGET, MIN_SUPPORTED_TOUCH_TARGET, 0x020409, 0.001)
     .setInteractive({ useHandCursor: true })
     .setName('audio-toggle-control-hit')
     .setData('feedbackBursts', 0));
@@ -632,7 +632,7 @@ export function activateRenderedAudioToggleControl(scene: Phaser.Scene) {
 
 
 export function renderPauseToggleControl(scene: Phaser.Scene, addTo: UiAdd, x: number, y: number, onToggle: () => void) {
-  const hit = addUi(addTo, scene.add.rectangle(x, y, MIN_SUPPORTED_TOUCH_TARGET, MIN_SUPPORTED_TOUCH_TARGET, 0x020409, 0.08)
+  const hit = addUi(addTo, scene.add.rectangle(x, y, MIN_SUPPORTED_TOUCH_TARGET, MIN_SUPPORTED_TOUCH_TARGET, 0x020409, 0.001)
     .setInteractive({ useHandCursor: true }).setName('pause-toggle-control-hit'));
   const icon = addUiIconImage(scene, 'pause-medallion', x, y, 19);
   if (icon) addUi(addTo, icon.setAlpha(0.94));

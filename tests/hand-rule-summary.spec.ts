@@ -28,6 +28,11 @@ test('measured wrapping keeps action quantities together without punctuation com
   expect(lines.join(' ')).toBe('If the target has 2+ Winded: Draw 1.');
   expect(lines.at(-1)).toContain('Draw 1.');
   expect(lines).not.toContain('1.');
+  const paren = wrapHandRules('Draw 1 (if target has 2+ Winded).', text => text.length, 22);
+  expect(paren.join(' ')).toBe('Draw 1 (if target has 2+ Winded).');
+  expect(paren.join(' ')).not.toContain('Winded )');
+  const gain = wrapHandRules('Gain 1 Resonance.', text => text.length, 14);
+  expect(gain[0]).toBe('Gain 1');
 });
 
 test('hand conditions keep the engine threshold and time scope explicit', () => {

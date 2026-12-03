@@ -11,20 +11,25 @@
   min-width: 136px;
   min-height: 48px;
   padding: 10px 20px;
-  border: 1px solid #6b8294;
+  border: 1px solid rgba(201, 176, 121, 0.68);
   border-radius: 8px;
-  background: linear-gradient(180deg, #152737 0%, #0c1824 100%);
-  color: #edf2f5;
+  background:
+    radial-gradient(110% 80% at 50% 0%, rgba(141, 244, 255, 0.14) 0%, transparent 70%),
+    linear-gradient(180deg, #183044 0%, #0b1824 100%);
+  color: #f4f7fa;
   font: 700 18px/1.4 BirdSquadUI, ui-sans-serif, system-ui, sans-serif;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 1px 0 rgba(255, 244, 214, 0.24), inset 0 -2px 0 rgba(2, 6, 12, 0.5), 0 6px 16px rgba(2, 6, 12, 0.55);
   cursor: pointer;
+  transition: border-color 120ms ease, box-shadow 120ms ease, transform 70ms ease;
 }
 #folio-editor-actions #folio-editor-save {
   width: 152px;
   min-width: 152px;
-  background: linear-gradient(180deg, #e7c985 0%, #cca75d 100%);
+  background: linear-gradient(180deg, #f0d592 0%, #cba458 100%);
   color: #09121b;
-  border-color: #f3dba0;
+  border-color: #ffeab8;
+  box-shadow: inset 0 1px 0 rgba(255, 252, 238, 0.65), 0 0 16px rgba(235, 208, 140, 0.26), 0 6px 16px rgba(2, 6, 12, 0.55);
 }
-#folio-editor-actions button:hover { filter: brightness(1.1); }
+#folio-editor-actions button:hover { filter: brightness(1.08); border-color: #ffe29a; }
+#folio-editor-actions button:active { transform: translateY(1px); }
 #folio-editor-actions button:focus { outline: 3px solid #ffe1a3; outline-offset: 2px; }

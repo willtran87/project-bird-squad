@@ -407,9 +407,11 @@ function addSystemSettingsMotionSwitchFrame(
   width: number,
   height: number,
   options: FrameOptions,
-  dependencies: SystemOverlayDependencies,
+  _dependencies: SystemOverlayDependencies,
 ) {
-  return addUi(addTo, scene.add.rectangle(cx, cy, width, height, 0x152b39, 0)
+  return addUi(addTo, scene.add.rectangle(cx, cy, width, height, 0x112433, 0.62)
+    .setRounded(7)
+    .setStrokeStyle(1, options.tint ?? 0x5c7f92, 0.42)
     .setName('system-settings-value-surface'));
 }
 
@@ -423,7 +425,7 @@ function addHowToPlayGuideFrame(
   if (!scene.textures.exists(key)) return undefined;
   setTextureFilter(scene.textures.get(key), Phaser.Textures.FilterMode.LINEAR);
   const reduced = dependencies.prefersReducedMotion();
-  const alpha = reduced ? 0.14 : 0.2;
+  const alpha = reduced ? 0.24 : 0.32;
   const y = frame.cy + 16;
   const width = Math.min(frame.w + 112, 860);
   const height = Math.min(frame.h - 42, 456);
@@ -562,14 +564,14 @@ function renderSettingsVolumeSlider(
   const trackWidth = width - 78;
   const trackX = cx - trackWidth / 2 - 6;
   const fillWidth = Math.max(8, trackWidth * normalized);
-  const track = addUi(addTo, scene.add.rectangle(cx - 6, cy, trackWidth, 9, 0x243f4b, frame ? 0.28 : 0.72)
-    .setStrokeStyle(1, 0x243f4b, 0.64));
-  const fill = addUi(addTo, scene.add.rectangle(trackX + fillWidth / 2, cy, fillWidth, 7, accent, 0.82)
-    .setBlendMode(Phaser.BlendModes.NORMAL));
+  const track = addUi(addTo, scene.add.rectangle(cx - 6, cy, trackWidth, 10, 0x0c1b26, frame ? 0.56 : 0.88)
+    .setRounded(5).setStrokeStyle(1, 0x456678, 0.72));
+  const fill = addUi(addTo, scene.add.rectangle(trackX + fillWidth / 2, cy, fillWidth, 8, accent, 0.92)
+    .setRounded(4).setBlendMode(Phaser.BlendModes.NORMAL));
   const knobX = trackX + trackWidth * normalized;
-  const knob = addUi(addTo, scene.add.circle(knobX, cy, 9, 0x86b1be, 0.96)
-    .setStrokeStyle(2, accent, 0.96));
-  const glint = addUi(addTo, scene.add.circle(knobX, cy, 4, 0x0b1723, 0.86));
+  const knob = addUi(addTo, scene.add.circle(knobX, cy, 10, 0x0f2433, 0.98)
+    .setStrokeStyle(2.2, 0xffe29a, 0.98));
+  const glint = addUi(addTo, scene.add.circle(knobX, cy, 4.2, accent, 0.95));
   let lastStepped = Math.round(normalized * 20) / 20;
   const applyPointer = (pointer: Phaser.Input.Pointer, force = false) => {
     // The phone-landscape lens zooms the camera; read the slider in world space there.

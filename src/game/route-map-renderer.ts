@@ -88,10 +88,10 @@ function drawEdgePath(
   const dy = end.y - start.y;
   const length = Math.max(1, Math.hypot(dx, dy));
   const side = (hashSeed(edgeKey, activeMapIndex) & 1) === 0 ? 1 : -1;
-  const bend = clamp(length * 0.16, 14, 34) * side;
+  const bend = clamp(dx * 0.14, 6, 18) * side;
   const control = new Vector2(
-    (start.x + end.x) / 2 + (-dy / length) * bend,
-    (start.y + end.y) / 2 + (dx / length) * bend,
+    (start.x + end.x) / 2,
+    (start.y + end.y) / 2 + bend,
   );
   const curve = new Phaser.Curves.QuadraticBezier(start, control, end);
   if (flown) { drawFlightTrail(graphics, curve); return curve; }
@@ -120,7 +120,7 @@ function renderNode(context: RouteMapRendererContext, node: RouteMapNodeView) {
       .setStrokeStyle(selected ? 3 : 2, selected ? 0xd8a840 : 0x24d0d6, selected ? 0.98 : 0.82)
       .setName(`route-node-${selected ? 'selected' : 'selectable'}-backplate`);
   } else if (!completed) {
-    scene.add.circle(x, y, r + 1, 0x10222b, 0.24).setName('route-node-future-backplate');
+    scene.add.circle(x, y, r + 1, 0x091621, 0.72).setStrokeStyle(1.2, 0x4d697a, 0.46).setName('route-node-future-backplate');
   }
   if (selected) context.renderSelectedFocus(node);
 
@@ -168,8 +168,8 @@ function renderConfirmButton(context: RouteMapRendererContext) {
   const pillW = cx - hitLeft;
   const labelBox = scene.add.rectangle(hitLeft + pillW / 2, cy, pillW, 52, 0x0d1f2d, 0.98)
     .setRounded(10).setName('route-commit-label');
-  scene.add.rectangle(hitLeft + pillW / 2 - 8, cy - 23, pillW - 24, 1.5, 0xffe6aa, 0.32);
-  scene.add.text(labelCx - 6, cy, 'TAKE ROUTE', {
+  scene.add.rectangle(hitLeft + pillW / 2 - 12, cy - 23, pillW - 36, 1.5, 0xffe6aa, 0.42);
+  scene.add.text((hitLeft + cx - 31) / 2, cy, 'TAKE ROUTE', {
     fontFamily: context.fontFamily, fontSize: `${UI_TYPE.primary}px`, fontStyle: context.boldFontStyle, color: goldText, resolution: 2,
   }).setOrigin(0.5).setName('route-commit-label');
   const seal = scene.add.circle(cx, cy, 31, 0x09131d, 1).setStrokeStyle(1.6, goldColor, 0.88);

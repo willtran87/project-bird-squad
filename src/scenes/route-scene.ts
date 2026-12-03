@@ -223,6 +223,7 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
   waymarkReviewModule?: WaymarkReviewModule;
   waymarkReviewLoading = false;
   waymarkReviewFailed = false;
+  relicImpact?: typeof import('../game/relic-supply-impact');
   private routeDebugStateModule?: RouteDebugStateModule;
   private savedDeckModule?: SavedDeckModule;
   controllerButtonsDown = new Set<string>();
@@ -422,6 +423,12 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
 
   create() {
     loadFlyway(this);
+    void import('../game/relic-supply-impact').then((m) => {
+      if (this.sys.isActive()) {
+        this.relicImpact = m;
+        if (this.routeEssentialAssetsReady && !this.routeCommitPending) this.renderAll();
+      }
+    }).catch(() => undefined);
     syncSceneAnimationPace(this);
     birdAudio.setMood('route');
     birdAudio.play('district.enter', { district: activeMapIndex });
@@ -1449,6 +1456,7 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
         (cardId) => this.openRouteCollectionGoals(cardId),
       );
     }
+    this.relicImpact?.renderRouteRelicAndSupplyHud(this, currentMap().nodes);
   }
 
   private openRouteCollectionGoals(openCardId?: string) {
@@ -2464,7 +2472,7 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
       return;
     }
     if (currentCombatNodeIds().has(routeNodeId)) {
-      this.scene.start('BattleScene', { routeNodeId, runState: cloneRunState(this.runState) });
+      this.scene.start('BattleScene', { routeNodeId, runState: this.prepareCombatRunState(node?.type) });
       return;
     }
     if (node?.type === 'market') {
@@ -2570,11 +2578,18 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
     return total;
   }
 
+  private prepareCombatRunState(nodeType?: RouteNode['type']): RunState {
+    const next = cloneRunState(this.runState);
+    return this.relicImpact ? this.relicImpact.applySetResonanceCombatMods(next, nodeType) : next;
+  }
+
   private applyRouteMarkTrigger(trigger: string) {
+    let idx = 0;
     for (const id of this.runState.routeMarks ?? []) {
       const mark = alphaRouteMarkLibrary.get(id);
       if (!mark || mark.trigger !== trigger) continue;
       routeMarkEffects(mark).forEach((effect) => this.resolveRouteEffect(effect));
+      this.relicImpact?.handleRouteMarkTriggered(this, this.runState.startedAtMs, this.runState.seed, this.runState.routeMarks.length, mark, idx++);
       this.runState.routeLog.push(`${mark.name}: ${mark.description}`);
     }
     this.runState.routeLog = this.runState.routeLog.slice(-8);
@@ -2639,7 +2654,7 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
       this.runState.routeLog = this.runState.routeLog.slice(-8);
       this.nodeChoiceOpen = false;
       this.nodeChoiceNodeId = undefined;
-      this.scene.start('BattleScene', { routeNodeId: node.id, runState: cloneRunState(this.runState) });
+      this.scene.start('BattleScene', { routeNodeId: node.id, runState: this.prepareCombatRunState(node.type) });
       return;
     }
     // Preen/Remove defer to a card picker so the player chooses the card; other
@@ -3005,6 +3020,13 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
         this.runState.routeLog.push(`Basin Waymarks add ${bonusHeal} Cohesion.`);
       }
       this.applyRouteMarkTrigger('basinHeal');
+    }
+    if (pending.nodeType === 'basin' || pending.nodeType === 'nest') {
+      const runKey = this.relicImpact?.makeRelicRunKey(this.runState.startedAtMs, this.runState.seed);
+      const tempered = runKey && this.relicImpact ? this.relicImpact.temperPackedSupplies(runKey, this.runState.supplies) : [];
+      if (tempered.length > 0) {
+        this.runState.routeLog.push(`Packed Supplies tempered (+) at ${routeNodeTypeLabel(pending.nodeType)}.`);
+      }
     }
     if (pending.nodeType === 'cache') this.applyRouteMarkTrigger('cacheChoice');
     if (pending.nodeType === 'signal') {
@@ -3999,15 +4021,22 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
     const id = this.runState.supplies[index];
     const supply = id ? alphaSupplyLibrary.get(id) : undefined;
     if (!supply || supply.timing === 'combat') return;
-    supply.effects.forEach((effect) => this.resolveRouteEffect(effect));
+    const runKey = this.relicImpact?.makeRelicRunKey(this.runState.startedAtMs, this.runState.seed);
+    const tempered = Boolean(runKey && this.relicImpact?.isSupplyTempered(runKey, id));
+    const allEffects = [...supply.effects, ...(tempered && this.relicImpact ? this.relicImpact.temperedBonusEffectsForSupply(supply) : [])];
+    allEffects.forEach((effect) => this.resolveRouteEffect(effect));
+    this.relicImpact?.recordSupplyUsedGlobal(id);
+    const canteen = runKey && this.relicImpact ? this.relicImpact.consumeTemperedOrCanteenSupply(runKey, id) : undefined;
     this.recordRouteSupplyFeedback(supply);
-    this.runState.supplies.splice(index, 1);
+    if (!canteen?.retainForSecondSip) {
+      this.runState.supplies.splice(index, 1);
+    }
     const remainingUsable = this.routeUsableSupplyIndices();
     this.supplyDrawerFocusIndex = remainingUsable[0] ?? 0;
     this.supplyDrawerArmedIndex = undefined;
     this.supplyDrawerInputActive = true;
     (this.runState.suppliesUsed ??= []).push(id);
-    this.runState.routeLog.push(`Used ${supply.name}: ${supply.description}`);
+    this.runState.routeLog.push(`Used ${supply.name}${tempered ? '+' : ''}: ${supply.description}`);
     this.runState.routeLog = this.runState.routeLog.slice(-8);
     this.renderAll();
   }
@@ -5334,6 +5363,7 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
   private createMarketWaymarkShelf(rng: () => number): MarketWaymarkListing[] {
     const picked = new Set<string>();
     const listings: MarketWaymarkListing[] = [];
+    const econDiscount = (this.relicImpact?.activeFamilyTier(this.runState.routeMarks, 'economy', this.runState.flyway?.capstone) ?? 0) >= 2 ? 0.85 : 1;
     for (const slot of alphaMarketConfig.routeMarkSlots) {
       const pool = MARKET_ROUTE_MARK_IDS
         .filter((id) => !this.hasRouteMark(id) && !picked.has(id))
@@ -5344,17 +5374,20 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
       picked.add(id);
       listings.push({
         id,
-        price: priceInBand(slot.price, rarityStep(mark.rarity))
+        price: Math.max(40, Math.round(priceInBand(slot.price, rarityStep(mark.rarity)) * econDiscount))
       });
     }
     return listings;
   }
 
   private marketWaymarkWeight(id: string) {
-    const rarity = alphaRouteMarkLibrary.get(id)?.rarity ?? 'common';
-    if (rarity === 'rare') return 24 + activeMapIndex * 5;
-    if (rarity === 'uncommon') return 58 + activeMapIndex * 4;
-    return 100;
+    const mark = alphaRouteMarkLibrary.get(id);
+    const rarity = mark?.rarity ?? 'common';
+    const famCount = mark ? this.runState.routeMarks.filter((oid) => alphaRouteMarkLibrary.get(oid)?.family === mark.family).length : 0;
+    const resonanceBonus = famCount === 1 || famCount === 3 ? 35 : 0;
+    if (rarity === 'rare') return 24 + activeMapIndex * 5 + resonanceBonus;
+    if (rarity === 'uncommon') return 58 + activeMapIndex * 4 + resonanceBonus;
+    return 100 + resonanceBonus;
   }
 
   private createMarketUtilityShelf(rng: () => number): MarketUtilityListing[] {
@@ -5550,7 +5583,9 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
   private addRouteMark(markId: string) {
     const result = addWaymarkWithCapacity(this.runState.routeMarks, markId);
     this.runState.routeMarks = result.routeMarks;
-    if (result.replaced) {
+    if (this.relicImpact) {
+      this.relicImpact.handleRouteAddMark(this, this.runState, markId, result.replaced);
+    } else if (result.replaced) {
       const gained = alphaRouteMarkLibrary.get(markId)?.name ?? 'Waymark';
       const replaced = alphaRouteMarkLibrary.get(result.replaced)?.name ?? 'older Waymark';
       this.runState.routeLog.push(`${gained} replaces ${replaced}.`);
@@ -5748,11 +5783,12 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
     this.renderAll();
   }
 
-  private openWaymarkDrawer() {
+  openWaymarkDrawer(selectId?: string) {
     const marks = this.ownedRouteMarkDefs();
     this.waymarkDrawerOpen = true;
-    this.routeWaymarkScroll = 0;
-    this.routeWaymarkSelectedId = marks[0]?.id;
+    const targetIdx = selectId ? marks.findIndex((m) => m.id === selectId) : -1;
+    this.routeWaymarkScroll = targetIdx >= 0 ? Math.max(0, Math.floor(targetIdx / 3) - 1) : 0;
+    this.routeWaymarkSelectedId = targetIdx >= 0 ? selectId : marks[0]?.id;
     this.routeWaymarkPinnedId = undefined;
     this.waymarkReviewFailed = false;
     this.deckOverlayOpen = false;
@@ -5777,7 +5813,7 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
     });
   }
 
-  private openSupplyDrawer(inputActive = false) {
+  openSupplyDrawer(inputActive = false) {
     const usable = this.routeUsableSupplyIndices();
     this.supplyDrawerOpen = true;
     this.supplyDrawerFocusIndex = usable[0] ?? 0;
@@ -5932,7 +5968,8 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
   }
 
   private routeWaymarkReviewEntry(mark: RuntimeRouteMark): SceneWaymarkReviewEntry {
-    return ownedWaymarkReviewEntry(mark);
+    const base = ownedWaymarkReviewEntry(mark);
+    return this.relicImpact ? this.relicImpact.decorateWaymarkEntry(base, this.runState.startedAtMs, this.runState.seed, this.runState.routeMarks, this.runState.flyway?.capstone, mark.family) : base;
   }
 
   routeWaymarkTextEntry(mark: RuntimeRouteMark) {

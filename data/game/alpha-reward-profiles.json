@@ -33,7 +33,7 @@
       "scrap": [25, 35],
       "cardReward": true,
       "preenChance": 0.25,
-      "routeMarkChance": 0.15
+      "routeMarkChance": 0.16
     },
     {
       "id": "rival_map02",
@@ -55,7 +55,7 @@
       "scrap": [28, 37],
       "cardReward": true,
       "preenChance": 0.22,
-      "routeMarkChance": 0.1
+      "routeMarkChance": 0.18
     },
     {
       "id": "rival_map03",
@@ -77,7 +77,7 @@
       "scrap": [32, 42],
       "cardReward": true,
       "preenChance": 0.2,
-      "routeMarkChance": 0.1
+      "routeMarkChance": 0.22
     },
     {
       "id": "rival_map04",

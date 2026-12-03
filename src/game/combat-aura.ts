@@ -26,7 +26,25 @@ import { prefersLeanEffects } from './graphics-quality';
 import type { HapticMoment } from './haptic-dispatch';
 import { pulseHaptic } from './haptics';
 import { birdAudio } from './shared/bird-audio-director';
-import { OVEREXTENSION_CARD_THRESHOLD, currentMove, isSnagCard, suitAccentColor } from './shared/runtime-bridge';
+import { OVEREXTENSION_CARD_THRESHOLD, activeSeed, currentMove, isSnagCard, suitAccentColor } from './shared/runtime-bridge';
+import { routeMarkAccent, routeMarkEffects } from './shared/route-text';
+import type { RuntimeRouteMark, RuntimeSupply } from './types';
+import * as relicImpactModule from './relic-supply-impact';
+import {
+  type BattleRelicBeltHost,
+  clearQuickBeltArmed,
+  computeFamilyResonance,
+  fireBespokeSupplyBattleVfx,
+  fireWaymarkTriggerComet,
+  isWaymarkGilded,
+  makeRelicRunKey,
+  paintOutcomeMvpWaymark,
+  presentWaymarkDiscoveryBanner,
+  recordSupplyUsedGlobal,
+  recordWaymarkActivation,
+  recordWaymarkPicked,
+  renderBattleRelicAndSupplyHud,
+} from './relic-supply-impact';
 
 export function fireCombatHaptic(scene: Phaser.Scene, moment: HapticMoment) {
   pulseHaptic(scene, moment);
@@ -80,8 +98,64 @@ export function dressCombatAura(scene: BattleScene) {
   let lastCritical: boolean | undefined;
   let lastSatchel = false;
   let lastTerm = '';
+  let roostHovered = false;
+  let lastSelectedCardId = '';
   let snap = emptyAuraSnapshot();
-  const onHud = () => { snap.sig = ''; };
+  const relicHost = () => scene as unknown as BattleRelicBeltHost;
+  const refreshRelicHud = () => {
+    renderBattleRelicAndSupplyHud(relicHost(), activeSeed, roostHovered);
+    const roostBtn = scene.root?.getByName('combat-roost-hit') as Phaser.GameObjects.Rectangle | null;
+    if (roostBtn && !roostBtn.getData('relicRoostBound')) {
+      roostBtn.setData('relicRoostBound', true);
+      roostBtn.on('pointerover', () => { roostHovered = true; renderBattleRelicAndSupplyHud(relicHost(), activeSeed, true); });
+      roostBtn.on('pointerout', () => { roostHovered = false; renderBattleRelicAndSupplyHud(relicHost(), activeSeed, false); });
+    }
+  };
+  const onHud = () => {
+    snap.sig = '';
+    refreshRelicHud();
+  };
+  const onWaymarkFired = (mark: RuntimeRouteMark) => {
+    const host = relicHost() as BattleRelicBeltHost & { gainBlock?: (n: number, src: string) => void };
+    const runKey = makeRelicRunKey(host.runStartedAtMs, activeSeed);
+    const wasGilded = isWaymarkGilded(runKey, mark.id);
+    if (wasGilded && host.flock) {
+      host.gainBlock?.(2, `${mark.name}+`);
+      host.flock.flow = Math.min(host.flock.flowMax, host.flock.flow + 1);
+    }
+    const { newlyGilded } = recordWaymarkActivation(runKey, mark.id, routeMarkEffects(mark), scene.routeMarks?.length ?? 1);
+    const hitsEnemy = routeMarkEffects(mark).some((e) => /\bdamage/.test(e));
+    const alive = (scene.enemies ?? []).filter((e) => e.hp > 0);
+    const targetX = hitsEnemy && alive.length ? 860 : 230;
+    const targetY = hitsEnemy && alive.length ? 260 : 320;
+    fireWaymarkTriggerComet(scene, scene.fxLayer, mark, targetX, targetY, wasGilded || newlyGilded);
+    if (newlyGilded) {
+      presentWaymarkDiscoveryBanner(scene, mark, { gilded: true });
+    }
+    refreshRelicHud();
+  };
+  const onSupplyUsedVfx = (supply: RuntimeSupply, repeats: number, tempered: boolean, targetPos?: { x: number; y: number }) => {
+    recordSupplyUsedGlobal(supply.id);
+    clearQuickBeltArmed(scene);
+    fireBespokeSupplyBattleVfx(scene, scene.fxLayer, supply, targetPos, repeats, tempered);
+    refreshRelicHud();
+  };
+  const onWaymarkClaimed = (mark: RuntimeRouteMark, replacedId?: string) => {
+    recordWaymarkPicked(mark.id);
+    let replacedName: string | undefined;
+    let salvageScrap: number | undefined;
+    if (replacedId) {
+      const host = relicHost() as BattleRelicBeltHost & { runScrapEarned?: number };
+      const replaced = relicImpactModule.waymarkSalvageScrap;
+      const repDef = (scene as unknown as { ownedMarkDefs?: () => RuntimeRouteMark[] });
+      void repDef;
+      salvageScrap = replaced(undefined);
+      host.scrap = (host.scrap ?? 0) + salvageScrap;
+      if (typeof host.runScrapEarned === 'number') host.runScrapEarned += salvageScrap;
+      replacedName = replacedId.replace(/_/g, ' ');
+    }
+    presentWaymarkDiscoveryBanner(scene, mark, { replacedName, salvageScrap });
+  };
   const enemyBlocks = new Map<string, number>();
   const enemyLive = new Map<string, { alive: boolean; x: number; y: number; s: number }>();
   const onSetPiece = (kind: string, g: Phaser.GameObjects.Graphics, p: Record<string, unknown>, mark: () => void) =>
@@ -158,6 +232,11 @@ export function dressCombatAura(scene: BattleScene) {
       }
     }
     if (flock) {
+      const curSel = scene.selectedInstanceId ?? stage?.hand.hovered ?? '';
+      if (curSel !== lastSelectedCardId) {
+        lastSelectedCardId = curSel;
+        refreshRelicHud();
+      }
       const cradle = scene.root?.getByName('combat-flow-cradle') as Phaser.GameObjects.Graphics | null;
       if (cradle) {
         const prevPips = scene.root?.list.filter(c => c.name === 'combat-flow-preview-pip').length ?? 0;
@@ -218,14 +297,39 @@ export function dressCombatAura(scene: BattleScene) {
         }
       } else if (kind === 'hit') {
         const r = (18 + u * 58) * scale;
+        const isQuill = color === 0xc9a6ff || color === 0xc56cff;
+        const isBasin = color === 0x6fd0e6 || color === 0x7ab8d6 || color === 0x8df4ff;
+        const isNest = color === 0x8fd6a0 || color === 0x4fb37c;
+        const isMajor = color === 0xd8a840 || color === 0xe8b830;
         g.lineStyle(2.2 * scale, color, 0.78 * fade).strokeEllipse(x, y, r * 2.1, r * 1.65);
         g.lineStyle(1.1 * scale, 0xfff9ea, 0.62 * fade).strokeCircle(x, y, r * 0.78);
         if (u < 0.42) {
           const sf = (1 - u / 0.42) * 0.92;
-          star(x, y, (26 + u * 22) * scale, 3.6 * scale, 0.24, 0xfff9ea, sf);
+          star(x, y, (isMajor ? 34 : 26 + u * 22) * scale, (isMajor ? 5 : 3.6) * scale, isMajor ? u * 1.2 : 0.24, isMajor ? 0xffe6a8 : 0xfff9ea, sf);
         }
-        for (let i = 0; i < 8; i += 1) {
-          const a = (i / 8) * Math.PI * 2 + 0.2, r0 = (12 + u * 32) * scale, r1 = (24 + u * 64) * scale;
+        if (isQuill) {
+          for (const ang of [-0.58, 0.46, -0.12]) {
+            const len = (36 + u * 56) * scale, dx = Math.cos(ang) * len, dy = Math.sin(ang) * len;
+            g.lineStyle(2.4 * scale, 0xf2eaff, 0.88 * fade).lineBetween(x - dx, y - dy, x + dx, y + dy);
+            g.lineStyle(1.2 * scale, color, 0.72 * fade).lineBetween(x - dx * 0.85, y - dy * 0.85 + 3, x + dx * 0.85, y + dy * 0.85 + 3);
+          }
+        } else if (isBasin) {
+          for (let ring = 1; ring <= 2; ring += 1) {
+            const rr = (12 + ring * 14 + u * 44) * scale;
+            g.lineStyle(1.6 * scale, ring === 1 ? 0xdffbff : color, 0.68 * fade).strokeEllipse(x, y + 6 * scale, rr * 2.2, rr * 0.95);
+          }
+        } else if (isNest) {
+          const hr = (22 + u * 34) * scale;
+          const hex: Phaser.Math.Vector2[] = [];
+          for (let k = 0; k < 6; k += 1) {
+            const a = (k * Math.PI) / 3 + 0.52;
+            hex.push(new Phaser.Math.Vector2(x + Math.cos(a) * hr, y + Math.sin(a) * hr * 0.82));
+          }
+          g.lineStyle(2 * scale, 0xf2c97d, 0.76 * fade).strokePoints(hex, true);
+        }
+        for (let i = 0; i < (isMajor ? 12 : 8); i += 1) {
+          const n = isMajor ? 12 : 8;
+          const a = (i / n) * Math.PI * 2 + (isQuill ? 0.35 : u * 0.25), r0 = (12 + u * 32) * scale, r1 = (24 + u * (isMajor ? 74 : 64)) * scale;
           g.lineStyle((i % 2 === 0 ? 2 : 1.3) * scale, i % 2 === 0 ? 0xfff3d0 : color, 0.84 * fade)
             .lineBetween(x + Math.cos(a) * r0, y + Math.sin(a) * r0, x + Math.cos(a) * r1, y + Math.sin(a) * r1);
         }
@@ -256,7 +360,20 @@ export function dressCombatAura(scene: BattleScene) {
     drawAt(0.04);
     scene.tweens.add({ targets: st, u: 1, duration: dur, ease: 'Cubic.easeOut', onUpdate: () => drawAt(st.u), onComplete: () => g.destroy() });
   };
+  (scene as unknown as { relicImpact?: typeof relicImpactModule }).relicImpact = relicImpactModule;
+  const onOutcomeRendered = (cx: number, hasUnlocks: boolean, win: boolean, summaryMarks?: string[]) => {
+    const host = relicHost() as BattleRelicBeltHost & { runSuppliesUsed?: string[] };
+    relicImpactModule.recordRunRelicMastery(win, summaryMarks ?? scene.routeMarks ?? [], host.runSuppliesUsed ?? []);
+    if (scene.root?.active) {
+      paintOutcomeMvpWaymark(scene, scene.root, cx, hasUnlocks, win, host.runStartedAtMs, activeSeed, summaryMarks ?? scene.routeMarks ?? []);
+    }
+  };
   scene.events.on('battle-hud-rendered', onHud);
+  scene.events.on('outcome-rendered', onOutcomeRendered);
+  scene.events.on('relic-art-loaded', refreshRelicHud);
+  scene.events.on('waymark-fired', onWaymarkFired);
+  scene.events.on('supply-used-vfx', onSupplyUsedVfx);
+  scene.events.on('waymark-claimed', onWaymarkClaimed);
   scene.events.on('combat-aura-number', onNum);
   scene.events.on('combat-aura-trigger', onTrig);
   scene.events.on('combat-aura-haptic', onHaptic);
@@ -270,10 +387,17 @@ export function dressCombatAura(scene: BattleScene) {
   scene.events.on('fx-streak', paintFxStreak);
   scene.events.on('combat-setpiece', onSetPiece);
   scene.events.on('combat-fx-choreo', onFxChoreo);
+  if (scene.root?.active) refreshRelicHud();
   scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
     auraInstalled.delete(scene);
+    clearQuickBeltArmed(scene);
     if (scene.game?.canvas) delete scene.game.canvas.dataset.cursor;
     scene.events.off('battle-hud-rendered', onHud);
+    scene.events.off('outcome-rendered', onOutcomeRendered);
+    scene.events.off('relic-art-loaded', refreshRelicHud);
+    scene.events.off('waymark-fired', onWaymarkFired);
+    scene.events.off('supply-used-vfx', onSupplyUsedVfx);
+    scene.events.off('waymark-claimed', onWaymarkClaimed);
     scene.events.off('combat-aura-number', onNum);
     scene.events.off('combat-aura-trigger', onTrig);
     scene.events.off('combat-aura-haptic', onHaptic);
@@ -838,6 +962,9 @@ export type AuraHost = Phaser.Scene & Partial<Pick<BattleScene,
   | 'combatIntroActive'
   | 'combatCardDetail'
   | 'inspectOverlay'
+  | 'waymarkChoices'
+  | 'routeMarks'
+  | 'controllerChoiceIndex'
   | 'waymarkDrawerOpen'
   | 'supplyDrawerOpen'
   | 'pauseOverlayOpen'
@@ -1338,6 +1465,40 @@ export function paintSelectionTether(
     scene.combatCardDetail?.active || scene.inspectOverlay || scene.waymarkDrawerOpen
     || scene.supplyDrawerOpen || scene.pauseOverlayOpen,
   );
+  if (!lean && !modalOpen && scene.mode === 'waymarkReward') {
+    const wg = existing?.active ? existing : (() => {
+      const n = scene.add.graphics().setName('combat-target-tether');
+      top.add(n);
+      return n;
+    })();
+    wg.clear().setVisible(true);
+    wg.lineStyle(1.4, 0xd8bc77, 0.45).strokeRoundedRect(46, 28, 1188, 664, 14);
+    for (const [cx, cy, sx, sy] of [[56, 38, 1, 1], [1224, 38, -1, 1], [56, 682, 1, -1], [1224, 682, -1, -1]] as const) {
+      wg.lineStyle(2, 0xffe29a, 0.72).lineBetween(cx, cy, cx + sx * 22, cy).lineBetween(cx, cy, cx, cy + sy * 22);
+    }
+    // Vaulted pedestal spotlights & Set Resonance crowns behind Waymark choices (zero raster textures)
+    const choices = scene.waymarkChoices ?? [];
+    const slotXs = choices.length === 1 ? [640] : choices.length === 2 ? [468, 812] : [336, 640, 944];
+    const ownedRes = computeFamilyResonance(scene.routeMarks ?? [], scene.flyway?.capstone);
+    choices.forEach((choice, idx) => {
+      const px = slotXs[idx] ?? 640;
+      const accent = choice.rarity === 'boss' ? 0xffcf6b : routeMarkAccent(choice);
+      const focused = scene.controllerChoiceIndex === idx;
+      const famCount = ownedRes.find((r) => r.family === choice.family)?.count ?? 0;
+      const completesResonance = famCount + 1 === 2 || famCount + 1 === 4;
+      wg.fillStyle(accent, focused ? 0.11 : 0.055).fillEllipse(px, 642, 260, 26);
+      wg.lineStyle(focused ? 1.8 : 1.1, accent, focused ? 0.68 : 0.34).strokeEllipse(px, 642, 242, 20);
+      if (choice.rarity === 'boss' || choice.rarity === 'rare') {
+        wg.lineStyle(1.2, 0xffe29a, focused ? 0.55 : 0.28).strokeCircle(px, 232, 34);
+      }
+      if (completesResonance) {
+        wg.fillStyle(0xffe29a, 0.92)
+          .fillTriangle(px, 234, px + 6, 242, px, 250)
+          .fillTriangle(px, 234, px - 6, 242, px, 250);
+      }
+    });
+    return wg;
+  }
   if (lean || scene.mode !== 'battle' || modalOpen) {
     existing?.clear().setVisible(false);
     return existing;
@@ -1361,8 +1522,15 @@ export function paintSelectionTether(
   const breath = still ? 0.5 : 0.5 + 0.5 * Math.sin(t * 0.0032);
 
   const fpShadow = stage?.visualPoint('flock');
+  const activeCardId = scene.cardObjects?.dragging ?? scene.selectedInstanceId ?? stage?.hand.hovered;
+  const activeCardObj = activeCardId ? scene.hand?.find(c => c.instanceId === activeCardId) : undefined;
+  const bounceCol = activeCardObj ? (activeCardObj.type === 'major' ? 0xd8a840 : activeCardObj.type === 'molt' ? 0xc56cff : suitAccentColor(activeCardObj)) : 0;
   if (fpShadow) {
     g.fillStyle(0x02060c, 0.32 - 0.06 * breath).fillEllipse(fpShadow.x, fpShadow.y + 42, 126 * (1 - 0.05 * breath), 18);
+    if (!lean) {
+      g.lineStyle(1, 0x7ac4de, 0.11 + 0.05 * breath).strokeEllipse(fpShadow.x + 4, fpShadow.y + 45, 138 + breath * 10, 20);
+      if (bounceCol) g.fillStyle(bounceCol, (0.09 + 0.05 * pulse) * flashScale).fillEllipse(fpShadow.x + 8, fpShadow.y + 42, 156, 26);
+    }
   }
   for (const enemy of scene.enemies ?? []) {
     if (enemy.hp <= 0) continue;
@@ -1370,6 +1538,9 @@ export function paintSelectionTether(
     const sc = stage?.actors.get(`enemy:${enemy.id}`)?.scale ?? 1;
     if (ep) {
       g.fillStyle(0x02060c, 0.3 - 0.05 * breath).fillEllipse(ep.x, ep.y + 42 * sc, 108 * sc * (1 - 0.05 * breath), 16 * sc);
+      if (!lean) {
+        g.lineStyle(1, 0x7ac4de, 0.09 + 0.04 * breath).strokeEllipse(ep.x, ep.y + 45 * sc, (118 + breath * 8) * sc, 18 * sc);
+      }
       // #4: Gold finisher sunburst under lethal-previewed enemies.
       if (snap.lethalTargets.has(enemy.id)) {
         const fy = ep.y + 40 * sc, fr = 58 * sc;
@@ -1395,6 +1566,37 @@ export function paintSelectionTether(
     // #4 & #9: Enemy Tell badge enrichments (multi-hit pips, hybrid debuff gem, lethal intent cross-out, Boss Phase-II flare).
     const rootList = scene.root?.list ?? [];
     const badge = rootList.find(o => o.name === 'combat-enemy-intent-badge' && o.getData('enemyId') === enemy.id) as Phaser.GameObjects.Rectangle | undefined;
+    const vitals = rootList.find(o => o.name === 'combat-enemy-vitals' && o.getData('enemyId') === enemy.id) as Phaser.GameObjects.Rectangle | undefined;
+    const track = rootList.find(o => o.name === 'combat-enemy-health-track' && o.getData('enemyId') === enemy.id) as Phaser.GameObjects.Rectangle | undefined;
+    const statusPanel = rootList.find(o => o.name === 'combat-enemy-status-panel' && o.getData('enemyId') === enemy.id) as Phaser.GameObjects.Rectangle | undefined;
+    if (vitals?.visible) {
+      const vb = vitals.getBounds(), selected = enemy.id === scene.selectedEnemyId;
+      const rim = selected ? 0xffe29a : 0xc9b079, rimA = selected ? 0.85 : 0.48;
+      for (const [cx, cy, sx, sy] of [[vb.left + 3, vb.top + 3, 1, 1], [vb.right - 3, vb.top + 3, -1, 1], [vb.left + 3, vb.bottom - 3, 1, -1], [vb.right - 3, vb.bottom - 3, -1, -1]] as const) {
+        g.lineStyle(1.3, rim, rimA).lineBetween(cx, cy, cx + sx * 7, cy).lineBetween(cx, cy, cx, cy + sy * 7);
+      }
+      if (badge?.visible) {
+        const bb = badge.getBounds();
+        for (const side of [-1, 1] as const) {
+          const sx = bb.centerX + side * (Math.min(bb.width, vb.width) * 0.42);
+          g.lineStyle(1.6, rim, 0.62).lineBetween(sx, bb.bottom - 2, sx, vb.top + 3);
+          g.fillStyle(0xffe6a8, 0.72).fillCircle(sx, vb.top + 2, 1.6);
+        }
+      }
+      if (track?.visible) {
+        const tb = track.getBounds();
+        for (const f of [0.25, 0.5, 0.75]) {
+          g.lineStyle(1, 0xffe6a8, 0.24).lineBetween(tb.left + tb.width * f, tb.top + 1, tb.left + tb.width * f, tb.top + 4);
+        }
+      }
+      if (statusPanel?.visible) {
+        const sb = statusPanel.getBounds();
+        for (const side of [-1, 1] as const) {
+          const sx = sb.centerX + side * (sb.width * 0.38);
+          g.lineStyle(1.4, 0x8ab4c8, 0.52).lineBetween(sx, vb.bottom - 2, sx, sb.top + 2);
+        }
+      }
+    }
     const extras = snap.enemyExtras.get(enemy.id);
     if (badge?.visible && extras) {
       const bb = badge.getBounds();
@@ -1440,13 +1642,36 @@ export function paintSelectionTether(
     }
   }
 
-  const gBanner = scene.root?.getByName('first-combat-guidance') as (Phaser.GameObjects.Rectangle & { strokeColor: number }) | null;
-  if (gBanner?.visible) {
-    const gc = gBanner.strokeColor || 0x8df4ff, gx = gBanner.x - gBanner.width / 2 + 12, gy = gBanner.y;
-    g.fillStyle(gc, 0.88).fillPoints([
-      new Phaser.Math.Vector2(gx, gy - 5), new Phaser.Math.Vector2(gx + 5, gy),
-      new Phaser.Math.Vector2(gx, gy + 5), new Phaser.Math.Vector2(gx - 5, gy),
-    ], true);
+  for (const rName of ['first-combat-guidance', 'encounter-objective'] as const) {
+    const rBanner = scene.root?.getByName(rName) as (Phaser.GameObjects.Rectangle & { strokeColor: number }) | null;
+    if (rBanner?.visible) {
+      const gc = rBanner.strokeColor || 0x8df4ff, bl = rBanner.x - rBanner.width / 2, bt = rBanner.y - rBanner.height / 2;
+      g.lineStyle(1.2, 0xffe6a8, 0.52).lineBetween(bl + 18, bt + 2, bl + rBanner.width - 18, bt + 2);
+      g.lineStyle(1, gc, 0.28).lineBetween(bl + 28, bt + rBanner.height - 2, bl + rBanner.width - 28, bt + rBanner.height - 2);
+      for (const side of [-1, 1] as const) {
+        const dx = rBanner.x + side * (rBanner.width / 2 - 10), dy = rBanner.y;
+        g.fillStyle(gc, 0.88).fillPoints([
+          new Phaser.Math.Vector2(dx, dy - 4.5), new Phaser.Math.Vector2(dx + 4.5, dy),
+          new Phaser.Math.Vector2(dx, dy + 4.5), new Phaser.Math.Vector2(dx - 4.5, dy),
+        ], true);
+      }
+    }
+  }
+  const selPreview = scene.root?.getByName('combat-selection-preview') as Phaser.GameObjects.Container | null;
+  if (selPreview?.visible) {
+    const pBox = selPreview.list.find(o => o instanceof Phaser.GameObjects.Rectangle && o.width > 300) as Phaser.GameObjects.Rectangle | undefined;
+    if (pBox?.visible) {
+      const pl = pBox.x - pBox.width / 2, pt = pBox.y - pBox.height / 2;
+      g.lineStyle(1.4, 0xffe29a, 0.68).lineBetween(pl + 20, pt + 2, pl + pBox.width - 20, pt + 2);
+      g.fillStyle(0xffe6a8, 0.92).fillTriangle(pBox.x, pt - 2, pBox.x + 4, pt + 2, pBox.x, pt + 6)
+        .fillTriangle(pBox.x, pt - 2, pBox.x - 4, pt + 2, pBox.x, pt + 6);
+    }
+  }
+  const logHit = scene.root?.getByName('combat-log-hit') as Phaser.GameObjects.Rectangle | null;
+  if (logHit?.visible) {
+    const lw = logHit.width || 120, lh = logHit.height || 44, ll = logHit.x - lw / 2, lt = logHit.y - lh / 2;
+    g.lineStyle(1.2, 0xc9b079, 0.48).strokeRoundedRect(ll + 2, lt + 2, lw - 4, lh - 4, 7);
+    g.lineStyle(1, 0xffe6a8, 0.24).lineBetween(ll + 12, lt + 3.5, ll + lw - 12, lt + 3.5);
   }
 
   const retPanel = scene.root?.getByName('combat-return-choice-panel') as Phaser.GameObjects.Rectangle | null;
@@ -1465,10 +1690,19 @@ export function paintSelectionTether(
     const seal = snap.roostSeal;
     roostHit.setData('roostSeal', seal);
     const rw = Math.max(170, roostHit.width || 170), rh = Math.max(98, roostHit.height || 98);
+    const rl = roostHit.x - rw / 2, rt = roostHit.y - rh / 2;
     const sealCol = seal === 'lethal' ? 0xff5247 : seal === 'caution' ? 0xffa654 : 0x7ee6a8;
     const borderAlpha = seal === 'lethal' ? 0.52 + 0.38 * pulse : outOfPlays ? 0.38 + 0.34 * pulse : seal === 'caution' ? 0.42 : 0.34;
     g.lineStyle(seal === 'lethal' || outOfPlays ? 2.2 : 1.5, outOfPlays && seal === 'safe' ? 0xffd98a : sealCol, borderAlpha * flashScale)
-      .strokeRoundedRect(roostHit.x - rw / 2, roostHit.y - rh / 2, rw, rh, 9);
+      .strokeRoundedRect(rl, rt, rw, rh, 9);
+    g.lineStyle(1, 0x3a260a, 0.48).strokeRoundedRect(rl + 6, rt + 6, rw - 12, rh - 12, 6);
+    for (const [cx, cy, sx0, sy0] of [[rl + 8, rt + 8, 1, 1], [rl + rw - 8, rt + 8, -1, 1], [rl + 8, rt + rh - 8, 1, -1], [rl + rw - 8, rt + rh - 8, -1, -1]] as const) {
+      g.lineStyle(1.3, 0x5c3d10, 0.62).lineBetween(cx, cy, cx + sx0 * 9, cy).lineBetween(cx, cy, cx, cy + sy0 * 9);
+    }
+    for (const side of [-1, 1] as const) {
+      const dx = roostHit.x + side * 66, dy = roostHit.y - 10;
+      g.fillStyle(0x5c3d10, 0.7).fillTriangle(dx, dy - 3, dx + 3, dy, dx, dy + 3).fillTriangle(dx, dy - 3, dx - 3, dy, dx, dy + 3);
+    }
     const sx = roostHit.x + rw / 2 - 14, sy = roostHit.y - rh / 2 + 14;
     if (seal === 'lethal') {
       const d = [
@@ -1533,15 +1767,24 @@ export function paintSelectionTether(
       ['DISCARD', scene.discardPilePos(), 0xd8b878],
     ] as const) {
       const count = scene.cardObjects.shownPileCount(pile);
-      const layers = Math.min(4, Math.ceil(count / 5));
-      for (let i = 1; i <= layers; i += 1) {
-        g.lineStyle(1.4, tint, (0.24 + i * 0.08) * flashScale)
-          .lineBetween(pos.x - 16 + i, pos.y + 18 + i * 2.2, pos.x + 16 + i, pos.y + 18 + i * 2.2);
+      const dl = pos.x - 53, dt = pos.y - 54, dw = 106, dh = 102;
+      for (const [cx, cy, sx0, sy0] of [[dl + 4, dt + 4, 1, 1], [dl + dw - 4, dt + 4, -1, 1], [dl + 4, dt + dh - 4, 1, -1], [dl + dw - 4, dt + dh - 4, -1, -1]] as const) {
+        g.lineStyle(1.3, tint, (count > 0 ? 0.58 : 0.24) * flashScale)
+          .lineBetween(cx, cy, cx + sx0 * 8, cy).lineBetween(cx, cy, cx, cy + sy0 * 8);
+      }
+      g.lineStyle(1.1, tint, (count > 0 ? 0.44 : 0.18) * flashScale).strokeCircle(pos.x + 21, pos.y - 9, 17);
+      const layers = count > 0 ? Math.min(6, Math.max(1, Math.ceil(count / 3))) : 0;
+      const cardX = pos.x - 21, cardY = pos.y - 9;
+      for (let i = layers; i >= 1; i -= 1) {
+        const ox = -i * 1.6, oy = i * 1.8;
+        g.lineStyle(1.2, i % 2 === 0 ? tint : 0xdce8f2, (0.28 + (layers - i + 1) * 0.08) * flashScale)
+          .lineBetween(cardX - 15 + ox, cardY + 21 + oy, cardX + 15 + ox, cardY + 21 + oy)
+          .lineBetween(cardX - 15 + ox, cardY - 20 + oy, cardX - 15 + ox, cardY + 21 + oy);
       }
     }
   }
 
-  // #3 & #8: Hand card condition gems (dormant -> primed), Snag wires (active -> neutralized), and Retain brass clips.
+  // #3 & #8 + Atelier Tarot Card Chrome: condition gems, Snag wires, Retain clips, coin bezels, Preened stars, rules divider clasps & watermarks.
   if (scene.hand && scene.effectiveCost && !scene.discardChoice && !scene.returnChoice) {
     for (const card of scene.hand) {
       if (card.instanceId === scene.cardObjects?.dragging) continue;
@@ -1557,6 +1800,41 @@ export function paintSelectionTether(
       const cond = snap.cardConditions.get(card.instanceId) ?? 'none';
       const snagState = snap.cardSnags.get(card.instanceId) ?? 'none';
       const accent = card.type === 'major' ? 0xd8a840 : card.type === 'molt' ? 0xc56cff : suitAccentColor(card);
+
+      // Faceted Wingbeat cost coin bezel & free-play aura
+      const coinX = pt.x - cw / 2 + 22, coinY = pt.y - ch / 2 + 23;
+      const coinCol = free ? 0x8df4ff : canPay ? 0xf2c97d : 0x677987;
+      g.lineStyle(1.2, coinCol, (canPay ? 0.78 : 0.34) * flashScale).strokeCircle(coinX, coinY, 17.2);
+      for (let k = 0; k < 4; k += 1) {
+        const ca = (k * Math.PI) / 2 + Math.PI / 4;
+        g.fillStyle(coinCol, (canPay ? 0.85 : 0.32) * flashScale)
+          .fillCircle(coinX + Math.cos(ca) * 17.2, coinY + Math.sin(ca) * 17.2, 1.3);
+      }
+      if (free && !still) {
+        g.lineStyle(1.4, 0x8df4ff, (0.28 + 0.28 * pulse) * flashScale).strokeCircle(coinX, coinY, 19.5 + pulse * 2);
+      }
+
+      // Preened (upgraded) gold star-seal & subtle foil shimmer
+      if (card.upgraded) {
+        const px0 = pt.x + cw / 2 - 15, py0 = pt.y - ch / 2 + 53;
+        g.fillStyle(0x09131e, (canPay ? 0.82 : 0.45) * flashScale).fillCircle(px0, py0, 7.5);
+        g.lineStyle(1.1, 0xf2c97d, (canPay ? 0.78 : 0.4) * flashScale).strokeCircle(px0, py0, 7.5);
+        const pStar = [
+          new Phaser.Math.Vector2(px0, py0 - 5.2), new Phaser.Math.Vector2(px0 + 1.7, py0 - 1.7),
+          new Phaser.Math.Vector2(px0 + 5.2, py0), new Phaser.Math.Vector2(px0 + 1.7, py0 + 1.7),
+          new Phaser.Math.Vector2(px0, py0 + 5.2), new Phaser.Math.Vector2(px0 - 1.7, py0 + 1.7),
+          new Phaser.Math.Vector2(px0 - 5.2, py0), new Phaser.Math.Vector2(px0 - 1.7, py0 - 1.7),
+        ];
+        g.fillStyle(0xffe69c, (canPay ? 0.96 : 0.5) * flashScale).fillPoints(pStar, true);
+        if (!lean && !still && canPay) {
+          const sweep = ((t * 0.00038 + (pt.x * 0.0017)) % 1);
+          if (sweep < 0.42) {
+            const su = sweep / 0.42, sy0 = pt.y - ch / 2 + 48 + su * 78;
+            g.lineStyle(2, 0xfff3c4, Math.sin(Math.PI * su) * 0.22 * flashScale)
+              .lineBetween(pt.x - cw / 2 + 12, sy0 + 14, pt.x + cw / 2 - 12, sy0 - 14);
+          }
+        }
+      }
 
       if (free || molt) {
         g.lineStyle(1.5, molt ? 0xd9a2ff : 0x8df4ff, (0.2 + 0.18 * pulse) * flashScale)
@@ -1615,6 +1893,26 @@ export function paintSelectionTether(
       }
 
       const pres = rect?.getData('presentation') as Phaser.GameObjects.GameObject[] | undefined;
+      const rulesPanel = pres?.find(o => o.name === 'combat-card-rules-panel') as Phaser.GameObjects.Rectangle | undefined;
+      if (rulesPanel) {
+        const pH = rulesPanel.height || 110, rTop = pt.y + ch / 2 - 4 - pH, rBot = pt.y + ch / 2 - 4;
+        const rLeft = pt.x - cw / 2 + 6, rRight = pt.x + cw / 2 - 6;
+        const cAlpha = (canPay ? 0.86 : 0.38) * flashScale;
+        g.fillStyle(accent, cAlpha)
+          .fillTriangle(pt.x, rTop - 3.6, pt.x + 4.2, rTop, pt.x, rTop + 3.6)
+          .fillTriangle(pt.x, rTop - 3.6, pt.x - 4.2, rTop, pt.x, rTop + 3.6);
+        g.fillStyle(0xffe6a8, cAlpha * 0.85).fillCircle(pt.x - 10, rTop, 1.3).fillCircle(pt.x + 10, rTop, 1.3);
+        g.lineStyle(1, accent, (canPay ? 0.34 : 0.16) * flashScale)
+          .lineBetween(rLeft + 2, rBot - 9, rLeft + 2, rBot - 2).lineBetween(rLeft + 2, rBot - 2, rLeft + 10, rBot - 2)
+          .lineBetween(rRight - 2, rBot - 9, rRight - 2, rBot - 2).lineBetween(rRight - 2, rBot - 2, rRight - 10, rBot - 2);
+        // Subtle corner suit watermark inside rules parchment
+        const wx = rRight - 16, wy = rBot - 16;
+        g.lineStyle(1.1, accent, 0.13 * flashScale).strokeCircle(wx, wy, 9);
+        g.fillStyle(accent, 0.09 * flashScale).fillPoints([
+          new Phaser.Math.Vector2(wx, wy - 6), new Phaser.Math.Vector2(wx + 4.5, wy),
+          new Phaser.Math.Vector2(wx, wy + 6), new Phaser.Math.Vector2(wx - 4.5, wy),
+        ], true);
+      }
       if (pres?.some(o => o.name === 'combat-retain-priority-tag')) {
         const kx = pt.x + cw * 0.26, ky = pt.y - ch / 2;
         g.fillStyle(0x1f1608, 0.94).fillRoundedRect(kx - 7, ky - 5, 14, 17, 3);
@@ -1709,12 +2007,28 @@ export function paintSelectionTether(
       if (u0 >= 0.96) continue;
       tetherCurve.getPoint(u0, tetherP0);
       tetherCurve.getPoint(Math.min(1, u0 + 0.036), tetherP1);
-      g.lineStyle(1.4 + u0 * 1.3, color, (0.28 + 0.52 * Math.sin(Math.PI * u0)) * flashScale);
+      const env = Math.sin(Math.PI * u0);
+      g.lineStyle(1.4 + u0 * 1.4, color, (0.28 + 0.52 * env) * flashScale);
       g.lineBetween(tetherP0.x, tetherP0.y, tetherP1.x, tetherP1.y);
+      if (i % 3 === 1 && !lean) {
+        const ang = Math.atan2(tetherP1.y - tetherP0.y, tetherP1.x - tetherP0.x);
+        const wing = 4.2 + u0 * 2.2;
+        g.lineStyle(1.3, 0xfff3d0, 0.62 * env * flashScale)
+          .lineBetween(tetherP0.x, tetherP0.y, tetherP0.x - Math.cos(ang - 0.55) * wing, tetherP0.y - Math.sin(ang - 0.55) * wing)
+          .lineBetween(tetherP0.x, tetherP0.y, tetherP0.x - Math.cos(ang + 0.55) * wing, tetherP0.y - Math.sin(ang + 0.55) * wing);
+      }
     }
-    g.lineStyle(lethal ? 2.2 : 1.5, color, (lethal ? 0.55 + 0.35 * pulse : 0.42) * flashScale)
-      .strokeCircle(to.x, to.y, lethal ? 12 + pulse * 5 : 8);
-    if (lethal) g.fillStyle(0xfff1ba, 0.75 * flashScale).fillCircle(to.x, to.y, 3.5);
+    const lockR = lethal ? 14 + pulse * 4 : 11;
+    const rot = still ? 0.4 : t * 0.0018;
+    g.lineStyle(lethal ? 2.2 : 1.6, color, (lethal ? 0.62 + 0.34 * pulse : 0.52) * flashScale)
+      .strokeCircle(to.x, to.y, lockR);
+    g.lineStyle(1.1, 0xffe6a8, 0.38 * flashScale).strokeCircle(to.x, to.y, lockR + 4.5);
+    for (let k = 0; k < 4; k += 1) {
+      const a = rot + (k * Math.PI) / 2;
+      g.lineStyle(1.6, 0xfff3d0, 0.72 * flashScale)
+        .lineBetween(to.x + Math.cos(a) * (lockR - 2), to.y + Math.sin(a) * (lockR - 2), to.x + Math.cos(a) * (lockR + 5), to.y + Math.sin(a) * (lockR + 5));
+    }
+    if (lethal) g.fillStyle(0xfff1ba, 0.82 * flashScale).fillCircle(to.x, to.y, 3.8);
   }
   return tether;
 }

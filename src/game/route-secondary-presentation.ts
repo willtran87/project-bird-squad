@@ -329,7 +329,7 @@ export function renderMarketSceneBackdrop(this: RouteScene, frame: { left: numbe
       this.add.image(frame.cx + 44, frame.bottom + 8, counterKey)
         .setOrigin(0.5, 1)
         .setDisplaySize(982, 524)
-        .setAlpha(this.marketCategory === 'catalog' ? 0.34 : 0.12);
+        .setAlpha(this.marketCategory === 'catalog' ? 0.38 : 0.26);
     } else {
       this.add.rectangle(frame.cx + 26, frame.bottom - 108, frame.w - 164, 128, 0x130c06, 0.96)
         .setStrokeStyle(2, 0x7b4f18, 0.88);
