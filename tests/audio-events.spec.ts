@@ -7,7 +7,11 @@ import { test, expect, type Page } from '@playwright/test';
 const audio = (page: Page) => page.evaluate(() => (window as any).__birdSquadAudio());
 
 async function boot(page: Page) {
-  await page.addInitScript(() => localStorage.removeItem('birdsquad.audioMuted'));
+  await page.addInitScript(() => {
+    localStorage.removeItem('birdsquad.audioMuted');
+    // Combat barks bring their own calls at their own times; the Fast text pace turns them off.
+    localStorage.setItem('birdsquad.textPace', 'fast');
+  });
   await page.goto('./');
   await page.waitForFunction(() => JSON.parse((window as any).render_game_to_text?.() ?? '{}').titleBoot?.ready === true);
 }

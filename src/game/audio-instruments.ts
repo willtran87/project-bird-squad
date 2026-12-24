@@ -32,6 +32,15 @@ const PLUCKS: Partial<Record<InstrumentId, readonly [number, number]>> = {
   nylon: [0.996, 0.35], koto: [0.9975, 0.72], charango: [0.991, 0.88], upright: [0.993, 0.16],
 };
 
+/**
+ * Playing level per instrument. Samples share one peak, but a pluck dies away
+ * at once and a bow holds, so equal peaks are far from equally loud. Set by
+ * measured loudness (BS.1770) against the Rooftop score.
+ */
+const LEVELS: Partial<Record<InstrumentId, number>> = {
+  nylon: 2.5, koto: 2.2, charango: 2.6, horn: 0.5, cello: 0.64,
+};
+
 export const midiHz = (midi: number) => 440 * Math.pow(2, (midi - 69) / 12);
 
 /** The cached root a note is pitched from. Percussion is one sample, pitched from middle C. */
@@ -190,7 +199,7 @@ export class InstrumentBank {
     const gain = ctx.createGain();
     const panner = pan && typeof ctx.createStereoPanner === 'function' ? ctx.createStereoPanner() : undefined;
     const length = Math.max(0.03, Math.min(durationS, buffer.length / RENDER_RATE / rate));
-    const peak = Math.max(0.0001, level);
+    const peak = Math.max(0.0001, level * (LEVELS[id] ?? 1));
     source.buffer = buffer;
     source.playbackRate.setValueAtTime(rate, at);
     gain.gain.setValueAtTime(peak, at);

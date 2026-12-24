@@ -112,7 +112,9 @@ async function checkFloors(page: Page, scene: string, context: string) {
 /** Client point at the visible part of a control, as a finger would hit it. */
 async function pointOf(page: Page, scene: string, sel: { name?: string; label?: string; card?: string; enemyId?: string }) {
   return page.evaluate(({ scene, sel }) => {
-    const s = (window as any).__birdSquadGame.scene.getScene(scene), cam = s.cameras.main, view = cam.worldView;
+    const s = (window as any).__birdSquadGame.scene.getScene(scene);
+    if (!s.sys.isActive()) return null;
+    const cam = s.cameras.main, view = cam.worldView;
     const walk = (l: any[]): any[] => l.flatMap(o => o.visible !== false && o.alpha !== 0 ? [o, ...walk(o.list ?? [])] : []);
     const o = sel.card ? s.handCardRects.get(sel.card) : walk(s.children.list).find(o => o.input?.enabled && s.input._list.includes(o) && o.name === sel.name
       && (!sel.label || String(o.getData('fullLabel') ?? '').startsWith(sel.label)) && (!sel.enemyId || o.getData('enemyId') === sel.enemyId));
@@ -131,6 +133,13 @@ async function tapControl(page: Page, scene: string, sel: Parameters<typeof poin
   let point: Awaited<ReturnType<typeof pointOf>> = null;
   await expect.poll(async () => (point = await pointOf(page, scene, sel)), `${scene} ${JSON.stringify(sel)} is in view`).not.toBeNull();
   await page.touchscreen.tap(point!.x, point!.y);
+}
+
+/** For steps that may already be over: taps the control only if it is still there. */
+async function tapIfShown(page: Page, scene: string, sel: Parameters<typeof pointOf>[2]) {
+  await settle(page);
+  const point = await pointOf(page, scene, sel);
+  if (point) await page.touchscreen.tap(point.x, point.y);
 }
 
 async function tapRail(page: Page, name: string) {
@@ -271,8 +280,11 @@ test.describe('phone landscape', () => {
     const errors = await boot(page);
     // Title -> setup (first flight) -> start.
     await tapControl(page, 'MenuScene', { name: 'title-run-action', label: 'Start' });
-    await page.waitForTimeout(300);
-    if (await page.evaluate(() => (window as any).__birdSquadGame.scene.getScene('MenuScene').setupOpen)) {
+    await page.waitForFunction(() => {
+      const scenes = (window as any).__birdSquadGame.scene;
+      return !scenes.isActive('MenuScene') || scenes.getScene('MenuScene').setupOpen;
+    });
+    if (await page.evaluate(() => (window as any).__birdSquadGame.scene.isActive('MenuScene'))) {
       await settle(page);
       await tapControl(page, 'MenuScene', { name: 'title-run-action', label: 'Start' });
     }
@@ -320,15 +332,18 @@ test.describe('phone landscape', () => {
     // Some flights offer a Waymark before the card: a tap takes the first one.
     const waymarkEnds = Date.now() + 45_000;
     while (Date.now() < waymarkEnds && await page.evaluate(() => (window as any).__birdSquadGame.scene.getScene('BattleScene').mode === 'waymarkReward')) {
-      if (await pointOf(page, 'BattleScene', { name: 'reward-waymark-hit' })) await tapControl(page, 'BattleScene', { name: 'reward-waymark-hit' });
+      await tapIfShown(page, 'BattleScene', { name: 'reward-waymark-hit' });
       await page.waitForTimeout(700);
     }
     await page.waitForFunction(() => (window as any).__birdSquadGame.scene.getScene('BattleScene').mode === 'cardReward', undefined, { timeout: 60_000 });
     await page.waitForFunction(() => (window as any).__birdSquadGame.scene.getScene('BattleScene').root.getByName('reward-card-take-hit'));
-    // Reward: the in-view Select, confirmed if it asks.
+    // Reward: the in-view Select, confirmed if it asks. Some fights add a Preen,
+    // which pauses the battle behind a dialog until a branch is chosen.
     const rewardEnds = Date.now() + 45_000;
-    while (Date.now() < rewardEnds && await page.evaluate(() => (window as any).__birdSquadGame.scene.isActive('BattleScene'))) {
-      if (await pointOf(page, 'BattleScene', { name: 'reward-card-take-hit' })) await tapControl(page, 'BattleScene', { name: 'reward-card-take-hit' });
+    const preen = page.locator('#flyway-book[open]').getByRole('button', { name: 'Choose Shelter', exact: true });
+    while (Date.now() < rewardEnds && !await page.evaluate(() => (window as any).__birdSquadGame.scene.isActive('RouteScene'))) {
+      if (await preen.count()) await preen.tap();
+      else await tapIfShown(page, 'BattleScene', { name: 'reward-card-take-hit' });
       await page.waitForTimeout(700);
     }
     await page.waitForFunction(() => {

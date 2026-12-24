@@ -72,6 +72,12 @@ A street fight plays pulse, harmony and bass. Surge adds shimmer, lead and hat,
 and opens the filter. Scatter drops everything but a darker, quieter pulse.
 Elites add the hat and an off-beat drive; bosses add a sub on top.
 
+**Instrument levels.** Samples share one peak, so `LEVELS` in
+`audio-instruments.ts` evens out how loud they sound. Measured with BS.1770
+weighting, the four districts sit within 3 dB of each other on the map, in
+street fights and in boss fights. Measure again after changing a score or an
+instrument.
+
 **Ducking.** The music steps back, on its own gain stage, under a heavy hit
 (to 50%), a finishing blow (32%), a stinger (40%) and a boss entrance (25%),
 then returns within about two seconds.
