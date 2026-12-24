@@ -317,9 +317,10 @@ export class CombatChoreo {
     this.play('cover-dome', 480, [g], this.front, (t) => {
       const cx = actor.slot.x + actor.pose.x + 8, cy = actor.slot.y + actor.pose.y - 64;
       const r = 122 * (still ? 1 : cubicOut(clamp01(t * 2.6))), a = (t < 0.55 ? 1 : (1 - t) / 0.45) * fs;
+      // The dome opens from nothing, and the canvas renderer throws on a negative radius, which ends the game loop.
       g.clear().fillStyle(0x8fd8ff, 0.08 * a).beginPath().arc(cx, cy, r, Math.PI, Math.PI * 2).closePath().fillPath()
         .lineStyle(3, 0xc6ecff, 0.6 * a).beginPath().arc(cx, cy, r, Math.PI, Math.PI * 2).strokePath()
-        .lineStyle(1.4, 0xffffff, 0.75 * a).beginPath().arc(cx, cy, r - 4, Math.PI * 1.15, Math.PI * 1.6).strokePath();
+        .lineStyle(1.4, 0xffffff, 0.75 * a).beginPath().arc(cx, cy, Math.max(0, r - 4), Math.PI * 1.15, Math.PI * 1.6).strokePath();
     });
   }
 
