@@ -104,7 +104,7 @@ tests, so those failures show within minutes:
 | --- | --- |
 | Pull request | The gate, including the release smoke set in Chromium (10 jobs) |
 | Push to `main` | The full Chromium regression (10 jobs), campaign journeys (4), and the release smoke set in Firefox (1) and WebKit (3); GitHub Pages deploys only when all of it passes |
-| Nightly, manual runs, PRs labelled `full-ci` | The same as `main` plus the long live-control reference flights (1). The gate is left out because the regression and campaigns already contain every gate test |
+| Nightly, manual runs, PRs labelled `full-ci` | The same as `main` plus the long live-control reference flights (2). The gate is left out because the regression and campaigns already contain every gate test |
 
 `tools/ci-tests.mjs` gives each job an equal share of test time, using the
 durations in `tools/ci-test-times.json`, and fails a job if any of its tests has

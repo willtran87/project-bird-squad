@@ -9,7 +9,8 @@ name: Deploy GitHub Pages
 #   test is already in the regression or the campaigns.
 # The game is built once per run and every test job serves that build.
 # tools/ci-tests.mjs splits each suite by how long its tests take. GitHub runs
-# 20 jobs at a time, so a full run is sized to 19 test jobs plus the build check.
+# 20 jobs at a time, so a full run is sized to 20 test jobs. The build check
+# overlaps them for under a minute.
 on:
   pull_request:
     branches:
@@ -163,9 +164,9 @@ jobs:
           retention-days: 14
 
   journeys:
-    name: Live-control journey (${{ matrix.shard }}/1)
+    name: Live-control journey (${{ matrix.shard }}/2)
     needs: prepare
-    # The long reference flights (10-12 min each) run nightly, on manual
+    # The long reference flights (10-16 min each) run nightly, on manual
     # runs and on PRs labelled full-ci, not on every push to main.
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'full-ci')
     runs-on: ubuntu-24.04
@@ -176,7 +177,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1]
+        shard: [1, 2]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -185,7 +186,7 @@ jobs:
         with:
           browser: chromium
       - name: Live-control journey
-        run: node tools/ci-tests.mjs run journeys ${{ matrix.shard }}/1
+        run: node tools/ci-tests.mjs run journeys ${{ matrix.shard }}/2
         env:
           BIRD_SQUAD_REUSE_BUILD: '1'
           PLAYWRIGHT_JSON_OUTPUT_NAME: .artifacts/reference-results.json
