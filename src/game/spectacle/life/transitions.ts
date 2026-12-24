@@ -16,17 +16,18 @@ const DEPTH = 30000;
 
 interface Style { direction: 1 | -1; tint: number; ms: number }
 const GOLD = 0xffd98a, CYAN = 0x8df4ff;
+const wipe = (direction: 1 | -1, tint: number, ms: number): Style => ({ direction, tint, ms });
 const STYLES: Record<string, Style> = {
-  'MenuScene>RouteScene': { direction: 1, tint: GOLD, ms: 560 },
-  'MenuScene>BattleScene': { direction: 1, tint: GOLD, ms: 560 },
-  'DailyFlightScene>RouteScene': { direction: 1, tint: GOLD, ms: 560 },
-  'RouteScene>BattleScene': { direction: 1, tint: CYAN, ms: 480 },
-  'BattleScene>RouteScene': { direction: -1, tint: CYAN, ms: 480 },
-  'RouteScene>MenuScene': { direction: -1, tint: GOLD, ms: 480 },
-  'BattleScene>MenuScene': { direction: -1, tint: GOLD, ms: 480 },
+  'MenuScene>RouteScene': wipe(1, GOLD, 560),
+  'MenuScene>BattleScene': wipe(1, GOLD, 560),
+  'DailyFlightScene>RouteScene': wipe(1, GOLD, 560),
+  'RouteScene>BattleScene': wipe(1, CYAN, 480),
+  'BattleScene>RouteScene': wipe(-1, CYAN, 480),
+  'RouteScene>MenuScene': wipe(-1, GOLD, 480),
+  'BattleScene>MenuScene': wipe(-1, GOLD, 480),
 };
 /** Entering a new district: slower, gold, and it hands over to the arrival card. */
-const DISTRICT: Style = { direction: 1, tint: GOLD, ms: 760 };
+const DISTRICT = wipe(1, GOLD, 760);
 
 let pending: { pair: string; to: string; frame: number; snapshot: boolean } | undefined;
 /** True from the start of a game step until its frame has been drawn. */

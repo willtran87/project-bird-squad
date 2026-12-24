@@ -37,6 +37,8 @@ const extras = () => Promise.all([
   import('../../title-polish').then(module => { polish = module; }),
 ]).catch(() => undefined);
 let extrasReady: Promise<unknown> | undefined;
+// Combat barks and their copy are their own chunk, asked for when a fight opens.
+const barks = () => import('../../barks/barks');
 
 /** Dress one scene. Returns true when an exit transition is playing into it. */
 export function dressLife(scene: Phaser.Scene, arriving: boolean) {
@@ -63,8 +65,7 @@ export function dressLife(scene: Phaser.Scene, arriving: boolean) {
     if (key === 'RouteScene' || key === 'BattleScene') { reveal?.dressRewardReveal(scene); loading?.dressLoading(scene); }
   };
   if (reveal && loading && polish) dress(); else void (extrasReady ??= extras()).then(dress);
-  // Combat barks and their copy are their own chunk, asked for when a fight opens.
-  if (key === 'BattleScene') void import('../../barks/barks').then(module => { if (scene.sys.isActive()) module.dressBarks(scene); }).catch(() => undefined);
+  if (key === 'BattleScene') void barks().then(module => { if (scene.sys.isActive()) module.dressBarks(scene); }).catch(() => undefined);
   return arriving ? dressTransition(scene) : false;
 }
 
@@ -80,7 +81,7 @@ export function installLife(game: Phaser.Game) {
   extrasReady ??= extras();
   // One read-only window onto the layer for tests and debugging.
   (window as unknown as Record<string, unknown>).__birdSquadBarks = (sceneKey: string) =>
-    import('../../barks/barks').then(module => module.barkState(game.scene.getScene(sceneKey)));
+    barks().then(module => module.barkState(game.scene.getScene(sceneKey)));
   (window as unknown as Record<string, unknown>).__birdSquadLife = (sceneKey: string) => {
     const scene = game.scene.getScene(sceneKey);
     const district = (scene as unknown as { runState?: { mapIndex?: number } }).runState?.mapIndex ?? 0;
