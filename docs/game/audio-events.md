@@ -137,9 +137,12 @@ leader signatures.
 | `src/game/audio-cue-budget.ts` | Burst and repeat limits | `audio-voices` |
 | `src/game/audio-sfx.ts` | Legacy cue names | `audio-sfx` |
 | `src/game/adaptive-music.ts` | Sequencer, stems, duck stage | `adaptive-music` |
+| `src/game/audio-scores.ts` | District scores, boss themes, step planning | `audio-scores` |
+| `src/game/audio-instruments.ts` | Modelled instruments, rendered one note a step at most | `audio-instruments` |
+| `src/game/audio-space.ts` | One generated reverb per district | `audio-space` |
 | `src/game/audio-ambience.ts` | District beds and mood drones | `audio-ambience` |
 
-All five chunks load on the first interaction, never at boot.
+All eight chunks load on the first interaction, never at boot.
 `window.__birdSquadAudio()` reports `events`, `ambienceBed` and
 `music.layers`, `music.tier`, `music.formation` and `music.ducks` for tests.
 
@@ -147,6 +150,8 @@ All five chunks load on the first interaction, never at boot.
 
 - `src/game/audio-events.test.ts`: pitch ladder, impact scaling, layer
   selection, ducking, bed selection, call shapes, cue budget.
+- `src/game/audio-scores.test.ts`: whole bars, known chords and instruments, and
+  that each instrument is in tune.
 - `src/game/audio-synthesis.test.ts`: node counts, durations and envelope
   peaks against a fake AudioContext.
 - `tests/audio-events.spec.ts`: the hooks, lazy chunks and state in real

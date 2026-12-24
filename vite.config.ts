@@ -119,6 +119,8 @@ export default defineConfig(({ command }) => ({
           if (moduleId.endsWith('/src/game/audio-events.ts')) return 'audio-events';
           if (moduleId.endsWith('/src/game/audio-voices.ts') || moduleId.endsWith('/src/game/audio-cue-budget.ts')) return 'audio-voices';
           if (moduleId.endsWith('/src/game/audio-ambience.ts')) return 'audio-ambience';
+          if (moduleId.endsWith('/src/game/audio-scores.ts')) return 'audio-scores';
+          if (moduleId.endsWith('/src/game/audio-space.ts')) return 'audio-space';
           // Daily Flight, run recap and the Collection ceremony: asked for by the title after it has drawn.
           if (moduleId.includes('/src/game/engagement/')) return 'engagement';
           // Shared by setup, the Collection and the engagement scenes; owned by none of them.

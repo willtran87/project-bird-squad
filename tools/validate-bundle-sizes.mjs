@@ -43,6 +43,10 @@ const budgets = [
   { label: 'optional market and card picker', pattern: /^route-secondary-presentation-.*\.js$/, maxKb: 23, hard: true },
   { label: 'interaction rules', pattern: /^interaction-rules-.*\.js$/, maxKb: 12, hard: true },
   { label: 'adaptive music lazy module', pattern: /^adaptive-music-.*\.js$/, maxKb: 8, hard: true },
+  // What the music plays and with what: district and boss scores (4.8 KB), modelled instruments (4.0 KB), room reverb (1.7 KB).
+  { label: 'music scores lazy module', pattern: /^audio-scores-.*\.js$/, maxKb: 5.5, hard: true },
+  { label: 'music instruments lazy module', pattern: /^audio-instruments-.*\.js$/, maxKb: 5, hard: true },
+  { label: 'music room reverb lazy module', pattern: /^audio-space-.*\.js$/, maxKb: 2.5, hard: true },
   { label: 'synthesized SFX lazy module', pattern: /^audio-sfx-.*\.js$/, maxKb: 8, hard: true },
   // Typed audio events: pure rules, material/bird/impact/stinger voices, district beds and mood drones. All lazy.
   { label: 'audio event rules lazy module', pattern: /^audio-events-.*\.js$/, maxKb: 5, hard: true },

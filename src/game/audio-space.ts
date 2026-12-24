@@ -41,12 +41,14 @@ export function fillImpulse(channels: Float32Array[], sampleRate: number, space:
   const pre = Math.floor(space.preDelayS * sampleRate);
   channels.forEach((data, channel) => {
     let low = 0;
+    let decay = 1;
+    const fall = Math.pow(10, -3 / (space.seconds * sampleRate));
     for (let index = pre; index < data.length; index += 1) {
       const t = (index - pre) / sampleRate;
-      const decay = Math.pow(10, (-3 * t) / space.seconds);
       // A one-pole low-pass that closes as the tail decays.
       low += (rand() - low) * (1 - 0.9 * space.damping * Math.min(1, t / space.seconds));
       data[index] = decay * (low + (space.ring ? 0.12 * Math.sin(6.2832 * space.ring * t + channel) : 0));
+      decay *= fall;
     }
     for (const [at, gain] of space.taps) {
       const index = pre + Math.floor((at + channel * 0.0037) * sampleRate);

@@ -266,7 +266,9 @@ export class AdaptiveMusicSequencer {
         }
         // A new district, theme or phase takes over at the bar line.
         if (this.step % 8 === 0) this.score = this.pickScore();
-        for (const note of planStep(this.score, this.step, this.plan.layers)) this.play(note, this.score.stepMs / 1000);
+        const notesAt = (step: number) => planStep(this.score, step % 32, this.plan.layers);
+        for (const note of notesAt(this.step)) this.play(note, this.score.stepMs / 1000);
+        this.bank?.prepare(Array.from({ length: 31 }, (_, ahead) => notesAt(this.step + ahead + 1)).flat());
         this.pulses += 1;
       }
       this.step = (this.step + 1) % 32;
@@ -275,7 +277,7 @@ export class AdaptiveMusicSequencer {
     this.timer = window.setTimeout(pulse, 140);
   }
 
-  /** A planned note through the instrument bank, or an oscillator stand-in while the bank loads. */
+  /** A planned note through the instrument bank, or an oscillator stand-in until the bank or that note is ready. */
   private play(note: PlannedNote, stepS: number) {
     const ctx = this.ctx;
     const out = this.stem(note.role);
@@ -285,8 +287,8 @@ export class AdaptiveMusicSequencer {
     const { voice } = note;
     if (isOscillator(voice)) {
       this.tone(noteHz(note.midi), duration, voice, note.gain * 0.6, note.role === 'harmony' ? this.score.padFilter : 2400, note.pan, at, out);
-    } else if (this.bank) {
-      this.bank.play(out, voice, note.midi, at, duration, note.gain, note.pan);
+    } else if (this.bank?.play(out, voice, note.midi, at, duration, note.gain, note.pan)) {
+      return;
     } else if (voice === 'brush' || voice === 'shaker') {
       this.hat(note.gain * 0.5, at, out);
     } else if (voice !== 'kick' && voice !== 'tom') {

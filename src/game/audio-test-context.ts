@@ -32,6 +32,7 @@ export class FakeNode {
   gain = new FakeParam(1);
   Q = new FakeParam(1);
   pan = new FakeParam(0);
+  playbackRate = new FakeParam(1);
   type = '';
   loop = false;
   buffer?: { length: number; sampleRate: number };

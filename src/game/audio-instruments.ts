@@ -97,8 +97,19 @@ export function renderInstrument(id: InstrumentId, root: number, rate = RENDER_R
       phase += (TAU * hz * (1 + (horn ? 0.0035 : 0.005) * Math.sin(TAU * 5.3 * t) * Math.min(1, t / 0.45))) / rate;
       // A horn opens up as it swells; the bowed string stays mid-bright.
       const bright = 1.4 + (horn ? 5 : 3.5) * swell;
+      // Sum of sin(k * phase) * exp(-k / bright) / k. Each partial follows from the last two, which
+      // costs three maths calls a sample in place of two per partial.
+      const fade = Math.exp(-1 / bright);
+      const turn = 2 * Math.cos(phase);
       let sum = 0;
-      for (let k = 1; k <= partials; k += 1) sum += (Math.sin(k * phase) * Math.exp(-k / bright)) / k;
+      let before = 0;
+      let partial = Math.sin(phase);
+      for (let k = 1, weight = fade; k <= partials; k += 1, weight *= fade) {
+        sum += (partial * weight) / k;
+        const after = turn * partial - before;
+        before = partial;
+        partial = after;
+      }
       data[i] = swell * swell * Math.min(1, (n - i) / (rate * 0.12)) * (sum + (horn ? 0 : 0.03 * noise()));
     }
   } else if (id === 'kick' || id === 'tom') {
@@ -133,6 +144,8 @@ export function renderInstrument(id: InstrumentId, root: number, rate = RENDER_R
 export class InstrumentBank {
   private cache = new Map<string, { buffer: AudioBuffer; hz: number }>();
   renders = 0;
+  /** Rendering blocks the game, so each step may render one new root; see `prepare`. */
+  private rendered = false;
 
   constructor(readonly ctx: AudioContext, readonly limit = 32) {}
 
@@ -140,11 +153,22 @@ export class InstrumentBank {
     return this.cache.size;
   }
 
+  /** Ends a step: if none of its notes needed a new root, renders the first one `upcoming` will need. */
+  prepare(upcoming: ReadonlyArray<{ voice: string; midi: number }>) {
+    const next = upcoming.find(({ voice, midi }) => voice in INSTRUMENT_SECONDS
+      && !this.cache.has(voice + sampleRoot(voice as InstrumentId, midi)));
+    if (next) this.sample(next.voice as InstrumentId, next.midi);
+    this.rendered = false;
+  }
+
+  /** Undefined when the root is not rendered yet and this step has already rendered one. */
   sample(id: InstrumentId, midi: number) {
     const key = id + sampleRoot(id, midi);
     let entry = this.cache.get(key);
     if (entry) this.cache.delete(key);
     else {
+      if (this.rendered) return undefined;
+      this.rendered = true;
       const { data, hz } = renderInstrument(id, sampleRoot(id, midi));
       const buffer = this.ctx.createBuffer(1, data.length, RENDER_RATE);
       buffer.getChannelData(0).set(data);
@@ -156,10 +180,12 @@ export class InstrumentBank {
     return { buffer: entry.buffer, rate: midiHz(midi) / entry.hz };
   }
 
-  /** One note into `out` at `at`, cut with a short release at `durationS` or where the sample ends. */
+  /** One note into `out` at `at`, cut with a short release at `durationS` or where the sample ends. False if it has no sample yet. */
   play(out: AudioNode, id: InstrumentId, midi: number, at: number, durationS: number, level: number, pan = 0) {
     const { ctx } = this;
-    const { buffer, rate } = this.sample(id, midi);
+    const sample = this.sample(id, midi);
+    if (!sample) return false;
+    const { buffer, rate } = sample;
     const source = ctx.createBufferSource();
     const gain = ctx.createGain();
     const panner = pan && typeof ctx.createStereoPanner === 'function' ? ctx.createStereoPanner() : undefined;
@@ -179,6 +205,7 @@ export class InstrumentBank {
     source.start(at);
     source.stop(at + length + 0.02);
     source.onended = () => { source.disconnect(); gain.disconnect(); panner?.disconnect(); };
+    return true;
   }
 }
 
