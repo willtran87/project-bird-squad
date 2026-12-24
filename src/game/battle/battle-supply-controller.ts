@@ -20,6 +20,7 @@ import { parseEffect, parseEffectValue } from '../effects/effect-parser';
 import Phaser from 'phaser';
 import { burst } from '../fx';
 import { cleanseFlockDebuffs } from '../enemy-damage';
+import { activeFamilyTier } from '../waymark-sets';
 import type { BattleScene } from '../../scenes/battle-scene';
 
 export function supplyFeedbackSummary(scene: BattleScene, supply: RuntimeSupply, repeats = 1) {
@@ -268,9 +269,7 @@ export function resolveSupplyEffectsInteractive(scene: BattleScene, effects: str
 export function checkSupplyCondition(scene: BattleScene, condition: string) {
   const visitedType = /^visitedNodeType\(([a-zA-Z0-9_]+)\)$/.exec(condition);
   if (visitedType) {
-    if (scene.completedRouteNodeIds.length > 0 && (scene.relicImpact?.activeFamilyTier(scene.routeMarks, 'route', scene.flyway?.capstone) ?? 0) >= 2) {
-      return true;
-    }
+    if (activeFamilyTier(scene.routeMarks, 'route', scene.flyway?.capstone) >= 2) return true; // Tempo set
     const wantedType = visitedType[1];
     return currentMap().nodes.some((node) =>
       node.type === wantedType && scene.completedRouteNodeIds.includes(node.id)

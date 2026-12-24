@@ -76,7 +76,7 @@ export default defineConfig(({ command }) => ({
           // importers depend on these leaves, not on the whole scene chunk.
           if (
             moduleId.endsWith('/src/game/shared/fx-textures.ts')
-            || /\/src\/game\/(combat-rules|enemy-damage|enemy-intent|haptics|haptic-dispatch|molt-power|decision-brief|signature-capstones)\.ts$/.test(moduleId)
+            || /\/src\/game\/(combat-rules|enemy-damage|enemy-intent|haptics|haptic-dispatch|molt-power|decision-brief|signature-capstones|waymark-sets)\.ts$/.test(moduleId)
           ) return 'battle-rules';
           // Combat domain controllers extracted from BattleScene (A36). Static
           // imports of the scene, so they arrive with it, but each is measured

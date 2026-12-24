@@ -10,6 +10,7 @@ import { type RewardCheckpoint, cloneRewardCheckpoint } from '../game/reward-che
 import { observeChoiceInput, bindChoiceHint } from '../game/choice-input-hints';
 import { practiceStartingDeck, beginPracticeSession } from '../game/practice-session';
 import { capstoneMarks } from '../game/signature-capstones';
+import { projectSetBonuses, setBonuses } from '../game/waymark-sets';
 import { signatureVictory } from '../game/signature-fights';
 import { orderTeachingHand } from '../game/guided-opening';
 import { combatRandom, type TurnCheckpoint, restoreTurn, captureTurn, finishPracticeTurn } from '../game/turn-practice';
@@ -859,7 +860,7 @@ export class BattleScene extends Phaser.Scene implements FlywaySceneHost, Battle
 
   fireOncePerTurnMark(mark: RuntimeRouteMark) { return markTracker.fireOncePerTurnMark(this, mark); }
 
-  private checkNthCardMarks() { return markTracker.checkNthCardMarks(this); }
+  private checkNthCardMarks(targetId?: string) { return markTracker.checkNthCardMarks(this, targetId); }
 
   private checkRoostRestraintMarks(cardsHeldAtRoost: number, wingbeatAtRoost: number, cardsPlayedAtRoost: number) { return markTracker.checkRoostRestraintMarks(this, cardsHeldAtRoost, wingbeatAtRoost, cardsPlayedAtRoost); }
 
@@ -4644,6 +4645,8 @@ private playBattleIntro(onComplete?: () => void) {
         bossPhaseBreak: undefined
       };
     }
+    const coverGain = (amount: number) => flywayCoverGain(this.flyway, amount);
+    const sets = (moment: 'enterMolt' | 'thirdCard') => setBonuses(moment, this.routeMarks, this.flyway.capstone);
     return this.combatPreviewModule.simulateCombatCardOutcome({
       card,
       enemyId,
@@ -4656,7 +4659,8 @@ private playBattleIntro(onComplete?: () => void) {
       moltEntryEnergy: this.flyway.relic === 'storm-pin' ? 1 : 0,
       moltEntryEffects: capstoneMarks(this.flyway.capstone).filter(m => m.trigger === 'onEnterMolt' && !this.markFiredThisCombat.has(m.id)).flatMap(routeMarkEffects),
       afterCardEffects: capstoneMarks(this.flyway.capstone).filter(m => m.trigger === 'onNthCardThisTurn(3)' && this.cardsPlayedThisTurn === 2 && !this.markFiredThisCombat.has(m.id)).flatMap(routeMarkEffects),
-      rawCoverGain: amount => flywayCoverGain(this.flyway, amount),
+      onMoltEntry: context => projectSetBonuses(sets('enterMolt'), context, card, enemyId, this.flock.flowMax, coverGain),
+      rawCoverGain: coverGain,
       cost: this.effectiveCost(card),
       pendingNestCoverBonus: this.pendingNestCoverBonus,
       nextTurnDraw: this.nextTurnDrawBonus,
@@ -4680,6 +4684,7 @@ private playBattleIntro(onComplete?: () => void) {
         if (combo?.effect === 'damage') context.damageEnemy(enemyId, 2, combo.name, card);
         if (combo?.effect === 'cover') context.gainBlock(3, combo.name, card);
         if (combo?.effect === 'resonance') context.gainResonance(1);
+        if (this.cardsPlayedThisTurn === 2) projectSetBonuses(sets('thirdCard'), context, card, enemyId, this.flock.flowMax, coverGain);
         for (const enemy of context.livingEnemies()) if (!enemy.flywayBreakUsed && bossDisruption(enemy, activeMapIndex)?.met && moveDealsDamage(currentMove(enemy))) enemy.flywayBroken = true;
       }
     });
@@ -5889,7 +5894,7 @@ private playBattleIntro(onComplete?: () => void) {
     }
     this.events.emit('flyway-card', playedCard, enemyId);
     this.playedCardIdsThisCombat.add(playedCard.id);
-    this.checkNthCardMarks(); // rooftop_shortcut-style Waymarks that trigger on the Nth card
+    this.checkNthCardMarks(enemyId); // the Suit set and rooftop_shortcut-style Waymarks that trigger on the Nth card
     this.updateFlywayBossBreaks();
 
     // (Molt is now a whole-turn transform stance - it no longer breaks on the

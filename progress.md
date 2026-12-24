@@ -15,8 +15,13 @@ Original prompt: make it happen, can you wire the found artifacts in an appropri
   six can use it.
 - GitHub's Linux browsers render text up to 1px taller per line, which hid card
   rules and crowded Run HUD labels. Those layouts now use fixed line heights.
-- Open: several Waymark set bonuses are shown to players but not applied (table
-  in the run spec).
+- Waymark set bonuses now do what their tooltips say (they were mostly shown but
+  not applied), and card previews include them. Tempo 4 draws a card, as written,
+  instead of its hidden extra Wingbeat. Battle-reward salvage pays by rarity.
+  Rules: `src/game/waymark-sets.ts`. Measured effect:
+  `docs/game/balance-scaling-plan.md`. Open: Boss Prep has only two Waymarks, so
+  its 4 bonus cannot be reached.
+- Retrying a lost turn in practice no longer repeats start-of-fight Waymarks.
 - Firefox hung on GitHub because it has no WebGL there. The canvas renderer throws
   on a negative arc radius, which ends the game loop; the Cover dome drew one if
   the clock paused as it opened. `tests/canvas-renderer.spec.ts` covers a fight

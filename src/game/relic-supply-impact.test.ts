@@ -5,7 +5,6 @@ vi.mock('phaser', () => ({
 import {
   GILD_TRIGGER_THRESHOLD,
   activeFamilyTier,
-  applySetResonanceCombatMods,
   computeFamilyResonance,
   consumeTemperedOrCanteenSupply,
   formatWaymarkStatsSummary,
@@ -94,7 +93,7 @@ describe('relic-supply-impact engine', () => {
     expect(mvp?.triggers).toBe(GILD_TRIGGER_THRESHOLD);
   });
 
-  it('computes 2-piece and 4-piece Waymark Family Resonance and combat mods', () => {
+  it('computes 2-piece and 4-piece Waymark Family Resonance', () => {
     const safetyMarks = [...alphaRouteMarkLibrary.values()]
       .filter((m) => m.family === 'safety')
       .slice(0, 4)
@@ -107,12 +106,6 @@ describe('relic-supply-impact engine', () => {
     const res = computeFamilyResonance(safetyMarks);
     expect(res[0]?.tier).toBe(4);
     expect(res[0]?.bonusSummary).toContain('4pc Shelter');
-
-    const modded = applySetResonanceCombatMods(
-      { routeMarks: safetyMarks, nextCombat: undefined as { openSkyGuard?: number } | undefined },
-      'street',
-    );
-    expect(modded.nextCombat?.openSkyGuard).toBe(1);
   });
 
   it('tempers packed Supplies into Supply+, appends category riders, and retains 2-sip canteens once', () => {

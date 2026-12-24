@@ -58,6 +58,20 @@ node tools\simulate-combat.mjs --run --policy=tactical --leader=talon --seeds=60
 
 The tactical policy looks one card ahead and stands in for a player who reads Tells. The naive policy is a floor, not a typical player. Neither uses Waymarks, Supplies or district conditions, so compare runs with each other rather than reading them as live win rates.
 
+`--set=family:2` or `--set=family:4` adds one Waymark set bonus, and `--set-from=3` starts it in district 3. Whole-run wins for the tactical policy, 200 runs each (about 3 points of noise), December 2026:
+
+| Ascension 6, all Leaders | From district 3 | From the first fight |
+| --- | ---: | ---: |
+| No set | 61% | 61% |
+| Shelter 2 / 4 | 64% / 68% | 68% / 72% |
+| Molt 2 / 4 | 67% / 71% | 71% / 79% |
+| Suit 2 / 4 | 67% / 69% | 71% / 82% |
+| Economy 2 / 4 (150 Scrap held) | 66% / 69% | 67% / 71% |
+| Tempo 4 | 64% | 69% |
+| Boss Prep 2 | 66% | 64% |
+
+At Ascension 0 the same policy wins 92% with no set and 88% to 97% with one. The first-fight column is a ceiling: the economy simulator averages 1 Waymark by the end of district 1, 3 by district 2, and 5 by district 3.
+
 ## Route Scaling
 
 Generated routes should obey these constraints:

@@ -575,7 +575,11 @@ Two shared modules sit outside that folder:
   Live combat, forecasts, and `tools/simulate-combat.mjs` all read it, so the
   simulator measures the numbers players face. See
   `docs/game/balance-scaling-plan.md`.
-- `src/game/relic-supply-impact.ts` owns Waymark gilding, sets, and salvage,
+- `src/game/waymark-sets.ts` owns the Waymark family set bonuses. Combat applies
+  them from `battle-mark-tracker.ts`, card previews project them, and the
+  simulator reads the same file, so keep it free of Phaser. The tooltip wording is
+  in `relic-supply-impact.ts` and must match.
+- `src/game/relic-supply-impact.ts` owns Waymark gilding and salvage,
   Supply tempering, and their readouts. Its per-run record is stored apart from
   the active run, under `birdsquad.relicImpactRun`. `BattleScene`'s damage
   forecast repeats the gilded bonus, so change both together.

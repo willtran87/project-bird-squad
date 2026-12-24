@@ -28,6 +28,7 @@ import { pulseHaptic } from './haptics';
 import { birdAudio } from './shared/bird-audio-director';
 import { OVEREXTENSION_CARD_THRESHOLD, activeSeed, currentMove, isSnagCard, suitAccentColor } from './shared/runtime-bridge';
 import { routeMarkAccent, routeMarkEffects } from './shared/route-text';
+import { alphaRouteMarkLibrary } from './runtime-data';
 import type { RuntimeRouteMark, RuntimeSupply } from './types';
 import * as relicImpactModule from './relic-supply-impact';
 import {
@@ -147,13 +148,11 @@ export function dressCombatAura(scene: BattleScene) {
     let salvageScrap: number | undefined;
     if (replacedId) {
       const host = relicHost() as BattleRelicBeltHost & { runScrapEarned?: number };
-      const replaced = relicImpactModule.waymarkSalvageScrap;
-      const repDef = (scene as unknown as { ownedMarkDefs?: () => RuntimeRouteMark[] });
-      void repDef;
-      salvageScrap = replaced(undefined);
+      const replaced = alphaRouteMarkLibrary.get(replacedId);
+      salvageScrap = relicImpactModule.waymarkSalvageScrap(replaced);
       host.scrap = (host.scrap ?? 0) + salvageScrap;
       if (typeof host.runScrapEarned === 'number') host.runScrapEarned += salvageScrap;
-      replacedName = replacedId.replace(/_/g, ' ');
+      replacedName = replaced?.name ?? replacedId.replace(/_/g, ' ');
     }
     presentWaymarkDiscoveryBanner(scene, mark, { replacedName, salvageScrap });
   };

@@ -2394,7 +2394,7 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
       return;
     }
     if (currentCombatNodeIds().has(routeNodeId)) {
-      this.scene.start('BattleScene', { routeNodeId, runState: this.prepareCombatRunState(node?.type) });
+      this.scene.start('BattleScene', { routeNodeId, runState: cloneRunState(this.runState) });
       return;
     }
     if (node?.type === 'market') {
@@ -2500,9 +2500,8 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
     return total;
   }
 
-  private prepareCombatRunState(nodeType?: RouteNode['type']): RunState {
-    const next = cloneRunState(this.runState);
-    return this.relicImpact ? this.relicImpact.applySetResonanceCombatMods(next, nodeType) : next;
+  private waymarkSetTier(family: 'route' | 'economy') {
+    return this.relicImpact?.activeFamilyTier(this.runState.routeMarks, family, this.runState.flyway?.capstone) ?? 0;
   }
 
   private applyRouteMarkTrigger(trigger: string) {
@@ -2576,7 +2575,7 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
       this.runState.routeLog = this.runState.routeLog.slice(-8);
       this.nodeChoiceOpen = false;
       this.nodeChoiceNodeId = undefined;
-      this.scene.start('BattleScene', { routeNodeId: node.id, runState: this.prepareCombatRunState(node.type) });
+      this.scene.start('BattleScene', { routeNodeId: node.id, runState: cloneRunState(this.runState) });
       return;
     }
     // Preen/Remove defer to a card picker so the player chooses the card; other
@@ -3894,6 +3893,7 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
       grantCard: (selector) => this.grantCard(selector),
       preenFirstAvailableCard: () => this.preenFirstAvailableCard(),
       releaseFirstReleasable: (count) => this.releaseFirstReleasable(count),
+      suppliesPrimed: this.waymarkSetTier('route') >= 2,
       random: this.routeRewardRng(this.runState, salt),
       scaleRouteHeal: (n) => scaledRouteHeal(n, this.runState.difficulty),
     };
@@ -5210,7 +5210,7 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
   private createMarketWaymarkShelf(rng: () => number): MarketWaymarkListing[] {
     const picked = new Set<string>();
     const listings: MarketWaymarkListing[] = [];
-    const econDiscount = (this.relicImpact?.activeFamilyTier(this.runState.routeMarks, 'economy', this.runState.flyway?.capstone) ?? 0) >= 2 ? 0.85 : 1;
+    const econDiscount = this.waymarkSetTier('economy') >= 2 ? 0.85 : 1;
     for (const slot of alphaMarketConfig.routeMarkSlots) {
       const pool = MARKET_ROUTE_MARK_IDS
         .filter((id) => !this.hasRouteMark(id) && !picked.has(id))

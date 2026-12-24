@@ -16,6 +16,7 @@ import type { CombatResultSummary, NextCombatMods, RunState, RunSummary } from '
 import type { RouteNode } from '../types';
 import { combatScrapReward, routeMarkEffects } from '../shared/route-text';
 import { parseEffect, parseEffectValue } from '../effects/effect-parser';
+import { setVictoryScrap } from '../waymark-sets';
 import { totalContributions } from '../card-contributions';
 import { animationPacePreference, combatPacePreference } from '../shared/preferences';
 import { firstFlightGuideState } from '../first-flight-guide';
@@ -286,11 +287,13 @@ export function applyCombatEconomyRewards(scene: BattleScene) {
   const objective = scene.encounterObjectiveStatus();
   const objectiveBonus = objective?.status === 'complete' ? objective.bonusScrap : 0;
   const signatureBonus = scene.signatureWin()?.bonus ?? 0;
-  scene.combatScrapAwarded = scrapReward + streetBonus + objectiveBonus + signatureBonus - overextensionTax;
+  const setBonus = setVictoryScrap(scene.routeMarks, scene.flyway.capstone);
+  scene.combatScrapAwarded = scrapReward + streetBonus + objectiveBonus + signatureBonus + setBonus - overextensionTax;
   scene.scrap += scene.combatScrapAwarded;
   scene.runScrapEarned += Math.max(0, scene.combatScrapAwarded);
   scene.combatEconomyAwarded = true;
   scene.logEvent(`Recovered +${scene.combatScrapAwarded} Scrap.`);
+  if (setBonus) scene.logEvent(`Economy set: +${setBonus} bonus Scrap.`);
   if (signatureBonus) scene.logEvent(`Both defenders defeated: +${signatureBonus} bonus Scrap.`);
   if (objective) scene.logEvent(objectiveBonus > 0
     ? `${objective.title} complete: +${objectiveBonus} bonus Scrap.`

@@ -20,8 +20,8 @@
 // Leader Flow identity and signature passives apply to both policies; only the
 // tactical player uses the once-per-fight Leader Call.
 //
-// Known simplifications (keep in mind when reading results): no Waymarks,
-// Supplies, district conditions or relics; snags are
+// Known simplifications (keep in mind when reading results): no Supplies,
+// district conditions or relics, and no Waymarks beyond the --set bonus; snags are
 // added as real cards but held-at-Roost penalties are skipped; every fight
 // starts at full Cohesion. Results are relative pressure signals, not exact
 // win rates.
@@ -30,6 +30,10 @@
 //        [--leader=fledgling|all] [--rarity=common,uncommon,rare,legendary]
 //        [--policy=naive|tactical] [--map=1..4] [--by-encounter]
 //        [--deck=id,id,...]  starter variation for the chosen --leader
+//        [--set=family:2|4]  hold one Waymark family set (safety, molt, suit,
+//                 economy, route, bossPrep): its bonus only, not the Waymarks' own effects
+//        [--set-from=1..4]  first district that has the set (default 1)
+//        [--scrap=150]  Scrap held at each fight, for the Economy set
 //        [--run]  whole four-district runs with carried Cohesion instead: each
 //                 district is the average authored path (three streets, half a
 //                 rival, one Basin, one Preen) and then its boss.
@@ -66,6 +70,7 @@ const bundle = buildSync({
       "export { flockHandTarget } from './src/game/hand-size';",
       "export { selectPatternMoveId } from './src/game/enemy-pattern';",
       "export { flockLeaders } from './src/game/leaders';",
+      "export { setBonuses } from './src/game/waymark-sets';",
       "export { SURGE_STAT_BONUS, encounterKind, encounterScale, packOpeningIntent, scaledEnemyHealth } from './src/game/shared/encounter-scaling';",
     ].join('\n'),
     resolveDir: root,
@@ -89,6 +94,12 @@ const rarityWeights = args.has('rarity')
 
 // --- Data ---------------------------------------------------------------------
 const readJson = (relativePath) => JSON.parse(fs.readFileSync(path.join(root, relativePath), 'utf8'));
+const [setFamily, setCount] = (args.get('set') ?? '').split(':');
+const setMarks = setFamily ? readJson('data/game/alpha-route-marks.json').routeMarks
+  .filter((mark) => mark.family === setFamily).slice(0, Number(setCount)).map((mark) => mark.id) : [];
+if (setFamily && (!['2', '4'].includes(setCount) || setMarks.length !== Number(setCount))) throw new Error(`No ${setCount}-Waymark set for ${setFamily}`);
+const setFrom = Number(args.get('set-from') ?? 1);
+const heldScrap = Number(args.get('scrap') ?? 150);
 const cardsData = readJson('data/game/alpha-cards.json');
 const cardById = new Map(cardsData.cards.map((card) => [card.id, card]));
 const balance = readJson('data/game/balance-config.json');
@@ -343,6 +354,19 @@ function simulateFight(encounter, mapIndex, enemyById, deckCards, liveRng, mods,
     }
   };
   const living = () => enemies.filter((enemy) => enemy.hp > 0);
+  const nodeType = encounter.band === 'boss' ? 'boss' : encounter.nodeType;
+  const applySets = (moment) => {
+    if (!setMarks.length || mapIndex + 1 < setFrom || !living().length) return;
+    for (const bonus of rt.setBonuses(moment, setMarks, undefined, { nodeType, scrap: heldScrap })) {
+      flock.block += bonus.cover ?? 0;
+      flock.flow = Math.min(flock.flowMax, flock.flow + (bonus.flow ?? 0));
+      flock.openSkyGuard += bonus.skyGuard ?? 0;
+      energy += bonus.wingbeats ?? 0;
+      resonance = Math.min(5, resonance + (bonus.resonance ?? 0));
+      if (bonus.draw) drawCards(bonus.draw);
+      if (bonus.damage) context.damageEnemy((target() ?? living()[0]).id, bonus.damage, bonus.name);
+    }
+  };
   let chosenTarget;
   const target = () => (chosenTarget?.hp > 0 ? chosenTarget : living()[0]);
   const healFlock = (value, overflowToCover = false) => {
@@ -488,7 +512,11 @@ function simulateFight(encounter, mapIndex, enemyById, deckCards, liveRng, mods,
       if (leaderId === 'talon' && !signatureUsed) { signatureUsed = true; enemy.hp = Math.max(0, enemy.hp - 2); }
     },
     removeEnemyCover: (_source, enemy, value) => { enemy.block = Math.max(0, enemy.block - value); },
-    enterMolt: () => { flock.molt = true; flock.exposed = false; flock.exposedTurns = 0; },
+    enterMolt: () => {
+      const entering = !flock.molt;
+      flock.molt = true; flock.exposed = false; flock.exposedTurns = 0;
+      if (entering) applySets('enterMolt');
+    },
     gainOpenSkyGuard: (value) => { flock.openSkyGuard += value; },
     returnDiscardToHand: (_filter, drawAfter) => {
       const returned = discardPile.pop();
@@ -601,6 +629,7 @@ function simulateFight(encounter, mapIndex, enemyById, deckCards, liveRng, mods,
       // Four-Suit Rally: the first card of each suit adds Flow.
       if (leaderId === 'fledgling' && combat.suits.length > suitsBefore) flock.flow = Math.min(flock.flowMax, flock.flow + 1);
     }
+    if (played === 3) applySets('thirdCard');
     playedIdsThisCombat.add(card.id);
     if (!state.exhaustSelf) (state.returnSelfToDraw ? drawPile : discardPile).push(card);
   };
@@ -712,11 +741,14 @@ function simulateFight(encounter, mapIndex, enemyById, deckCards, liveRng, mods,
   };
 
   const MAX_TURNS = 25;
+  // Two free cards can fetch each other forever; a player would stop.
+  const MAX_PLAYS = 60;
   startTurn();
+  applySets('combatStart');
   while (turn <= MAX_TURNS) {
     if (policy === 'tactical') {
       callLeader();
-      for (let pick = tacticalChoice(); pick && living().length && flock.hp > 0; pick = living().length ? tacticalChoice() : undefined) {
+      for (let pick = tacticalChoice(); pick && played < MAX_PLAYS && living().length && flock.hp > 0; pick = living().length ? tacticalChoice() : undefined) {
         chosenTarget = pick.enemy;
         playCard(pick.card);
         chosenTarget = undefined;
@@ -724,7 +756,7 @@ function simulateFight(encounter, mapIndex, enemyById, deckCards, liveRng, mods,
       }
     } else {
       // Naive policy: always the leftmost affordable card.
-      for (let card = hand.find(playable); card && living().length && flock.hp > 0; card = hand.find(playable)) playCard(card);
+      for (let card = hand.find(playable); card && played < MAX_PLAYS && living().length && flock.hp > 0; card = hand.find(playable)) playCard(card);
     }
     if (!living().length || flock.hp <= 0) break;
     roostHeld = hand.length;

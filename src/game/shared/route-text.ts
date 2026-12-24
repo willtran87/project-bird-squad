@@ -83,7 +83,7 @@ export function waymarkGlyph(mark: RuntimeRouteMark) {
 }
 
 
-export function routeMarkAccent(mark: RuntimeRouteMark) {
+export function routeMarkAccent(mark: Pick<RuntimeRouteMark, 'family'>) {
   switch (mark.family) {
     case 'safety': return 0x8fd6a0;
     case 'route': return 0x7ab8d6;

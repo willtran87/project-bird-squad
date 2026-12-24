@@ -13,6 +13,9 @@ import { UI_BOLD, UI_FIELD, UI_FONT, UI_GOLD } from './theme';
 import { FLOCK_FX_X, FLOCK_FX_Y, GAME_WIDTH } from './shared/layout-constants';
 import { MIN_SUPPORTED_TOUCH_TARGET } from './ui-tokens';
 import { capstoneMarks, type Capstone } from './signature-capstones';
+import { activeFamilyTier, familyCounts, setTier } from './waymark-sets';
+
+export { activeFamilyTier } from './waymark-sets';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. PERSISTENT RUN LEDGER & LIFETIME CODEX MASTERY STORE
@@ -384,6 +387,7 @@ export interface FamilyResonanceEntry {
   nextSummary?: string;
 }
 
+// What players read. The rules that must match are in waymark-sets.ts.
 const FAMILY_BONUSES: Record<RuntimeRouteMark['family'], { two: string; four: string; accent: number }> = {
   safety: {
     two: '2pc Shelter: Start combat with +4 Cover',
@@ -401,8 +405,8 @@ const FAMILY_BONUSES: Record<RuntimeRouteMark['family'], { two: string; four: st
     accent: 0xc9a6ff,
   },
   economy: {
-    two: '2pc Economy: -15% Market Waymark cost & +Cover per 40 Scrap',
-    four: '4pc Economy: +6 Scrap per victory & double Scrap-Cover',
+    two: '2pc Economy: -15% Market Waymark cost & +1 Cover per 40 Scrap',
+    four: '4pc Economy: +6 Scrap per victory & +2 Cover per 40 Scrap',
     accent: 0xe8c24a,
   },
   route: {
@@ -412,7 +416,7 @@ const FAMILY_BONUSES: Record<RuntimeRouteMark['family'], { two: string; four: st
   },
   bossPrep: {
     two: '2pc Boss: +6 Cover & +1 Resonance in Rival/Boss fights',
-    four: '4pc Boss: +12 Cover & +1 Wingbeat on Turn 1 vs Bosses',
+    four: '4pc Boss: +12 Cover, +1 Resonance & +1 Wingbeat in Rival/Boss fights',
     accent: 0xff6b57,
   },
 };
@@ -421,22 +425,11 @@ export function computeFamilyResonance(
   routeMarkIds: string[],
   capstone?: Capstone,
 ): FamilyResonanceEntry[] {
-  const counts = new Map<RuntimeRouteMark['family'], number>();
-  const allMarks: RuntimeRouteMark[] = [
-    ...capstoneMarks(capstone),
-    ...routeMarkIds.flatMap((id) => {
-      const m = alphaRouteMarkLibrary.get(id);
-      return m ? [m] : [];
-    }),
-  ];
-  for (const m of allMarks) {
-    counts.set(m.family, (counts.get(m.family) ?? 0) + 1);
-  }
   const out: FamilyResonanceEntry[] = [];
-  for (const [family, count] of counts.entries()) {
+  for (const [family, count] of familyCounts(routeMarkIds, capstone)) {
     const def = FAMILY_BONUSES[family];
     if (!def) continue;
-    const tier: 0 | 2 | 4 = count >= 4 ? 4 : count >= 2 ? 2 : 0;
+    const tier = setTier(count);
     out.push({
       family,
       label: routeMarkFamilyLabel(family),
@@ -448,11 +441,6 @@ export function computeFamilyResonance(
     });
   }
   return out.sort((a, b) => b.count - a.count);
-}
-
-export function activeFamilyTier(routeMarkIds: string[], family: RuntimeRouteMark['family'], capstone?: Capstone): 0 | 2 | 4 {
-  const found = computeFamilyResonance(routeMarkIds, capstone).find((r) => r.family === family);
-  return found?.tier ?? 0;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1469,27 +1457,6 @@ export function decorateWaymarkEntry<T extends { id: string; tileMeta: string }>
   const ft = activeFamilyTier(routeMarks, family, capstone);
   const mp = [gd ? '★ Gilded' : '', tr > 0 ? `${tr}×` : '', ft >= 2 ? `${ft}pc Set` : ''].filter(Boolean);
   return mp.length ? { ...base, tileMeta: mp.join(' · ') } : base;
-}
-
-export function applySetResonanceCombatMods<T extends { routeMarks: string[]; flyway?: { capstone?: Capstone }; nextCombat?: { wingbeatBonus?: number; openSkyGuard?: number; bossDamageShield?: number } }>(
-  next: T,
-  nodeType?: RouteNode['type'],
-): T {
-  const res = computeFamilyResonance(next.routeMarks, next.flyway?.capstone);
-  const tier = (fam: RuntimeRouteMark['family']) => res.find((r) => r.family === fam)?.tier ?? 0;
-  let wingbeatBonus = next.nextCombat?.wingbeatBonus ?? 0;
-  let openSkyGuard = next.nextCombat?.openSkyGuard ?? 0;
-  let bossDamageShield = next.nextCombat?.bossDamageShield ?? 0;
-  if (tier('safety') >= 4) openSkyGuard += 1;
-  if (tier('route') >= 4) wingbeatBonus += 1;
-  if (tier('bossPrep') >= 2 && (nodeType === 'boss' || nodeType === 'rival')) {
-    bossDamageShield += tier('bossPrep') >= 4 ? 12 : 6;
-    if (tier('bossPrep') >= 4) wingbeatBonus += 1;
-  }
-  if (wingbeatBonus || openSkyGuard || bossDamageShield) {
-    next.nextCombat = { ...next.nextCombat, wingbeatBonus, openSkyGuard, bossDamageShield };
-  }
-  return next;
 }
 
 export function handleRouteMarkTriggered(

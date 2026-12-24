@@ -8,12 +8,13 @@ import { activeSeed, currentCombatNodes } from '../shared/run-session';
 import { flywayCoverGain } from '../flyway-rules';
 import { alphaRouteMarkLibrary, alphaSupplyLibrary } from '../runtime-data';
 import { capstoneMarks } from '../signature-capstones';
+import { setBonuses, setBonusText, type SetMoment } from '../waymark-sets';
 import { parseEffect, parseEffectValue } from '../effects/effect-parser';
 import { birdAudio } from '../shared/bird-audio-director';
 import { FLOCK_FX_X, FLOCK_FX_Y } from '../shared/layout-constants';
 import { prefersReducedMotion } from '../shared/preferences';
 import type { RuntimeRouteMark } from '../types';
-import { routeMarkEffects, routeMarkEffectText, routeMarkFamilyLabel } from '../shared/route-text';
+import { routeMarkAccent, routeMarkEffects, routeMarkEffectText, routeMarkFamilyLabel } from '../shared/route-text';
 import { retainedInOriginalOrder, retainPriorityItems, roostRetainTriggerMatches } from '../effects/retain';
 import { OVEREXTENSION_CARD_THRESHOLD } from '../shared/gameplay-constants';
 import { loadWaymarkReviewModule, ownedWaymarkReviewEntry } from '../shared/lazy-modules';
@@ -212,11 +213,39 @@ export function markValue(scene: BattleScene, trigger: string, verb: string) {
 // combat from create() (after fxLayer exists), so cover/wingbeat marks land
 // on turn 1 and aren't wiped by the next turn's energy/block reset.
 export function applyCombatStartMarks(scene: BattleScene) {
+  // Practising a later turn restores that turn's board; the fight has already started.
+  if (scene.turn > 1) return;
   scene.markFiredThisCombat = new Set();
   scene.markFiredThisTurn = new Set();
   scene.markFirstOpenSkyConsumed = false;
   scene.cardsPlayedThisTurn = 0;
+  applySetBonuses(scene, 'combatStart');
   scene.applyMarkTrigger('combatStart');
+}
+
+/** Family set bonuses (waymark-sets.ts): at combat start, on entering Molt, and on the third card of every turn. */
+export function applySetBonuses(scene: BattleScene, moment: SetMoment, targetId = scene.selectedEnemyId) {
+  if (!scene.enemies.some(enemy => enemy.hp > 0)) return;
+  const nodeType = currentCombatNodes()[scene.currentRouteIndex]?.type;
+  for (const bonus of setBonuses(moment, scene.routeMarks, scene.flyway.capstone, { nodeType, scrap: scene.scrap })) {
+    const gain = (verb: string, value = 0) => { if (value) scene.resolveMarkEffect(`${verb}(${value})`, bonus.name); };
+    gain('gainCover', bonus.cover);
+    gain('gainOpenSkyGuard', bonus.skyGuard);
+    gain('gainWingbeat', bonus.wingbeats);
+    gain('gainResonance', bonus.resonance);
+    gain('draw', bonus.draw);
+    if (bonus.flow) {
+      const before = scene.flock.flow;
+      scene.flock.flow = Math.min(scene.flock.flowMax, before + bonus.flow);
+      scene.observeCardEffect('flow', scene.flock.flow - before);
+      scene.flowGainFx(scene.flock.flow - before);
+    }
+    const target = bonus.damage ? scene.enemies.find(enemy => enemy.id === targetId && enemy.hp > 0) ?? scene.enemies.find(enemy => enemy.hp > 0) : undefined;
+    if (target && bonus.damage) scene.damageEnemy(target.id, bonus.damage, bonus.name);
+    const summary = setBonusText(bonus);
+    scene.presentTriggerFeedback(bonus.name, summary, routeMarkAccent(bonus));
+    scene.logEvent(`${bonus.name}: ${summary}.`);
+  }
 }
 
 export function roostRestraintMarkMatches(scene: BattleScene, mark: RuntimeRouteMark, cardsHeld: number, wingbeat: number, cardsPlayed: number) {
@@ -283,7 +312,8 @@ export function fireOncePerTurnMark(scene: BattleScene, mark: RuntimeRouteMark) 
 
 // onNthCardThisTurn(N) marks: fire once per combat the first time the player
 // has played N cards in a single turn.
-export function checkNthCardMarks(scene: BattleScene) {
+export function checkNthCardMarks(scene: BattleScene, targetId?: string) {
+  if (scene.cardsPlayedThisTurn === 3) applySetBonuses(scene, 'thirdCard', targetId);
   for (const mark of scene.ownedMarkDefs()) {
     const nth = /^onNthCardThisTurn\((\d+)\)$/.exec(mark.trigger);
     if (!nth || scene.cardsPlayedThisTurn !== Number(nth[1]) || scene.markFiredThisCombat.has(mark.id)) continue;
@@ -310,6 +340,7 @@ export function checkSupplyUsedMarks(scene: BattleScene) {
 }
 
 export function checkEnterMoltMarks(scene: BattleScene) {
+  applySetBonuses(scene, 'enterMolt');
   for (const m of scene.ownedMarkDefs()) if (m.trigger === 'onEnterMolt') scene.fireOncePerCombatMark(m);
 }
 

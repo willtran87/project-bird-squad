@@ -341,33 +341,33 @@ Examples:
 
 ### Gilding, Sets, And Salvage
 
-The rules in this section live in `src/game/relic-supply-impact.ts`.
+Gilding and salvage live in `src/game/relic-supply-impact.ts`. Family sets live
+in `src/game/waymark-sets.ts`.
 
 **Gilding.** A Waymark that has triggered 4 times in a run turns gold. After
 that, every combat trigger also gives 2 Cover and 1 Flow. Completing a district
 contract gilds the first owned Waymark that is not gold yet. Capstones do not
 gild by triggering.
 
-**Salvage.** Replacing a Waymark pays Scrap. On the route the amount follows the
-old Waymark's rarity: 24 common, 38 uncommon, 55 rare, 75 boss. Replacing one
-from a battle reward always pays 25.
+**Salvage.** Replacing a Waymark pays Scrap by the old Waymark's rarity: 24
+common, 38 uncommon, 55 rare. It pays the same on the route and from a battle
+reward. Boss Waymarks do not count toward the limit, so they are never replaced.
 
 **Family sets.** Owning 2 or 4 Waymarks of one family gives a set bonus.
-Capstones count toward their family. The game's Waymark tooltips promise more
-than the rules deliver, so treat the last column as open work:
+Capstones count toward their family. The 4 bonus includes the 2 bonus.
 
-| Set | Works today | Shown to players but not applied |
+| Set | 2 Waymarks | 4 Waymarks |
 | --- | --- | --- |
-| Shelter (Safety) 2 | Nothing | 4 Cover at the start of combat |
-| Shelter (Safety) 4 | 1 Open Sky Guard | 8 Cover at the start of combat |
-| Molt 2 and 4 | Nothing | Flow, Cover, Wingbeat, and draw on entering Molt |
-| Suit 2 and 4 | Nothing | Cover, Flow, Resonance, and damage on the third card each turn |
-| Economy 2 | Market Waymarks cost 15% less | Cover for every 40 Scrap held |
-| Economy 4 | Same as 2 | 6 Scrap per victory and doubled Scrap Cover |
-| Tempo (Route) 2 | Supplies that need an earlier Stop type are ready after any one Stop | Nothing |
-| Tempo (Route) 4 | Also 1 extra Wingbeat on the opening turn | Draw 1 on the opening turn |
-| Boss Prep 2 | 6 Cover in boss fights | The same Cover against Rival Crews, and 1 Resonance |
-| Boss Prep 4 | 12 Cover in boss fights; 1 extra Wingbeat against bosses and Rival Crews | The same Cover against Rival Crews |
+| Shelter (Safety) | 4 Cover at the start of combat | 8 Cover and 1 Open Sky Guard instead |
+| Molt | Entering Molt gives 2 Flow and 3 Cover | Also 1 Wingbeat and draw 1 |
+| Suit | The third card each turn gives 2 Cover and 1 Flow | Also 1 Resonance and 4 damage to that card's target |
+| Economy | Market Waymarks cost 15% less; 1 Cover at the start of combat for every full 40 Scrap held | 2 Cover for every full 40 Scrap; 6 Scrap per victory |
+| Tempo (Route) | Supplies that need an earlier Stop type are always ready, in fights and on the route | Also draw 1 at the start of combat |
+| Boss Prep | 6 Cover and 1 Resonance at the start of Rival Crew and boss fights | 12 Cover, 1 Resonance, and 1 Wingbeat instead |
+
+Set Cover is a flat amount: Flow and flock stats do not change it. Card previews
+and the damage forecast include set bonuses. Boss Prep 4 cannot be reached yet,
+because the game has only two Boss Prep Waymarks and no Boss Prep capstone.
 
 ## Scrap And Markets
 
