@@ -19,23 +19,29 @@ const PRIMARY = new Set(['codex-card-title', 'codex-entry-title', 'codex-tab-lab
 
 test.afterEach(async ({ page }) => { await page.goto('about:blank'); });
 
-async function boot(page: Page, size = PHONE, path = './') {
+async function boot(page: Page, size = PHONE) {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.setViewportSize(size);
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto(path);
+  await page.goto('./');
   await page.waitForFunction(() => JSON.parse((window as any).render_game_to_text?.() ?? '{}').titleBoot?.ready);
   await page.waitForFunction(() => (window as any).__birdSquadCompactLens?.().active === true);
   await settle(page);
   return errors;
 }
 
-/** Wait until every lens has reached its frame (reduced motion snaps). */
+/** Wait until every lens has reached its frame (reduced motion snaps) and held
+ * it. The lens re-aims every 120 ms at most, so just after a menu opens or
+ * closes it still reports the old frame as settled and then jumps. */
 async function settle(page: Page) {
+  await page.evaluate(() => { (window as any).lensHeld = undefined; });
   await page.waitForFunction(() => {
-    const lens = (window as any).__birdSquadCompactLens?.();
-    return lens?.active && lens.scenes.length && lens.scenes.every((s: any) => s.settled);
+    const w = window as any, lens = w.__birdSquadCompactLens?.(), frame = w.__birdSquadGame.loop.frame;
+    if (!lens?.active || !lens.scenes.length || !lens.scenes.every((s: any) => s.settled)) { w.lensHeld = undefined; return false; }
+    const view = JSON.stringify(lens.scenes.map((s: any) => [s.key, s.frame, s.view]));
+    if (w.lensHeld?.view !== view) w.lensHeld = { view, since: performance.now(), frame };
+    return performance.now() - w.lensHeld.since > 180 && frame >= w.lensHeld.frame + 3;
   });
   await page.evaluate(() => new Promise(requestAnimationFrame));
 }
@@ -108,7 +114,7 @@ async function pointOf(page: Page, scene: string, sel: { name?: string; label?: 
   return page.evaluate(({ scene, sel }) => {
     const s = (window as any).__birdSquadGame.scene.getScene(scene), cam = s.cameras.main, view = cam.worldView;
     const walk = (l: any[]): any[] => l.flatMap(o => o.visible !== false && o.alpha !== 0 ? [o, ...walk(o.list ?? [])] : []);
-    const o = sel.card ? s.handCardRects.get(sel.card) : walk(s.children.list).find(o => o.input?.enabled && o.name === sel.name
+    const o = sel.card ? s.handCardRects.get(sel.card) : walk(s.children.list).find(o => o.input?.enabled && s.input._list.includes(o) && o.name === sel.name
       && (!sel.label || String(o.getData('fullLabel') ?? '').startsWith(sel.label)) && (!sel.enemyId || o.getData('enemyId') === sel.enemyId));
     if (!o) return null;
     const b = o.getBounds();
@@ -121,8 +127,9 @@ async function pointOf(page: Page, scene: string, sel: { name?: string; label?: 
 
 async function tapControl(page: Page, scene: string, sel: Parameters<typeof pointOf>[2]) {
   await settle(page);
-  const point = await pointOf(page, scene, sel);
-  expect(point, `${scene} ${JSON.stringify(sel)} is in view`).not.toBeNull();
+  // A control drawn this frame takes input from the next one.
+  let point: Awaited<ReturnType<typeof pointOf>> = null;
+  await expect.poll(async () => (point = await pointOf(page, scene, sel)), `${scene} ${JSON.stringify(sel)} is in view`).not.toBeNull();
   await page.touchscreen.tap(point!.x, point!.y);
 }
 
@@ -261,8 +268,7 @@ test.describe('phone landscape', () => {
 
   test('a short flight is played start to finish with touch taps at 844x390', async ({ page }) => {
     test.setTimeout(300_000);
-    // About one flight in six offers a Waymark before the card. This seed does not.
-    const errors = await boot(page, PHONE, './?flight=phone-flight');
+    const errors = await boot(page);
     // Title -> setup (first flight) -> start.
     await tapControl(page, 'MenuScene', { name: 'title-run-action', label: 'Start' });
     await page.waitForTimeout(300);
@@ -310,6 +316,13 @@ test.describe('phone landscape', () => {
       await page.waitForTimeout(250);
     }
     expect(played.length).toBeGreaterThan(2);
+    await page.waitForFunction(() => /^(card|waymark)Reward$/.test((window as any).__birdSquadGame.scene.getScene('BattleScene').mode), undefined, { timeout: 60_000 });
+    // Some flights offer a Waymark before the card: a tap takes the first one.
+    const waymarkEnds = Date.now() + 45_000;
+    while (Date.now() < waymarkEnds && await page.evaluate(() => (window as any).__birdSquadGame.scene.getScene('BattleScene').mode === 'waymarkReward')) {
+      if (await pointOf(page, 'BattleScene', { name: 'reward-waymark-hit' })) await tapControl(page, 'BattleScene', { name: 'reward-waymark-hit' });
+      await page.waitForTimeout(700);
+    }
     await page.waitForFunction(() => (window as any).__birdSquadGame.scene.getScene('BattleScene').mode === 'cardReward', undefined, { timeout: 60_000 });
     await page.waitForFunction(() => (window as any).__birdSquadGame.scene.getScene('BattleScene').root.getByName('reward-card-take-hit'));
     // Reward: the in-view Select, confirmed if it asks.
