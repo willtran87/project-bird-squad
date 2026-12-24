@@ -9,18 +9,18 @@ the design specs, not a replacement for them:
 - Visual and art pipeline rules: `docs/art/`
 - Runtime JSON contracts and validation: `data/game/`, `src/game/types.ts`,
   and `tools/validate-runtime-data.mjs`
-- Phaser scene implementation: `src/main.ts`
+- Phaser scene implementation: `src/scenes/`, registered by `src/main.ts`
 
 ## Current Snapshot
 
 | Area | Current shape |
 | --- | --- |
 | Runtime framework | Phaser 4 through Vite. |
-| Main scene file | `src/main.ts`, with helper modules under `src/game/`. |
+| Scene files | `src/main.ts` configures the game. Boot, Menu, Route and Battle scenes are in `src/scenes/`; Profile, Codex and Cold Open are in `src/game/`. |
 | Districts | 4 playable maps: Rooftop Blocks, Canal Markets, Signal Spires, High Roost. |
 | Runtime cards | 110 total: 100 playable cards plus 10 Snags. |
 | Starter / reward cards | 10 starter cards, 90 reward-pool cards. |
-| Enemies / encounters | 64 enemies, 80 encounters. Encounters can spawn up to 4 enemies. |
+| Enemies / encounters | 64 enemies, 86 encounters. Encounters can spawn up to 4 enemies. |
 | Signals / Supplies / Waymarks | 38 Signals, 31 Supplies, 58 Waymarks. |
 | Route maps | Authored district maps feed seeded generated maps per run. |
 | Persistence | Active run, account unlocks, and run summaries use `localStorage`. |
@@ -49,7 +49,7 @@ flowchart LR
     Meta["meta.ts / leaders.ts"]
   end
 
-  subgraph Phaser["src/main.ts Phaser scenes"]
+  subgraph Phaser["Phaser scenes"]
     Menu["MenuScene / ProfileScene"]
     Codex["CodexScene"]
     Route["RouteScene"]
@@ -147,7 +147,7 @@ flowchart TB
   Parser["effect-parser.ts<br/>parseEffect / parseEffectValue"]
   CardRunner["card-effect-runner.ts<br/>combat card verbs"]
   RouteRunner["route-effect-runner.ts<br/>route verbs"]
-  MainContext["src/main.ts context callbacks"]
+  MainContext["RouteScene / BattleScene<br/>context callbacks"]
   CombatState["Battle state<br/>flock, enemies, zones, logs"]
   RunState["RunState<br/>scrap, deck, supplies, Waymarks"]
   Validator["tools/validate-runtime-data.mjs"]
@@ -252,6 +252,11 @@ flowchart LR
   CacheCheck --> Validate
 ```
 
+Pull requests run the browser gate. Add the `full-ci` label to run the full
+regression, campaign, and Firefox and WebKit suites before merging. Tiers and
+times are in the root `README.md`; test conventions are in
+`docs/project/test-consolidation.md`.
+
 Use `npm run validate` after changes to cards, runtime data, art manifests,
 effect syntax, route systems, or mechanics docs. Use `npm run build` when code or
 asset loading changes, because the production split and deployment-cache
@@ -259,8 +264,13 @@ contract are part of the shipped runtime.
 
 ## Maintenance Notes
 
-- `src/main.ts` remains the largest maintenance risk. Prefer moving new generic
-  logic into `src/game/` modules when it has a clear data or rules boundary.
+- `src/scenes/battle-scene.ts` and `src/scenes/route-scene.ts` are the largest
+  maintenance risks. Prefer moving new generic logic into `src/game/` modules
+  when it has a clear data or rules boundary. See "Battle scene modules".
+- Never let layout depend on the measured height of text. The same font renders
+  up to 1px taller per line on Linux and at double pixel density, which can hide
+  a card's rules or make labels collide. Use a fixed line height, as
+  `fitHandFaceRules` and `CARD_TITLE_LINE` do in `battle/render-hand.ts`.
 - `data/game/alpha-cards.json` is now a broader runtime card file despite the
   historical `alpha` name. It includes the starter deck, reward pool, Legends,
   Crew, Aviary cards, the Molt signature card, and Snags.
@@ -313,6 +323,27 @@ contract are part of the shipped runtime.
 - Generated/source art belongs under `.generated/`; optimized runtime assets
   belong under `assets/runtime/` and should be referenced through manifests or
   Vite-managed imports.
+
+## Cold open
+
+`src/game/cold-open/` is the opening film, "Nobody answers": 13 shots in a lazy
+chunk that never touches run state.
+
+- `film.ts` holds the shot list, framing, and clock as pure data, so the edit
+  can be retimed and unit tested without a renderer. The `breath` shot holds
+  until the player calls.
+- `stage.ts` draws the layered pictures and light rings, `score.ts` plays the
+  sound through the game's own output so volume settings apply, and
+  `cold-open-scene.ts` handles input, captions, Skip, and Reduced Motion.
+- `coldOpenDue()` in `src/game/shared/lazy-modules.ts` decides when it plays:
+  once, for a browser with no saved progress. Shared-route links and automated
+  browsers skip it. `?coldOpen=1` always plays it, and Settings can replay it.
+  If the pictures cannot load within 10 seconds, the game carries on without it.
+- The pictures in `assets/runtime/cold-open/` and their positions in
+  `plates.json` are generated. Rebuild them with
+  `python tools/build-cold-open-frames.py [shot numbers]`; do not edit them by
+  hand. The script reads art masters in `.generated/`, which git ignores, so it
+  only runs on a machine that has them.
 
 ## Spectacle boundary
 
@@ -511,6 +542,43 @@ state and holds no input.
   scales glows; Animation Pace scales the life clock.
 - **Diagnostics:** `combatLife.debugState()` (running pieces, counts seen,
   combo, zoom, rolls, badges, ghost bars).
+
+### Combat choreography
+
+`src/game/battle/combat-choreo.ts` (lazy, pure rules in
+`combat-choreo-rules.ts`) sits on top of the actor stage and combat life. It adds
+pose trails, the boss Phase II awakening, suit finishers for big strikes, and
+reactive rooftop props. It listens to cues battle code already emits and never
+writes game state or layout. Reduced Motion keeps static marks only, Lean
+graphics drops particles and trails, and Flash Effects, Screen Shake, and
+Animation Pace apply as they do to combat life.
+
+### Battle scene modules
+
+`battle-scene.ts` keeps the combat state and delegates to modules in
+`src/game/battle/`. Each function takes the scene as its first argument, and the
+scene keeps a method of the same name, so callers do not change.
+
+| Module | Owns |
+| --- | --- |
+| `battle-boss-phases.ts` | Phase II transition and Flyway boss disruptions. |
+| `battle-encounter-objectives.ts` | Per-fight objectives, their status, and feedback. |
+| `battle-leader-call.ts` | Leader Call, Leader passives, and suit Keystone counts. |
+| `battle-mark-tracker.ts` | Waymark triggers, once-per-turn and once-per-combat limits, and pending modifiers from the route. |
+| `battle-reward-flow.ts` | Reward choices, claims, and skips after a fight. |
+| `battle-run-return.ts` | Scrap awards, contracts, reward checkpoints, and the run summary. |
+| `battle-supply-controller.ts` | Supply use, confirmation, and conditional effects. |
+
+Two shared modules sit outside that folder:
+
+- `src/game/shared/encounter-scaling.ts` owns enemy health and damage scaling.
+  Live combat, forecasts, and `tools/simulate-combat.mjs` all read it, so the
+  simulator measures the numbers players face. See
+  `docs/game/balance-scaling-plan.md`.
+- `src/game/relic-supply-impact.ts` owns Waymark gilding, sets, and salvage,
+  Supply tempering, and their readouts. Its per-run record is stored apart from
+  the active run, under `birdsquad.relicImpactRun`. `BattleScene`'s damage
+  forecast repeats the gilded bonus, so change both together.
 
 ## Flyway expansion boundary
 

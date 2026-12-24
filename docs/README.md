@@ -20,13 +20,18 @@ should be recorded.
 | Review the current fun, beauty, onboarding, pacing, and retention audit | `docs/game/game-experience-audit.md` |
 | Run and aggregate observed first-run sessions | `docs/game/playtest-runbook.md` |
 | Run final cross-browser, human, device, and assistive-technology release checks | `docs/game/release-evidence-runbook.md` |
+| Change sounds, music, ambience, or their loudness | `docs/game/audio-events.md` |
+| Tune difficulty or run the balance simulator | `docs/game/balance-scaling-plan.md` |
+| Change the opening film | `docs/project/runtime-architecture.md` (Cold open) |
+| Write, move, or debug browser tests | `docs/project/test-consolidation.md` |
 | Work on visual identity, card art, prompts, or style rules | `docs/art/art-bible.md` |
 | Add, replace, or audit route, battlefield, landmark, market, or map-node art | `docs/art/world-asset-contract.md` |
 | Plan future imagegen/chroma-key asset packs | `docs/art/imagegen-asset-roadmap.md` |
 | Generate or review enemy art | `docs/art/enemy-art-bible.md` |
 | Adapt external implementation patterns | `docs/game/spire-codex-adaptation-study.md` |
 | Review the visual spectacle and modern polish scope, status and evidence | `docs/game/visual-spectacle.md` |
-| Review historical decisions and handoff notes | `docs/project/progress.md` |
+| Review recent work and handoff notes | `progress.md` in the project root (newest first) |
+| Review June and July 2026 decisions and handoff notes | `docs/project/progress.md` |
 
 ## Canonical Design Sources
 
@@ -36,6 +41,8 @@ should be recorded.
 | `docs/game/core-gameplay-spec.md` | Combat loop, card contract, Flock Stats, effect syntax, rewards, Molt, Open Sky, and enemy Tells. | Route-map topology or node economy. |
 | `docs/game/run-design-spec.md` | Run structure, route maps, node types, Waymarks, Scrap, Markets, Signals, Supplies, Snags, Rival Crews, Basin/Nest rules, and bosses. | Alpha-only card lists and exact first-slice numbers. |
 | `docs/game/alpha-run-spec.md` | Map 1 Alpha scope, starter deck, reward pool, Alpha enemies, boss, Waymarks, supplies, Signals, Snags, market prices, and tuning targets. | Full-run final balance. |
+| `docs/game/audio-events.md` | Sound events, music and ambience behaviour, and loudness targets. | Combat rules or visual effects. |
+| `docs/game/balance-scaling-plan.md` | Difficulty scaling, measured win rates, and simulator commands. | Card, enemy, or route rules. |
 | `docs/art/art-bible.md` | Visual identity, suit aesthetics, prompt standards, card-art production rules, and runtime asset expectations. | Gameplay rules except where art needs them for context. |
 | `docs/art/world-asset-contract.md` | Canonical runtime world-art inventory, retired paths, and replacement validation. | Card, enemy, or gameplay data. |
 | `docs/art/aviary-generation-runbook.md` | Aviary card imagegen, master-border compositing, and QA workflow. | Minor Arcana suit generation details or gameplay tuning. |
@@ -48,7 +55,7 @@ should be recorded.
 flowchart LR
   Data["data/game JSON<br/>cards, encounters, maps, items"] --> RuntimeData["src/game/runtime-data.ts"]
   RuntimeData --> RouteGen["src/game/route-gen.ts"]
-  RuntimeData --> Scenes["src/main.ts Phaser scenes"]
+  RuntimeData --> Scenes["src/scenes Phaser scenes"]
   RouteGen --> Scenes
   Scenes --> CardEffects["card-effect-runner.ts"]
   Scenes --> RouteEffects["route-effect-runner.ts"]
@@ -100,9 +107,10 @@ runtime data.
 
 ## Progress Logs
 
-`docs/project/progress.md` is the canonical progress and handoff log. It is
-historical context, not a design source. Keep new handoff notes there instead of
-creating new root-level progress files.
+`progress.md` in the project root is the current progress and handoff log, newest
+entry first. `docs/project/progress.md` holds the June and July 2026 entries and
+is closed. Both are historical context, not design sources. Do not start other
+progress files.
 
 ## Quality Rules
 
@@ -110,5 +118,5 @@ creating new root-level progress files.
 - Do not duplicate card lists, route payloads, or tuning tables across multiple
   docs unless one is explicitly an Alpha mirror.
 - Keep speculative ideas in intake/reference docs until accepted.
-- Record implemented changes in `docs/project/progress.md`.
+- Record implemented changes at the top of `progress.md`.
 - Run `npm run validate:docs` after changing game, art, card, or prompt docs.

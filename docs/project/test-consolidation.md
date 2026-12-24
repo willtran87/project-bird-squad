@@ -61,6 +61,18 @@ Rules (all general, none pinned to a screen):
 The sweep reports every failing surface of a group at once, with a JSON
 inventory and a screenshot attached for each.
 
+### When the canvas does not settle
+
+Tests wait for a resize with `settleCanvas` in `tests/helpers/settled-canvas.ts`.
+If that takes over 30 seconds it fails with a short report instead of using up
+the whole test. Read it like this:
+
+| Report | Meaning |
+| --- | --- |
+| 0 game frames, browser frames continue | A frame threw and ended the game loop. "Next step" shows the error if it happens again. |
+| Few game frames and few browser frames | Drawing cannot keep up on that machine. |
+| The page did not answer within 15 s | The page itself is blocked. |
+
 ### Known issues found by the wider coverage
 
 The sweep reaches states the type inventory never visited. It found three

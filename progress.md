@@ -1,5 +1,27 @@
 Original prompt: make it happen, can you wire the found artifacts in an appropriate spot that I can view during the run, along with a tooltip to tell me what they do
 
+## 2026-12-24 — Cold open, combat retune and rebuilt music (in review; not published)
+- Branch `feat/game-wide-visual-polish`, pull request 39 into `main`.
+- Waymarks can turn gold, form family sets and pay salvage; Supplies can be
+  tempered. Rules: `docs/game/run-design-spec.md`.
+- New 13-shot opening film, "Nobody answers", built from existing paintings.
+  Structure and rebuild steps: `docs/project/runtime-architecture.md`.
+- Enemy scaling moved to one shared module and retuned by district; measured
+  results: `docs/game/balance-scaling-plan.md`. Combat choreography added and
+  `battle-scene.ts` split into modules.
+- Music rebuilt with procedural instruments, with loudness evened out between
+  districts.
+- Light Travel now works with five cards in hand (was four), so Leaders who draw
+  six can use it.
+- GitHub's Linux browsers render text up to 1px taller per line, which hid card
+  rules and crowded Run HUD labels. Those layouts now use fixed line heights.
+- Open: several Waymark set bonuses are shown to players but not applied (table
+  in the run spec).
+- Firefox hung on GitHub because it has no WebGL there. The canvas renderer throws
+  on a negative arc radius, which ends the game loop; the Cover dome drew one if
+  the clock paused as it opened. `tests/canvas-renderer.spec.ts` covers a fight
+  without WebGL, and `settleCanvas` reports why a canvas stalls.
+
 ## 2026-11-17 — Visual spectacle and modern polish (in progress; not published)
 - Accepted three lists ("visually stunning", "impact and coherence", "modern and
   polished"). Built on `codex/visual-spectacle` (PR #26) and
