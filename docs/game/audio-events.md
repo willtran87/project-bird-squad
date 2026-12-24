@@ -85,7 +85,15 @@ then returns within about two seconds.
 **Ambience.** One bed per district: rain on rooftops (0, and the title
 screen), canal water (1), radio static and wind in wires (2), high wind (3).
 Beds crossfade over 1.8 seconds on a district change. The level follows the
-Ambience setting, drops in fights and drops again under overlays.
+Ambience setting, drops in fights and drops again under overlays. A tonal drone
+per scene mood (`MOOD_DRONES`) sits under the bed.
+
+Ambience stays behind everything else. In fights at default volumes, bed and
+drone together measure 3 to 4.5 dB below the music, and card plays and hits rise
+above them in their own pitch range. The drone shares that range with light hits
+and wooden cards, so it is quietest in fights. The card draw rustle is still
+masked by the rain and static beds. Measure again after raising a strand gain or
+a drone volume.
 
 ## Hooks in scene files
 
