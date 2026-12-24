@@ -383,6 +383,8 @@ export function emitRunSummary(scene: BattleScene, result: 'win' | 'loss') {
     decisionStats
   };
   window.__birdSquadLastRun = summary;
+  // The outcome opens on Replay, not on the hand position of the last card played.
+  scene.controllerChoiceIndex = 0;
   if (memoryStorageSessionActive()) { scene.saveFlywayEnding(); clearActiveRun(); return; }
   scene.outcomeSaved = false;
   scene.ensureOutcomeSaved();

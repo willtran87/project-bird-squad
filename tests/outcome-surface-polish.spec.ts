@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { settleCanvas } from './helpers/settled-canvas';
+import { installVirtualController, pressController } from './helpers/virtual-controller';
 
 for (const mode of ['runComplete', 'defeat']) test(`quiet outcome surface: ${mode}`, async ({ page }, info) => {
   const errors: string[] = [];
@@ -83,4 +84,32 @@ for (const mode of ['runComplete', 'defeat']) test(`quiet outcome surface: ${mod
     }
   }
   expect(errors).toEqual([]);
+});
+
+for (const input of ['controller', 'keyboard'] as const) test(`a lost fight opens on Replay for the ${input}, wherever the hand was focused`, async ({ page }) => {
+  if (input === 'controller') await installVirtualController(page);
+  await page.goto('./');
+  await page.waitForFunction(() => JSON.parse((window as any).render_game_to_text?.() ?? '{}').titleBoot?.ready);
+  await page.evaluate(async () => {
+    const w = window as any;
+    await w.__birdSquadEnsureScene('BattleScene');
+    w.__birdSquadGame.scene.start('BattleScene', { routeNodeId: 'm1_entry' });
+    w.__birdSquadGame.scene.stop('MenuScene');
+  });
+  await page.waitForFunction(() => {
+    const b = (window as any).__birdSquadGame.scene.getScene('BattleScene');
+    return b.flock && b.fxLayer?.active && b.hand.length >= 5 && !b.combatIntroActive && !b.combatAnimationPending;
+  });
+  const focused = await page.evaluate(() => {
+    const b = (window as any).__birdSquadGame.scene.getScene('BattleScene');
+    b.controllerChoiceIndex = 4;
+    b.flock.hp = 0;
+    b.checkOutcome();
+    b.renderAll();
+    return { mode: b.mode, action: b.outcomeInputActions()[b.controllerChoiceIndex]?.id };
+  });
+  expect(focused).toEqual({ mode: 'defeat', action: 'replay' });
+  await settleCanvas(page);
+  if (input === 'controller') await pressController(page, 0); else await page.keyboard.press('Enter');
+  await page.waitForFunction(() => (window as any).__birdSquadGame.scene.isActive('RouteScene'));
 });

@@ -22,6 +22,9 @@ Original prompt: make it happen, can you wire the found artifacts in an appropri
   `docs/game/balance-scaling-plan.md`. Open: Boss Prep has only two Waymarks, so
   its 4 bonus cannot be reached.
 - Retrying a lost turn in practice no longer repeats start-of-fight Waymarks.
+- With a controller or keyboard, a finished flight now opens on Replay. The focus
+  used to stay on the last card's hand position, so confirming could trigger
+  Practice, Main Menu or Copy instead.
 - Firefox hung on GitHub because it has no WebGL there. The canvas renderer throws
   on a negative arc radius, which ends the game loop; the Cover dome drew one if
   the clock paused as it opened. `tests/canvas-renderer.spec.ts` covers a fight
