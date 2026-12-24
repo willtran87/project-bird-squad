@@ -230,6 +230,9 @@ function attach(scene: Phaser.Scene): SceneLens {
   return lens;
 }
 
+/** Pictures with nothing to read up close: never magnified. */
+const WHOLE_SCREEN = new Set(['BootScene', 'ColdOpenScene']);
+
 function applyLens(scene: Phaser.Scene, now: number) {
   const camera = scene.cameras?.main;
   if (!camera) return;
@@ -256,7 +259,7 @@ function applyLens(scene: Phaser.Scene, now: number) {
 }
 
 function topScene() {
-  const scenes = game?.scene.getScenes(true).filter(s => s.scene.key !== 'BootScene') ?? [];
+  const scenes = game?.scene.getScenes(true).filter(s => !WHOLE_SCREEN.has(s.scene.key)) ?? [];
   return scenes[scenes.length - 1];
 }
 
@@ -350,7 +353,7 @@ function step() {
   const css = rect.height / WORLD_H || 1;
   zoom = overview ? 1 : clamp(COMPACT_SCALE / css, 1, 2.4);
   const now = performance.now();
-  for (const scene of game.scene.getScenes(true)) if (scene.scene.key !== 'BootScene') applyLens(scene, now);
+  for (const scene of game.scene.getScenes(true)) if (!WHOLE_SCREEN.has(scene.scene.key)) applyLens(scene, now);
   renderRails();
 }
 

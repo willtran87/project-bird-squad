@@ -73,6 +73,8 @@ const budgets = [
   { label: 'platform rendering lazy module', pattern: /^platform-rendering-.*\.js$/, maxKb: 7, hard: true },
   // Phone landscape lens, framing and rails; the platform gate requests it only below 1000x560 (8.9 KB).
   { label: 'compact lens lazy module', pattern: /^compact-lens-.*\.js$/, maxKb: 10, hard: true },
+  // Opening film: scene, shot list and score, requested only on a first launch or from Settings (28.8 KB).
+  { label: 'cold open lazy module', pattern: /^cold-open-scene-.*\.js$/, maxKb: 31, hard: true },
   // Daily Flight, run recap/photo card and Collection ceremony scenes; the title
   // requests this after its first frame. Narrative copy rides with the arrival card.
   { label: 'engagement scenes lazy module', pattern: /^engagement-.*\.js$/, maxKb: 30, hard: true },

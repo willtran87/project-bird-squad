@@ -61,7 +61,7 @@ type MotionPreference = 'full' | 'system' | 'reduced';
 type CombatPace = 'cinematic' | 'standard' | 'snappy';
 type AnimationPace = 'relaxed' | 'standard' | 'fast';
 type TextPace = 'relaxed' | 'standard' | 'fast';
-type SettingsRowKind = 'toggle' | 'slider' | 'motion' | 'contrast' | 'graphics' | 'pace' | 'animationPace' | 'textPace' | 'controls' | 'screenReader' | 'colorCues' | 'screenShake' | 'flashEffects' | 'fastMode' | 'rumble';
+type SettingsRowKind = 'coldOpen' | 'toggle' | 'slider' | 'motion' | 'contrast' | 'graphics' | 'pace' | 'animationPace' | 'textPace' | 'controls' | 'screenReader' | 'colorCues' | 'screenShake' | 'flashEffects' | 'fastMode' | 'rumble';
 type FieldFrame = {
   cx: number;
   cy: number;
@@ -97,6 +97,8 @@ export interface SettingsOverlayOptions {
   onSetRumblePreference?: (value: 'on' | 'off') => void;
   onSetScreenReaderPreference: (value: ScreenReaderPreference) => void;
   onToggleFullscreen: () => void;
+  /** Title only. Resolves false when the film could not be opened. */
+  onReplayColdOpen?: () => Promise<boolean>;
 }
 
 export interface HowToPlayOverlayOptions {
@@ -880,7 +882,8 @@ export function renderSettingsMenuOverlay(
   ];
   const storageKeys = ['audioMuted', 'musicVolume', 'sfxVolume', 'voiceVolume', 'ambienceVolume',
     'controlBindings', 'motionPreference', 'visualContrast', 'graphicsQuality', 'combatPace',
-    'animationPace', 'textPace', 'screenReader', 'colorCues', 'screenShake', 'flashEffects', 'fastMode', 'rumble'];
+    'animationPace', 'textPace', 'screenReader', 'colorCues', 'screenShake', 'flashEffects', 'fastMode', 'rumble', 'coldOpen'];
+  if (options.onReplayColdOpen) rows.push(['Cold Open', 'Play', 'coldOpen']);
   const refreshSaveHint = () => {
     const failed = storageKeys.some(key => storageWriteFailed(`birdsquad.${key}`));
     applyHint.setText(failed ? 'Some settings are session-only. Change them again to retry saving.' : 'Changes apply immediately.')
@@ -905,10 +908,18 @@ export function renderSettingsMenuOverlay(
   let audioValueText: Phaser.GameObjects.Text | undefined;
   let audioToggleFrame: Phaser.GameObjects.Rectangle | undefined;
   let openControlsPanel = (_playSound = true) => {};
+  let coldOpenValueText: Phaser.GameObjects.Text | undefined;
+  const replayColdOpen = () => {
+    if (coldOpenValueText?.text === 'Opening…') return;
+    coldOpenValueText?.setText('Opening…');
+    void options.onReplayColdOpen?.().then((opened) => {
+      if (!opened && coldOpenValueText?.active) coldOpenValueText.setText('Unavailable');
+    });
+  };
   const controlsRowIndex = rows.findIndex(([, , kind]) => kind === 'controls');
   const sections = [
     { label: 'Audio', rows: [0, 1, 2, 3, 4] },
-    { label: 'Presentation', rows: [8, 9, 10, 11, 16] },
+    { label: 'Presentation', rows: [8, 9, 10, 11, 16, ...(options.onReplayColdOpen ? [18] : [])] },
     { label: 'Accessibility', rows: [6, 7, 12, 13, 14, 15] },
     { label: 'Controls', rows: [5, 17] },
   ];
@@ -932,6 +943,7 @@ export function renderSettingsMenuOverlay(
     flashEffects.reducedByMotion ? 'Reduced Motion limits flashes. Your chosen preference resumes with Full Motion.' : 'Reduce bright impact flashes without hiding the action result.',
     'Speeds enemy turns, card motion and set pieces. Rules and results stay the same. Hold Hustle for a one-off boost.',
     rumble.blockedByScreenShake ? 'Screen Shake is off, so controller and touch vibration stay off too.' : 'Controller and touch vibration on heavy hits, Surge and finishing blows.',
+    'Watch the opening film again. Skip it at any time.',
   ];
   const rowObjects: Phaser.GameObjects.GameObject[][] = rows.map(() => []);
   const sectionButtons: Phaser.GameObjects.Rectangle[] = [];
@@ -1107,6 +1119,7 @@ export function renderSettingsMenuOverlay(
     else if (focusIndex === 3) setVoiceVolume(voiceVolume + 0.05);
     else if (focusIndex === 4) setAmbienceVolume(ambienceVolume + 0.05);
     else if (kind === 'controls') openControlsPanel();
+    else if (kind === 'coldOpen') replayColdOpen();
     else if (kind === 'motion') setMotion(adjacentValue(['system', 'full', 'reduced'] as const, motionPreference, 1));
     else if (kind === 'contrast') setContrast(adjacentValue(['standard', 'high'] as const, contrastPreference, 1));
     else if (kind === 'graphics') setGraphics(adjacentValue(['auto', 'full', 'lean'] as const, graphicsPreference, 1));
@@ -1141,6 +1154,7 @@ export function renderSettingsMenuOverlay(
       setFocus(index);
       if (index === 0) toggleAudio();
       else if (kind === 'controls') openControlsPanel();
+      else if (kind === 'coldOpen') { dependencies.playUiSound('confirm'); replayColdOpen(); }
       else if (kind === 'motion') setMotion(adjacentValue(['system', 'full', 'reduced'] as const, motionPreference, 1));
       else if (kind === 'contrast') setContrast(adjacentValue(['standard', 'high'] as const, contrastPreference, 1));
       else if (kind === 'graphics') setGraphics(adjacentValue(['auto', 'full', 'lean'] as const, graphicsPreference, 1));
@@ -1283,6 +1297,7 @@ export function renderSettingsMenuOverlay(
         audioToggleFrame = toggleFrame;
       }
       if (kind === 'controls') controlsValueText = valueText;
+      if (kind === 'coldOpen') coldOpenValueText = valueText;
     }
     if (kind !== 'slider' && label !== 'Audio') addUi(addTo, scene.add.text(right - 28, y, '›', {
       fontFamily: UI_FONT, fontSize: '20px', color: UI_CYAN,

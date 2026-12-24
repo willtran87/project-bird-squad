@@ -3,6 +3,7 @@ import type { MenuScene } from '../scenes/menu-scene';
 import { replayFirstFlightGuide, skipFirstFlightGuide } from './first-flight-guide';
 import { showDownloadRecovery } from '../update-recovery';
 import { pendingOverlay } from './pending-overlay';
+import { openColdOpen } from './shared/lazy-modules';
 import {
   GAME_WIDTH,
   UI_BOLD,
@@ -109,6 +110,7 @@ export function openSettingsOverlay(scene: MenuScene, queueAssets = true) {
     onSetRumblePreference: update(() => undefined),
     onSetScreenReaderPreference: update(setScreenReaderPreference),
     onToggleFullscreen: () => scene.scale.toggleFullscreen(),
+    onReplayColdOpen: () => openColdOpen(scene, true),
   });
   scene.updateMenuTextState();
 }

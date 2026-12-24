@@ -86,6 +86,9 @@ interpreters instead of hardcoding most card or route outcomes directly.
 stateDiagram-v2
   [*] --> BootScene
   BootScene --> MenuScene
+  BootScene --> ColdOpenScene: true first launch, or ?coldOpen=1
+  ColdOpenScene --> MenuScene: finished or skipped
+  MenuScene --> ColdOpenScene: Settings, Cold Open
   BootScene --> BattleSceneLoader: fetch battle chunk beside fonts
   BattleSceneLoader --> BattleScene: swap into the same slot
   MenuScene --> ProfileScene: profile / leader view

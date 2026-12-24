@@ -20,6 +20,7 @@ const budgets = [
   { label: 'supply thumbnail WebP', dir: 'assets/runtime/supplies/thumb', pattern: /\.webp$/i, maxKb: 32 },
   { label: 'route node icon WebP', dir: 'assets/runtime/map-icons/icons', pattern: /\.webp$/i, maxKb: 32 },
   { label: 'battlefield backdrop WebP', dir: 'assets/runtime/backdrops', pattern: /\.webp$/i, maxKb: 420 },
+  { label: 'cold open frame WebP', dir: 'assets/runtime/cold-open', pattern: /\.webp$/i, maxKb: 260 },
   { label: 'runtime FX WebP', dir: 'assets/runtime/fx', pattern: /\.webp$/i, maxKb: 140 },
   { label: 'runtime UI WebP', dir: 'assets/runtime/ui/icons', pattern: /\.webp$/i, maxKb: 120 },
 ];
