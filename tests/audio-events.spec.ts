@@ -24,11 +24,12 @@ async function startBattle(page: Page, routeNodeId = 'm1_entry') {
     for (const key of ['MenuScene', 'RouteScene', 'BattleScene']) if (game.scene.isActive(key)) game.scene.stop(key);
     await wait(0);
     game.scene.start('BattleScene', { routeNodeId });
-    for (let attempt = 0; attempt < 240; attempt += 1) {
+    // A busy machine can take over ten seconds. Going on early would hit a fight with no effects layer yet.
+    for (const giveUp = Date.now() + 40_000; Date.now() < giveUp; await wait(25)) {
       const scene = game.scene.getScene('BattleScene');
       if (scene?.scene?.isActive?.() && scene.fxLayer?.active && scene.root?.active && scene.mode === 'battle' && !scene.combatAnimationPending) return;
-      await wait(25);
     }
+    throw new Error('The fight was not ready after 40 seconds.');
   }, routeNodeId);
 }
 
