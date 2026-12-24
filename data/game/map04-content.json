@@ -164,7 +164,11 @@
       "name": "Wind Shrike",
       "type": "normal",
       "health": 48,
-      "lesson": "Open Sky pressure forces Guard discipline.",
+      "roles": [
+        "striker",
+        "poison"
+      ],
+      "lesson": "Open Sky pressure forces Guard discipline while gusted roof grit Fouls the flock.",
       "description": "A knife-fast shrike that rides scaffold wind corridors and torn billboard gaps to break formation discipline.",
       "visualBrief": "Lean shrike in a wind-cut cropped shell, narrow signal strap, white-black feather contrast, reflective talon wraps, and clipped route tabs over a high-roost scaffold gap with torn billboard frame lines.",
       "silhouette": "Small sharp predator with long tail, hooked beak, and slicing diagonal wings.",
@@ -180,9 +184,10 @@
         },
         {
           "id": "expose_open_sky",
-          "label": "Expose",
+          "label": "Grit Gust",
           "effects": [
-            "applyOpenSky(1)"
+            "applyOpenSky(1)",
+            "applyPoison(flock, 1)"
           ]
         },
         {
@@ -216,7 +221,11 @@
       "name": "Tar Drifter",
       "type": "normal",
       "health": 59,
-      "lesson": "Snags clog the draw under heavy follow-up.",
+      "roles": [
+        "saboteur",
+        "poison"
+      ],
+      "lesson": "Snags and tar Fouling clog the draw under heavy follow-up.",
       "description": "A rooftop drifter in tar-stained gear, trailing tangled line and clogging the flock's rhythm before a heavy hit.",
       "visualBrief": "Ragged crow-like drifter in tar-stained streetwear layers, dangling line caught on a harness, dark rain shell, and sticky rooftop residue underfoot; the bird's feathers remain natural, not smeared with tar.",
       "silhouette": "Loose ragged bird shape with trailing cords, drooped wing mass, and uneven clothing edges.",
@@ -240,9 +249,10 @@
         },
         {
           "id": "hunker_cover",
-          "label": "Hunker",
+          "label": "Tar Hunker",
           "effects": [
-            "gainCover(8)"
+            "gainCover(8)",
+            "applyPoison(flock, 2)"
           ]
         }
       ],
@@ -507,6 +517,7 @@
           "id": "warden_opening",
           "label": "Warden's Toll",
           "effects": [
+            "damage(flock, 8)",
             "gainCover(4)"
           ]
         },
@@ -521,6 +532,7 @@
           "id": "skyfall_decree",
           "label": "Skyfall Decree",
           "effects": [
+            "damage(flock, 8)",
             "applyOpenSky(1)"
           ]
         },
@@ -618,6 +630,7 @@
           "id": "vulture_circle",
           "label": "Circle Low",
           "effects": [
+            "damage(flock, 6)",
             "applyOpenSky(1)",
             "if flockCohesionBelowHalf then nextAttackBonus(3)"
           ]
@@ -769,6 +782,7 @@
           "id": "fox_mark_route",
           "label": "Mark Route",
           "effects": [
+            "damage(flock, 6)",
             "nextAttackBonus(3)"
           ]
         },
@@ -821,6 +835,7 @@
           "id": "peacock_display",
           "label": "Display Pressure",
           "effects": [
+            "damage(flock, 6)",
             "applyFrail(1)",
             "if notHitThisTurn then nextAttackBonus(3)"
           ]

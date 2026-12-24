@@ -153,7 +153,7 @@ test('Canal Gatekeeper phase resets force, discloses charge and recovery, and li
     b.renderAll();return {phase,release,recovery,loss:before-b.flock.hp,preview,active,children,disrupted,repeated,used:e.flywayBreakUsed};
   });
   expect(result.phase).toMatchObject({phase:2,force:0,cover:0});expect(result.phase.tell).toContain('Charge');
-  expect(result.release).toContain('Release');expect(result.preview).toBe(16);expect(result.loss).toBe(result.preview);expect(result.recovery).toContain('Reset');
+  expect(result.release).toContain('Release');expect(result.preview).toBe(17);expect(result.loss).toBe(result.preview);expect(result.recovery).toContain('Reset');
   expect(result.active).toBeLessThanOrEqual(2);expect(result.children.every(n=>n===1)).toBe(true);
   expect(result.disrupted).toContain('Disrupted');expect(result.repeated).not.toContain('Disrupted');expect(result.used).toBe(true);
   await page.screenshot({path:info.outputPath('open-sluice.png')});

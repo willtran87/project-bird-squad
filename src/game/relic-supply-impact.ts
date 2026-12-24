@@ -5,11 +5,13 @@ import type { RouteNode, RuntimeRouteMark, RuntimeSupply } from './types';
 import { supplyCompactArtAssets, waymarkCompactArtAssets } from '../art-assets';
 import { parseEffect, parseEffectValue } from './effects/effect-parser';
 import { prefersLeanEffects } from './graphics-quality';
+import { safeStorageGet, safeStorageSet } from './safe-storage';
 import { prefersReducedMotion } from './shared/preferences';
 import { routeMarkAccent, routeMarkEffects, routeMarkFamilyLabel, supplyAccent, waymarkGlyph } from './shared/route-text';
 import { formatEffects } from './shared/effect-text';
 import { UI_BOLD, UI_FIELD, UI_FONT, UI_GOLD } from './theme';
 import { FLOCK_FX_X, FLOCK_FX_Y, GAME_WIDTH } from './shared/layout-constants';
+import { MIN_SUPPORTED_TOUCH_TARGET } from './ui-tokens';
 import { capstoneMarks, type Capstone } from './signature-capstones';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -48,8 +50,18 @@ export interface RelicMasteryStore {
 const RUN_LEDGER_STORAGE_KEY = 'birdsquad.relicImpactRun';
 const MASTERY_STORAGE_KEY = 'birdsquad.relicMastery';
 
+// Practice flights swap in disposable storage, and a restored backup rewrites
+// the real one. Each cached record is only good while its stored text is unchanged.
 let cachedRunLedger: RelicImpactRunLedger | undefined;
+let cachedRunLedgerRaw: string | null = null;
 let cachedMastery: RelicMasteryStore | undefined;
+let cachedMasteryRaw: string | null = null;
+
+/** Returns the text storage now holds, so a refused write keeps the cached record. */
+function storeRelicRecord(key: string, record: RelicImpactRunLedger | RelicMasteryStore): string | null {
+  const raw = JSON.stringify(record);
+  return safeStorageSet(key, raw) ? raw : safeStorageGet(key);
+}
 
 function emptyWaymarkStats(): WaymarkRunStats {
   return { triggers: 0, damage: 0, cover: 0, healing: 0, drawn: 0, wingbeats: 0, resonance: 0, scrap: 0, skySaved: 0 };
@@ -60,9 +72,10 @@ export function makeRelicRunKey(startedAtMs?: number, seed?: string): string {
 }
 
 export function getRelicRunLedger(runKey: string): RelicImpactRunLedger {
-  if (cachedRunLedger && cachedRunLedger.runKey === runKey) return cachedRunLedger;
+  const raw = safeStorageGet(RUN_LEDGER_STORAGE_KEY);
+  if (cachedRunLedger && cachedRunLedger.runKey === runKey && cachedRunLedgerRaw === raw) return cachedRunLedger;
+  cachedRunLedgerRaw = raw;
   try {
-    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(RUN_LEDGER_STORAGE_KEY) : null;
     if (raw) {
       const parsed = JSON.parse(raw) as RelicImpactRunLedger;
       if (parsed && parsed.runKey === runKey) {
@@ -79,7 +92,7 @@ export function getRelicRunLedger(runKey: string): RelicImpactRunLedger {
       }
     }
   } catch {
-    // Ignore storage unavailability in sandboxed/private sessions.
+    // A damaged record starts over.
   }
   cachedRunLedger = {
     runKey,
@@ -95,19 +108,14 @@ export function getRelicRunLedger(runKey: string): RelicImpactRunLedger {
 
 function saveRelicRunLedger(ledger: RelicImpactRunLedger) {
   cachedRunLedger = ledger;
-  try {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(RUN_LEDGER_STORAGE_KEY, JSON.stringify(ledger));
-    }
-  } catch {
-    // Ignore quota / memory-session restrictions.
-  }
+  cachedRunLedgerRaw = storeRelicRecord(RUN_LEDGER_STORAGE_KEY, ledger);
 }
 
 export function getRelicMasteryStore(): RelicMasteryStore {
-  if (cachedMastery) return cachedMastery;
+  const raw = safeStorageGet(MASTERY_STORAGE_KEY);
+  if (cachedMastery && cachedMasteryRaw === raw) return cachedMastery;
+  cachedMasteryRaw = raw;
   try {
-    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(MASTERY_STORAGE_KEY) : null;
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<RelicMasteryStore>;
       cachedMastery = {
@@ -119,7 +127,7 @@ export function getRelicMasteryStore(): RelicMasteryStore {
       return cachedMastery;
     }
   } catch {
-    // Ignore storage errors.
+    // A damaged record starts over.
   }
   cachedMastery = { waymarksPicked: {}, waymarksWon: {}, suppliesUsed: {}, suppliesWon: {} };
   return cachedMastery;
@@ -127,13 +135,7 @@ export function getRelicMasteryStore(): RelicMasteryStore {
 
 function saveRelicMasteryStore(store: RelicMasteryStore) {
   cachedMastery = store;
-  try {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(MASTERY_STORAGE_KEY, JSON.stringify(store));
-    }
-  } catch {
-    // Ignore storage errors.
-  }
+  cachedMasteryRaw = storeRelicRecord(MASTERY_STORAGE_KEY, store);
 }
 
 export function recordWaymarkPicked(markId: string) {
@@ -161,6 +163,8 @@ export function recordRunRelicMastery(win: boolean, routeMarks: string[], suppli
 }
 
 export const GILD_TRIGGER_THRESHOLD = 4;
+/** A gilded Waymark also gives this much Cover, then 1 Flow, each time it fires. */
+export const GILDED_TRIGGER_COVER = 2;
 
 export function isWaymarkGilded(runKey: string, markId: string): boolean {
   return getRelicRunLedger(runKey).gildedWaymarks.includes(markId);
@@ -460,9 +464,8 @@ let sharedAudioCtx: AudioContext | undefined;
 function getSafeAudioContext(): AudioContext | undefined {
   if (typeof window === 'undefined') return undefined;
   try {
-    if (localStorage.getItem('birdsquad.muted') === 'true' || localStorage.getItem('birdsquad.audioMuted') === 'true') {
-      return undefined;
-    }
+    // Same key and value as the Mute setting.
+    if (safeStorageGet('birdsquad.audioMuted') === '1') return undefined;
     const Ctor = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!Ctor) return undefined;
     sharedAudioCtx ??= new Ctor();
@@ -880,6 +883,9 @@ function cardWillTriggerMark(
   return false;
 }
 
+/** Quick Supplies share the strip under the HUD with the Waymark rack, clear of the hand's page buttons. */
+const quickSupplyPoint = (slot: number) => ({ x: 44 + slot * 66, y: 120 });
+
 export function renderBattleRelicAndSupplyHud(
   host: BattleRelicBeltHost,
   seed: string,
@@ -1047,7 +1053,7 @@ export function renderBattleRelicAndSupplyHud(
     }
   }
 
-  // ── B. Battlefield Supply Quick-Belt (Left Tactical Rail: x = 42, 90, y = 468) ──
+  // ── B. Battlefield Supply Quick-Belt (under the HUD, left) ──
   const capacity = Math.min(4, Math.max(2, host.runSupplyCapacity || 2));
   const armedIdx = quickBeltArmedByScene.get(host);
   if (armedIdx !== undefined && !host.runSupplies[armedIdx]) {
@@ -1056,20 +1062,13 @@ export function renderBattleRelicAndSupplyHud(
   const activeArmed = quickBeltArmedByScene.get(host);
 
   for (let slot = 0; slot < capacity; slot += 1) {
-    const col = slot % 2;
-    const row = Math.floor(slot / 2);
-    const sx = 42 + col * 48;
-    const sy = 456 + row * 46;
+    const { x: sx, y: sy } = quickSupplyPoint(slot);
     const supplyId = host.runSupplies[slot];
     const supply = supplyId ? alphaSupplyLibrary.get(supplyId) : undefined;
 
+    // The HUD already counts open slots.
+    if (!supply) continue;
     const sg = host.add.graphics();
-    if (!supply) {
-      sg.fillStyle(0x071019, 0.42).fillRoundedRect(sx - 18, sy - 18, 36, 36, 8);
-      sg.lineStyle(1, 0x3b5163, 0.38).strokeRoundedRect(sx - 18, sy - 18, 36, 36, 8);
-      container.add(sg);
-      continue;
-    }
 
     const usable = supply.timing !== 'route' && !host.combatAnimationPending;
     const tempered = isSupplyTempered(runKey, supply.id);
@@ -1119,7 +1118,7 @@ export function renderBattleRelicAndSupplyHud(
       container.add(host.add.circle(sx, sy, 7, accent, usable ? 0.9 : 0.4));
     }
 
-    const hit = host.add.rectangle(sx, sy, 40, 40, 0x000000, 0.001)
+    const hit = host.add.rectangle(sx, sy, MIN_SUPPORTED_TOUCH_TARGET, MIN_SUPPORTED_TOUCH_TARGET, 0x000000, 0.001)
       .setInteractive({ useHandCursor: true })
       .setName(`hud-quick-supply-${slot}`);
     hit.on('pointerover', () => {
@@ -1137,7 +1136,7 @@ export function renderBattleRelicAndSupplyHud(
         tempered ? `${supply.name}+` : supply.name,
         `${supply.description}${badges.length ? `\n${badges.join('\n')}` : ''}\n${actionLine}`,
         sx + 18,
-        sy - 28,
+        sy - 6,
       );
     });
     hit.on('pointerout', clearTips);
@@ -1198,8 +1197,7 @@ export function renderBattleRelicAndSupplyHud(
       else if (p.name === 'removeCover') stripCover += v;
     }
 
-    const sx = 42 + (armedSlot % 2) * 48;
-    const sy = 456 + Math.floor(armedSlot / 2) * 46;
+    const { x: sx, y: sy } = quickSupplyPoint(armedSlot);
     const arcG = host.add.graphics().setName('quick-supply-target-arc');
     const needsEnemy = singleDmg > 0 || pierceDmg > 0 || stripCover > 0 || armedSupply.effects.some((e) => e.includes('applyWinded'));
     let previewSummary = formatEffects(armedSupply.effects).replace(/\s+/g, ' ').trim();
@@ -1210,7 +1208,7 @@ export function renderBattleRelicAndSupplyHud(
       const ey = 265;
       const curve = new Phaser.Curves.QuadraticBezier(
         new Phaser.Math.Vector2(sx + 18, sy - 6),
-        new Phaser.Math.Vector2((sx + ex) / 2, Math.min(sy, ey) - 90),
+        new Phaser.Math.Vector2((sx + ex) / 2, sy + 8),
         new Phaser.Math.Vector2(ex, ey),
       );
       const pts = curve.getPoints(22);
@@ -1231,7 +1229,7 @@ export function renderBattleRelicAndSupplyHud(
     container.add(arcG);
 
     const bannerY = 364;
-    const bannerPlate = host.add.rectangle(GAME_WIDTH / 2, bannerY, 610, 44, 0x081523, 0.96)
+    const bannerPlate = host.add.rectangle(GAME_WIDTH / 2, bannerY, 610, MIN_SUPPORTED_TOUCH_TARGET, 0x081523, 0.96)
       .setRounded(8).setStrokeStyle(1.5, 0xffe29a, 0.9)
       .setInteractive({ useHandCursor: true })
       .setName('quick-supply-forecast-banner');

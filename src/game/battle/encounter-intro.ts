@@ -37,7 +37,7 @@ export function playEncounterIntro(scene: Phaser.Scene, layer: Phaser.GameObject
     : 'Read the Tells. Choose which threat needs your Wingbeats first.');
   const ruleColor = o.district === 'High Roost' ? 0xffe094 : o.district === 'Signal Spires' ? 0x8df4ff : o.district === 'Canal Markets' ? 0xf0b865 : 0x8abed8;
   const topBar = scene.add.rectangle(w / 2, 108, w, 96, 0x05080e, 1);
-  const botBar = scene.add.rectangle(w / 2, 626, w, 106, 0x05080e, 1);
+  const botBar = scene.add.rectangle(w / 2, 574 + (h - 574) / 2, w, h - 574, 0x05080e, 1);
   const topRule = scene.add.rectangle(w / 2, 155, w - 120, 1.5, ruleColor, 0.65);
   const botRule = scene.add.rectangle(w / 2, 574, w - 120, 1.5, ruleColor, 0.65);
   c.add([
@@ -63,23 +63,26 @@ export function playEncounterIntro(scene: Phaser.Scene, layer: Phaser.GameObject
   const distTitle = scene.add.text(74, 112, o.district, { fontFamily: o.displayFont, fontSize: '23px', fontStyle: o.bold,
     color: o.gold, stroke: '#000000', strokeThickness: 4 });
   c.add([kicker, distTitle]);
+  let plaque: Phaser.GameObjects.Image | undefined;
   if (scene.textures.exists(o.plaque)) {
     setTextureFilter(scene.textures.get(o.plaque), Phaser.Textures.FilterMode.LINEAR);
-    const plaque = scene.add.image(w - 180, 598, o.plaque);
-    c.add(plaque.setScale(Math.min(328 / plaque.width, 58 / plaque.height))
-      .setAlpha(o.reduced ? 0.66 : 0.76).setName('combat-encounter-plaque'));
+    plaque = scene.add.image(w - 180, 600, o.plaque)
+      .setAlpha(o.reduced ? 0.5 : 0.6).setName('combat-encounter-plaque');
+    c.add(plaque);
   }
-  const encTitle = scene.add.text(w - 74, 588, o.encounter, { fontFamily: o.font, fontSize: '21px', fontStyle: o.bold,
+  const encTitle = scene.add.text(w - 74, 587, o.encounter, { fontFamily: o.font, fontSize: '21px', fontStyle: o.bold,
     color: '#ffd5cc', stroke: '#000000', strokeThickness: 4 }).setOrigin(1, 0);
-  const purposeText = scene.add.text(w - 74, o.purpose ? 622 : 634, lesson, { fontFamily: o.font, fontSize: o.purpose ? '16px' : '18px', color: o.soft,
+  // The plaque frames the name it carries, however long that is.
+  plaque?.setDisplaySize(encTitle.width + 76, 54).setX(w - 74 - encTitle.width / 2);
+  const purposeText = scene.add.text(w - 74, o.purpose ? 628 : 634, lesson, { fontFamily: o.font, fontSize: '19px', color: o.soft,
     wordWrap: { width: o.purpose ? 1020 : 760 }, align: 'right', resolution: 2 }).setOrigin(1, 0).setName('opening-encounter-purpose');
   c.add([encTitle, purposeText]);
   const hit = scene.add.rectangle(w / 2, h / 2, w, h, 0, 0.001)
     .setInteractive({ useHandCursor: true }).setName('combat-intro-dismiss-hit').on('pointerdown', o.dismiss);
   c.add([
     hit,
-    scene.add.text(w / 2, h - 44, `${o.confirm.toUpperCase()} / TAP  TAKE THE BEAT`, {
-      fontFamily: o.font, fontSize: '21px', fontStyle: o.bold, color: '#dffbff', stroke: '#020409', strokeThickness: 3,
+    scene.add.text(w / 2, h - 28, `${o.confirm} or tap to begin`, {
+      fontFamily: o.font, fontSize: '21px', fontStyle: o.bold, color: '#ffe1a3', resolution: 2,
     }).setOrigin(0.5).setName('combat-intro-dismiss-label'),
   ]);
   layer.add(c);

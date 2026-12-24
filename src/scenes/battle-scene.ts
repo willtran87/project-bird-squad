@@ -1,41 +1,37 @@
 import { setTextureFilter } from '../game/texture-filter';
 import { panel } from '../game/ui-panel';
-import { type CardContribution, type ContributionKey, recordContribution, totalContributions } from '../game/card-contributions';
+import { type CardContribution, type ContributionKey, recordContribution } from '../game/card-contributions';
 import Phaser from 'phaser';
 import { loadFlyway } from '../game/flyway-loader';
 import { persistFlywayEnding } from '../game/flyway-storage';
-import { newFlywayState, newFlightCombat, normalizeFlyway, flywayCoverGain, rivalChapter, playCombination, bossDisruption, rooftopPlanMatch, takeCall, resolvedLeaderCall, chargeCall, type PreenBranch, branchUpgrade, journal, conditions, restoreDistrict, finishStory } from '../game/flyway-rules';
+import { newFlywayState, newFlightCombat, normalizeFlyway, flywayCoverGain, rivalChapter, playCombination, bossDisruption, chargeCall, type PreenBranch } from '../game/flyway-rules';
 import { consumeSaveRecoveryGamepad, showSaveRecovery } from '../game/save-recovery-dialog';
 import { type RewardCheckpoint, cloneRewardCheckpoint } from '../game/reward-checkpoint';
 import { observeChoiceInput, bindChoiceHint } from '../game/choice-input-hints';
-import { practiceHudOffset, practiceStartingDeck, beginPracticeSession } from '../game/practice-session';
+import { practiceStartingDeck, beginPracticeSession } from '../game/practice-session';
 import { capstoneMarks } from '../game/signature-capstones';
 import { signatureVictory } from '../game/signature-fights';
 import { orderTeachingHand } from '../game/guided-opening';
 import { combatRandom, type TurnCheckpoint, restoreTurn, captureTurn, finishPracticeTurn } from '../game/turn-practice';
-import { decisionBrief } from '../game/decision-brief';
-import type { FlockStatKey } from '../game/types';
 import { memoryStorageSessionActive } from '../game/safe-storage';
-import { alphaRouteMarkLibrary, alphaSupplyLibrary, alphaEncounterLibrary, alphaMapProfileLibrary, alphaEnemyLibrary, alphaCardSet, alphaMaps } from '../game/runtime-data';
-import { hashSeed } from '../game/route-gen';
+import { alphaRouteMarkLibrary, alphaEncounterLibrary, alphaEnemyLibrary, alphaCardSet } from '../game/runtime-data';
 import { flockHandTarget } from '../game/hand-size';
-import { type OpeningDrawState, prepareOpeningDraw, deterministicChance, deterministicRankedIds } from '../game/deterministic-draw';
+import { type OpeningDrawState, prepareOpeningDraw } from '../game/deterministic-draw';
 import type { RuntimeRouteMark, RuntimeSupply, EnemyMove, RouteNode } from '../game/types';
 import { floatingText, setFeedbackTextHoldScale, shakeCamera, banner, burst, strike } from '../game/fx';
 import { getLeader, defaultLeaderId } from '../game/leaders';
 import { difficultyMods, applyAscensionOpeningIntents, advanceAscensionEnemyIntent, enemyHpMultFor } from '../game/difficulty';
-import { type recordRun, type CardCollectionRecord, loadAccount, leaderUnlockHints, achievements, discoverCards } from '../game/meta';
+import { type recordRun, type CardCollectionRecord, loadAccount, leaderUnlockHints, achievements } from '../game/meta';
 import { UI_FONT, UI_FIELD, UI_DISPLAY_FONT as TOKEN_DISPLAY_FONT, UI_BOLD, UI_GOLD, UI_CYAN, UI_SOFT, UI_BODY, UI_TYPE, DECISION_UI } from '../game/theme';
 import { quietButton } from '../game/quiet-ui';
 import { pendingOverlay } from '../game/pending-overlay';
 import { type RuntimeImageLoadResult, uniqueImageAssets, type RuntimeImageAsset, queuePreloadImageAssets, queueRuntimeImageAssets, RUNTIME_IMAGE_LOAD_TIMEOUT_MS } from '../game/runtime-images';
 import { advanceGameTime, killTweensForTree } from '../game/scene-runtime';
-import { firstFlightGuideStep, markFirstMoltGuideSeen, markFirstFlightGuideSeen, firstMoltGuideState, recordFirstFlightGuideEvent, completeFirstMoltGuide, firstFlightGuideState } from '../game/first-flight-guide';
+import { firstFlightGuideStep, markFirstMoltGuideSeen, markFirstFlightGuideSeen, firstMoltGuideState, recordFirstFlightGuideEvent, completeFirstMoltGuide } from '../game/first-flight-guide';
 import { controlPanelRegistryKey, controlCaptureRegistryKey, controlPanelOwnsInput, bindControlActions, controlActionForCode, controlBindingLabel } from '../game/input-bindings';
 import { graphicsQualityState, prefersLeanEffects, setGraphicsQualityPreference } from '../game/graphics-quality';
 import { setVisualContrastPreference, setColorCuePreference, setScreenShakePreference, setFlashEffectsPreference, colorCueState } from '../game/visual-accessibility';
 import { announceScreenReader, setScreenReaderPreference } from '../game/screen-reader-accessibility';
-import { rewardBuildObservations, districtCardRewardLeans, districtRewardObservations, getMapBalanceProfile, draftStructuredRewardChoices, districtRewardAffinity, distinctMeaningfulUpgradeCards, REWARD_RARITY_WEIGHTS } from '../game/balance';
 import { enemyInitials, enemyStatus } from '../game/enemy-display';
 import type { ActiveTermIntroduction } from '../game/term-introductions';
 import { lazyModule } from '../game/lazy-module';
@@ -47,37 +43,44 @@ import { cleanseFlockDebuffs, projectEnemyPhase, incomingHit } from '../game/ene
 import { fitTextExcerpt } from '../game/text-excerpt';
 import { enemyIntentLabel } from '../game/enemy-intent';
 import { type CardEffectResolutionState as EffectResolutionState, createCardEffectResolutionState, type CardEffectContext, resolveCardEffect as resolveCardEffectRule } from '../game/effects/card-effect-runner';
-import { roostRetainTriggerMatches, retainPriorityItems, retainedInOriginalOrder, retainInputHint } from '../game/effects/retain';
+import { retainedInOriginalOrder, retainInputHint } from '../game/effects/retain';
 import { spendMoltPower } from '../game/molt-power';
 import type { BattleFxPresentationHost, BattleFxAnimationOptions, BattleFxMoteOptions } from '../game/battle/fx-presenter';
-import type { ActiveCardContract, BattleSceneData, BossDossierModule, Card, CardRewardEvent, CombatInputChoiceKind, CombatResultSummary, EncounterObjective, EncounterObjectiveProgress, EndTurnOptions, Enemy, EnemyMotionCue, EnemyMoveDamageSummary, EnemyTurnBeat, EnemyTurnProgress, Flock, FlockState, GameMode, InspectOverlay, NextCombatMods, PlayCardOptions, RenderPayload, RetainSource, RouteDecisionEvent, RunMode, RunState, RunSummary, SignalChoiceEvent, StartPlayerTurnOptions, SupplyFeedback, TextureVisibleBounds, WaymarkFeedback } from '../game/shared/runtime-types';
+import type { ActiveCardContract, BattleSceneData, BossDossierModule, Card, CardRewardEvent, CombatInputChoiceKind, CombatResultSummary, EncounterObjective, EncounterObjectiveProgress, EndTurnOptions, Enemy, EnemyMotionCue, EnemyMoveDamageSummary, EnemyTurnBeat, EnemyTurnProgress, Flock, FlockState, GameMode, InspectOverlay, NextCombatMods, PlayCardOptions, RenderPayload, RetainSource, RouteDecisionEvent, RunMode, RunState, SignalChoiceEvent, StartPlayerTurnOptions, SupplyFeedback, TextureVisibleBounds, WaymarkFeedback } from '../game/shared/runtime-types';
 import { isRunOutcome, LAZY_LOAD_FAILED, PLAYTEST_MODE } from '../game/shared/session-config';
 import { cardCoverOutcome, cardDamageOutcome, flockStateOf, hitWeight, intentCoverValue, moveDealsDamage } from '../game/combat-rules';
-import { ALL_ROUTE_MARK_IDS, BASE_COHESION, BASE_MOLT_POWER, BASE_RESONANCE_CAP, BASE_SUPPLY_SLOTS, CARD_REVIEW_ROW_H, CARD_REVIEW_VISIBLE_ROWS, DEFAULT_REWARD_SKIP_SCRAP, DISTRICT_CONTRACT_DEFINITIONS, districtContractProgressValue, type DistrictContractState, HIGH_TIER_ROUTE_MARK_IDS, KEYSTONE_AT, MARKET_ROUTE_MARK_IDS, NESTS_COVER_CARRY_CAP, nextRunMapIndex, OVEREXTENSION_CARD_THRESHOLD, POST_COMBAT_RECOVERY, runDistrictOrdinal, WAYMARK_ACTIVE_CAP, WAYMARK_REWARD_CHOICE_COUNT } from '../game/shared/gameplay-constants';
+import { BASE_COHESION, BASE_MOLT_POWER, BASE_RESONANCE_CAP, BASE_SUPPLY_SLOTS, CARD_REVIEW_ROW_H, CARD_REVIEW_VISIBLE_ROWS, DISTRICT_CONTRACT_DEFINITIONS, type DistrictContractState, NESTS_COVER_CARRY_CAP, OVEREXTENSION_CARD_THRESHOLD } from '../game/shared/gameplay-constants';
 import { fastModeDelay } from '../game/pace-rules';
 import { pulseHaptic } from '../game/haptics';
-import { fastModeEnabled, animationPacePreference, combatPacePreference, currentScreenShakeState, prefersReducedMotion, setAnimationPacePreference, setCombatPacePreference, setMotionPreference, setTextPacePreference, syncSceneAnimationPace, textPaceScale, textPacingState } from '../game/shared/preferences';
+import { fastModeEnabled, combatPacePreference, currentScreenShakeState, prefersReducedMotion, setAnimationPacePreference, setCombatPacePreference, setMotionPreference, setTextPacePreference, syncSceneAnimationPace, textPaceScale, textPacingState } from '../game/shared/preferences';
 import { SceneAssetReadinessTracker } from '../game/shared/scene-asset-readiness';
-import { CARD_H, CARD_W, COMBAT_REDUCED_MOTION_MIN_DELAY_MS, COMBAT_REDUCED_MOTION_TIMING_SCALE, COMBAT_SNAPPY_MIN_DELAY_MS, COMBAT_SNAPPY_TIMING_SCALE, COMBAT_STANDARD_REPEAT_TIMING_SCALE, ENEMY_ATTACK_RECOVER_MS, ENEMY_ATTACK_WINDUP_MS, ENEMY_HP_BAR, ENEMY_TURN_PREAMBLE_MS, FLOCK_ART_X, FLOCK_ART_Y, FLOCK_FX_X, FLOCK_FX_Y, FLOCK_HP_BAR, GAME_HEIGHT, GAME_WIDTH, HAND_Y, HUD_MENU_PANEL, PLAYER_ATTACK_RESOLVE_DELAY_MS, PLAYER_CARD_FEEDBACK_SETTLE_MS, PLAYER_CARD_RESOLVE_DELAY_MS, PLAYER_TURN_HANDOFF_DELAY_MS } from '../game/shared/layout-constants';
+import { CARD_H, CARD_W, COMBAT_REDUCED_MOTION_MIN_DELAY_MS, COMBAT_REDUCED_MOTION_TIMING_SCALE, COMBAT_SNAPPY_MIN_DELAY_MS, COMBAT_SNAPPY_TIMING_SCALE, COMBAT_STANDARD_REPEAT_TIMING_SCALE, ENEMY_ATTACK_RECOVER_MS, ENEMY_ATTACK_WINDUP_MS, ENEMY_HP_BAR, ENEMY_TURN_PREAMBLE_MS, FLOCK_ART_X, FLOCK_ART_Y, FLOCK_FX_X, FLOCK_FX_Y, GAME_HEIGHT, GAME_WIDTH, HAND_Y, HUD_MENU_PANEL, PLAYER_ATTACK_RESOLVE_DELAY_MS, PLAYER_CARD_FEEDBACK_SETTLE_MS, PLAYER_CARD_RESOLVE_DELAY_MS, PLAYER_TURN_HANDOFF_DELAY_MS } from '../game/shared/layout-constants';
 import { COMBAT_ACTION_TRAIL_TEXTURE, COMBAT_ATMOSPHERE_TEXTURE, COMBAT_CARD_BACK_TEXTURE, COMBAT_CAST_FOCUS_BURST_TEXTURE, COMBAT_ENCOUNTER_INTRO_TEXTURE, COMBAT_ENEMY_RECOVERY_AFTERGLOW_TEXTURE, COMBAT_ENEMY_WINDUP_PLAQUE_TEXTURE, COMBAT_FX_PARTICLE_TEXTURE, COMBAT_FX_TEXTURE, COMBAT_TARGET_LOCK_PULSE_TEXTURE, COMBAT_TARGET_RETICLE_TEXTURE, COMBAT_WINGBEAT_SPEND_TEXTURE, SUIT_FX_ANIM } from '../game/shared/fx-textures';
-import { type BattleBackdropRendererModule, type BattleDebugStateModule, type BattleForegroundRendererModule, type BattleFxPresenterModule, type BattleHandCardView, type BattleHandRendererModule, type BattleHudRendererModule, type BattleInspectCardView, type BattleInspectMode, type BattleInspectRendererModule, type BattleRewardRendererModule, type CombatDiscardChoice, type CombatFxAssetsModule, type CombatPreviewModule, type CombatReturnChoice, type DiscardChoiceModule, type FlockStatsOverlayModule, type InterruptibleDecision, loadBattleBackdropRendererModule, loadBattleDebugStateModule, loadBattleForegroundRendererModule, loadBattleFxPresenterModule, loadBattleHandRendererModule, loadBattleHudRendererModule, loadBattleInspectRendererModule, loadBattleRewardRendererModule, loadBossDossierModule, loadCombatFxAssetsModule, loadCombatPreviewModule, loadDiscardChoiceModule, loadFlockStatsOverlayModule, loadReturnChoiceModule, loadRouteSupplyDrawerModule, loadWaymarkReviewModule, openProfileScene, ownedWaymarkReviewEntry, type ReturnChoiceModule, type RouteSupplyDrawerModule, type WaymarkReviewModule } from '../game/shared/lazy-modules';
-import { battleCoreUiIconIds, battleDrawerUiIconIds, battleEssentialUiIconIds, battleInspectUiIconIds, battleRewardUiIconIds, battleSystemUiIconIds, enemyArtAssets, flockLeaderArtAssets, scrapArtAsset, snagCardBorderAsset, supplyCompactArtAssets, uiIconAssets, type UiIconId, waymarkCompactArtAssets } from '../art-assets';
+import { type BattleBackdropRendererModule, type BattleDebugStateModule, type BattleForegroundRendererModule, type BattleFxPresenterModule, type BattleHandCardView, type BattleHandRendererModule, type BattleHudRendererModule, type BattleInspectCardView, type BattleInspectMode, type BattleInspectRendererModule, type BattleRewardRendererModule, type CombatDiscardChoice, type CombatFxAssetsModule, type CombatPreviewModule, type CombatReturnChoice, type DiscardChoiceModule, type FlockStatsOverlayModule, type InterruptibleDecision, loadBattleBackdropRendererModule, loadBattleDebugStateModule, loadBattleForegroundRendererModule, loadBattleFxPresenterModule, loadBattleHandRendererModule, loadBattleHudRendererModule, loadBattleInspectRendererModule, loadBossDossierModule, loadCombatFxAssetsModule, loadCombatPreviewModule, loadDiscardChoiceModule, loadFlockStatsOverlayModule, loadReturnChoiceModule, openProfileScene, type ReturnChoiceModule, type RouteSupplyDrawerModule, type WaymarkReviewModule } from '../game/shared/lazy-modules';
+import { battleCoreUiIconIds, battleDrawerUiIconIds, battleEssentialUiIconIds, battleInspectUiIconIds, battleRewardUiIconIds, battleSystemUiIconIds, enemyArtAssets, flockLeaderArtAssets, scrapArtAsset, snagCardBorderAsset, supplyCompactArtAssets, uiIconAssets, waymarkCompactArtAssets } from '../art-assets';
 import { addUiIconImage, failedModuleLoadResult, queueRequiredUiIconAssets, queueUiIconAssets, runtimeImageLoadSnapshot, RuntimeLoadTimeoutError, withRuntimeLoadTimeout } from '../game/shared/asset-loading';
 import { roleIconForCard, statIconForKey, targetIconForTarget, zoneIconForLabel } from '../game/shared/ui-iconography';
-import { activeMapIndex, activeSeed, arcanaRewardPool, buildOutcomeFlightDetailsFor, cardLibrary, currentBattlefieldAsset, currentCombatNodes, currentMap, practiceEncounterId, recordCardAcquisitions, recordRunCardAcquisitions, runSupplyCapacity, setActiveMapIndex, setActiveRouteRhythm, setActiveSeed, setPracticeEncounterId } from '../game/shared/run-session';
+import { activeMapIndex, activeSeed, buildOutcomeFlightDetailsFor, cardLibrary, currentBattlefieldAsset, currentCombatNodes, currentMap, practiceEncounterId, recordRunCardAcquisitions, runSupplyCapacity, setActiveMapIndex, setActiveRouteRhythm, setActiveSeed, setPracticeEncounterId } from '../game/shared/run-session';
 import { birdAudio } from '../game/shared/bird-audio-director';
 import { createEncounterEnemiesForRouteNode, createFlock, selectedCombatRouteNode } from '../game/shared/encounter-setup';
-import { cardsFromSave, clearActiveRun, cloneCard, cloneRunState, completedRunId, createInitialRunState, loadRunHistory, persistActiveRun, persistFinishedRun, saveCards, shuffle } from '../game/shared/run-state';
+import { cardsFromSave, cloneCard, cloneRunState, createInitialRunState, loadRunHistory, persistActiveRun, persistFinishedRun, saveCards, shuffle } from '../game/shared/run-state';
 import { activeCardContract, cardCompactArtAsset, cardLabel, compactCardArtKey, displayName, displayText, fallbackCardColorCue, isSnagCard, loadedCardArtKey, renderSnagCardBorder } from '../game/shared/card-presentation';
 import { bossGoonViewAt, enemyViewAt, suitAccentColor, suitFxMeta } from '../game/shared/combat-status';
-import { activateRenderedAudioToggleControl, addWaymarkWithCapacity, clamp, flowHudPresentation, hideKwTooltip, playUiSound, renderAudioToggleControl, renderCloseControl, renderFieldPanel, renderPauseMenuOverlay, renderPauseToggleControl, renderRichText, renderSettingsMenuOverlay, renderUnifiedRunHud, showKwTooltip, zoneRank } from '../game/shared/ui-helpers';
+import { activateRenderedAudioToggleControl, clamp, flowHudPresentation, hideKwTooltip, playUiSound, renderAudioToggleControl, renderCloseControl, renderFieldPanel, renderPauseMenuOverlay, renderPauseToggleControl, renderRichText, renderSettingsMenuOverlay, renderUnifiedRunHud, showKwTooltip, zoneRank } from '../game/shared/ui-helpers';
 import { compactCardEffectSummary, compactHandCardSummary, compactSentenceText, formatEffects } from '../game/shared/effect-text';
-import { aggregateFlockStats, buildFlockStatRows, cardStatEntries, cardStatRows, flockStatLabel, targetLabel } from '../game/shared/card-stats';
-import { combatScrapReward, rewardProfileForRouteNode, routeMarkAccent, routeMarkEffects, routeMarkEffectText, routeMarkFamilyLabel, supplyAccent, waymarkGlyph, waymarkSynergyTags } from '../game/shared/route-text';
+import { aggregateFlockStats, buildFlockStatRows, cardStatEntries, flockStatLabel, targetLabel } from '../game/shared/card-stats';
+import { routeMarkAccent, routeMarkEffects } from '../game/shared/route-text';
 import { currentMove, type EnemyMoveContext, evaluateEnemyCondition, setEnemyMoveContext } from '../game/shared/enemy-moves';
 import type { Capstone } from '../game/signature-capstones';
 import type { TurnResult } from '../game/turn-practice';
 import type { BattleWaymarkSceneHost, CombatFxSceneHost, FlywayPage, FlywaySceneHost, PreenCandidateCard } from '../game/shared/scene-hosts';
+import * as markTracker from '../game/battle/battle-mark-tracker';
+import * as supplyController from '../game/battle/battle-supply-controller';
+import * as bossPhases from '../game/battle/battle-boss-phases';
+import * as leaderCall from '../game/battle/battle-leader-call';
+import * as encounterObjectives from '../game/battle/battle-encounter-objectives';
+import * as rewardFlow from '../game/battle/battle-reward-flow';
+import * as runReturn from '../game/battle/battle-run-return';
 
 export class BattleScene extends Phaser.Scene implements FlywaySceneHost, BattleWaymarkSceneHost, CombatFxSceneHost {
   flywayBookOpen?: boolean;
@@ -132,36 +135,36 @@ export class BattleScene extends Phaser.Scene implements FlywaySceneHost, Battle
   private encounter = 1;
   private maxEncounters = 2;
   currentRouteIndex = 0;
-  private completedRouteNodeIds: string[] = [];
+  completedRouteNodeIds: string[] = [];
   scrap = 0;
   runScrapEarned = 0;
   runScrapSpent = 0;
-  private runStartedAtMs = 0;
+  runStartedAtMs = 0;
   runSeenEnemyMoves = new Set<string>();
-  private runDistrictContracts: DistrictContractState[] = [];
+  runDistrictContracts: DistrictContractState[] = [];
   routeMarks: string[] = [];
   runSupplies: string[] = [];
   runSupplyCapacity = BASE_SUPPLY_SLOTS;
   runLeaderId?: string;
-  private runDifficulty = 0;
-  private runMode: RunMode = 'full';
+  runDifficulty = 0;
+  runMode: RunMode = 'full';
   private lastRunRewards?: ReturnType<typeof recordRun>;
-  private outcomeSaved = true;
+  outcomeSaved = true;
   flywayArchiveSaved = true;
-  private runSignalChoices: SignalChoiceEvent[] = [];
-  private runRewardEvents: CardRewardEvent[] = [];
-  private runRouteDecisions: RouteDecisionEvent[] = [];
-  private rewardDecisionStartedAtMs = 0;
-  private combatStartedAtMs = 0;
+  runSignalChoices: SignalChoiceEvent[] = [];
+  runRewardEvents: CardRewardEvent[] = [];
+  runRouteDecisions: RouteDecisionEvent[] = [];
+  rewardDecisionStartedAtMs = 0;
+  combatStartedAtMs = 0;
   runSuppliesUsed: string[] = [];
   runCombatResults: CombatResultSummary[] = [];
   killedByMove: string | undefined;
-  private freePreenNextDistrict = 0;
+  freePreenNextDistrict = 0;
   mode: GameMode = 'battle';
-  private combatEconomyAwarded = false;
-  private combatScrapAwarded = 0;
-  private combatRouteMarkAwarded?: RuntimeRouteMark;
-  private combatRouteMarkResolved = false;
+  combatEconomyAwarded = false;
+  combatScrapAwarded = 0;
+  combatRouteMarkAwarded?: RuntimeRouteMark;
+  combatRouteMarkResolved = false;
   waymarkChoices: RuntimeRouteMark[] = [];
   waymarkRewardBuildObservations: Record<string, string[]> = {};
   rewardChoices: Card[] = [];
@@ -187,14 +190,14 @@ export class BattleScene extends Phaser.Scene implements FlywaySceneHost, Battle
   inspectOverlay: InspectOverlay | undefined;
   private inspectedCardId: string | undefined;
   pauseOverlayOpen = false;
-  private pauseSaveFailed = false;
+  pauseSaveFailed = false;
   settingsOverlayOpen = false;
   private systemOverlayLayer?: Phaser.GameObjects.Container;
   private systemOverlayRefreshQueued = false;
   waymarkDrawerOpen = false;
-  private waymarkReviewModule?: WaymarkReviewModule;
-  private waymarkReviewLoading = false;
-  private waymarkReviewFailed = false;
+  waymarkReviewModule?: WaymarkReviewModule;
+  waymarkReviewLoading = false;
+  waymarkReviewFailed = false;
   supplyDrawerOpen = false;
   supplyDrawerFocusIndex = 0;
   supplyDrawerArmedIndex: number | undefined;
@@ -202,7 +205,7 @@ export class BattleScene extends Phaser.Scene implements FlywaySceneHost, Battle
   waymarkDrawerScroll = 0;
   private cardReviewScroll = 0;
   private optionalArtRequested = false;
-  private rewardChoiceGlowBurstBursts = 0;
+  rewardChoiceGlowBurstBursts = 0;
   controllerChoiceIndex = 0;
   battleInputActive = false;
   playedCardIdsThisCombat = new Set<string>();
@@ -227,9 +230,9 @@ export class BattleScene extends Phaser.Scene implements FlywaySceneHost, Battle
   statInvalidActions = 0;
   statCancelledActions = 0;
   statDamageTakenByMove = new Map<string, EnemyMoveDamageSummary>();
-  private encounterObjective?: EncounterObjective;
+  encounterObjective?: EncounterObjective;
   encounterObjectiveFeedbackStatus?: 'active' | 'complete' | 'failed';
-  private encounterObjectiveFeedbackBursts = 0;
+  encounterObjectiveFeedbackBursts = 0;
   enemyDefeatedTurns = new Map<string, number>();
   zeroCostThisTurn = 0;
   roostCards = 0;
@@ -244,7 +247,7 @@ export class BattleScene extends Phaser.Scene implements FlywaySceneHost, Battle
   cardsPlayedThisTurn = 0;
   private activeTermIntroduction?: ActiveTermIntroduction;
   private termCalloutModule?: typeof import('../game/battle/term-callout');
-  private relicImpact?: typeof import('../game/relic-supply-impact');
+  relicImpact?: typeof import('../game/relic-supply-impact');
   // Last-rendered formation state, so transitions fire a one-shot banner/FX.
   private lastFlockState: FlockState = 'holding';
   // Floating large-card preview shown while hovering a hand card.
@@ -352,7 +355,7 @@ export class BattleScene extends Phaser.Scene implements FlywaySceneHost, Battle
   combatTurnBannerBursts = 0;
   combatRoostHandoffBursts = 0;
   combatPlayerTurnRallyBursts = 0;
-  private activeFxParticleBursts = 0;
+  activeFxParticleBursts = 0;
   activeGeneratedFxSprites = 0;
   private combatFxAssetsRequested = false;
   combatFxModule?: CombatFxAssetsModule;
@@ -367,17 +370,17 @@ export class BattleScene extends Phaser.Scene implements FlywaySceneHost, Battle
   private battleHudRendererReady = false;
   private battleHudRendererModule?: BattleHudRendererModule;
   private battleHandRendererReady = false;
-  private battleHandRendererModule?: BattleHandRendererModule;
+  battleHandRendererModule?: BattleHandRendererModule;
   battleSupplyDrawerModule?: RouteSupplyDrawerModule;
   battleSupplyDrawerLoading = false;
   battleSupplyDrawerFailed = false;
-  private discardChoiceModule?: DiscardChoiceModule;
+  discardChoiceModule?: DiscardChoiceModule;
   private discardChoiceModuleReady = false;
   private returnChoiceModule?: ReturnChoiceModule;
   private returnChoiceModuleReady = false;
-  private battleRewardRendererModule?: BattleRewardRendererModule;
-  private battleRewardRendererLoading = false;
-  private battleRewardRendererFailed = false;
+  battleRewardRendererModule?: BattleRewardRendererModule;
+  battleRewardRendererLoading = false;
+  battleRewardRendererFailed = false;
   private battleInspectRendererModule?: BattleInspectRendererModule;
   private battleInspectRendererLoading = false;
   private battleInspectRendererFailed = false;
@@ -406,10 +409,10 @@ export class BattleScene extends Phaser.Scene implements FlywaySceneHost, Battle
   private battleBackdropReuses = 0;
   private battleHandBuilds = 0;
   private battleHandReuses = 0;
-  private battleRouteCheckpoint!: RunState;
+  battleRouteCheckpoint!: RunState;
   battleStartingData!: BattleSceneData;
   private practiceRematch = false;
-  private rewardClaims: RewardCheckpoint['claims'] = [];
+  rewardClaims: RewardCheckpoint['claims'] = [];
   private rewardResume?: RewardCheckpoint;
 
   constructor() {
@@ -785,165 +788,17 @@ export class BattleScene extends Phaser.Scene implements FlywaySceneHost, Battle
     else captureTurn(this);
   }
 
-  // Consume route-granted pending combat modifiers at combat start (Supplies,
-  // Signals, and Waymarks that set up the next fight).
-  private applyNextCombatMods(pending: NextCombatMods | undefined) {
-    if (!pending) return;
-    if (pending.wingbeatBonus) { this.energy += pending.wingbeatBonus; this.logEvent(`Ivo’s relay adds ${pending.wingbeatBonus} Wingbeat on the opening turn.`); }
-    if (pending.openSkyGuard) this.flock.openSkyGuard += pending.openSkyGuard;
-    if (pending.reduceNextOpenSky) this.flock.openSkyReduction += pending.reduceNextOpenSky;
-    if (pending.startOpenSky) { this.flock.exposed = true; this.flock.exposedTurns = 2; }
-    if (pending.enemyCover) this.enemies.forEach((enemy) => { enemy.block += pending.enemyCover ?? 0; });
-    if (pending.bossDamageShield && currentCombatNodes()[this.currentRouteIndex]?.type === 'boss') {
-      const cover = flywayCoverGain(this.flyway, pending.bossDamageShield);
-      this.flock.block += cover;
-      this.observeCardEffect('cover', cover);
-      this.logEvent(`Boss prep adds ${cover} Cover.`);
-    }
-  }
+  private applyNextCombatMods(pending: NextCombatMods | undefined) { return markTracker.applyNextCombatMods(this, pending); }
 
-  // --- Waymarks --------------------------------------------------------------
-  // Waymarks are persistent run-long item modifiers. Each owned mark fires its authored
-  // `effect` at its `trigger` through resolveMarkEffect, so authored marks
-  // actually reshape combat instead of being decorative collectibles.
-  private ownedMarkDefs() {
-    return [...this.routeMarks
-      .map((id) => alphaRouteMarkLibrary.get(id))
-      .filter((mark): mark is NonNullable<typeof mark> => !!mark), ...capstoneMarks(this.flyway.capstone)];
-  }
+  ownedMarkDefs() { return markTracker.ownedMarkDefs(this); }
 
-  // The closed mark-effect verb set the runtime honors at a trigger point.
-  // Economy/passive verbs (gainScrap/addHeal/reducePreenPrice/reduceOpenSky/
-  // gainSupplyChoice) are consumed at their own dedicated sites, not here.
-  private resolveMarkEffect(effect: string, markName: string) {
-    const parsed = parseEffect(effect);
-    if (!parsed) return;
-    const rawValue = parseEffectValue(parsed.args[1] ?? parsed.args[0], 0);
-    const value = ['gainCover', 'bossDamageShield'].includes(parsed.name) ? flywayCoverGain(this.flyway, rawValue) : rawValue;
-    switch (parsed.name) {
-      case 'gainCover':
-        this.flock.block += value;
-        this.observeCardEffect('cover', value);
-        if (value > 0) {
-          birdAudio.play('cover', Math.min(1.25, 0.72 + value / 14));
-          this.queueFlockMotion('brace');
-          this.presentNumberFeedback(FLOCK_FX_X, FLOCK_FX_Y, '#c9a6ff', {
-            target: 'flock', kind: 'cover', source: `Waymark: ${markName}`, amount: value, suffix: ' Cover', reducedMotion: prefersReducedMotion(),
-          });
-          this.coverBuildFx('nests');
-        }
-        break;
-      case 'gainCoverPerWaymark': {
-        const cover = flywayCoverGain(this.flyway, value * this.routeMarks.length);
-        this.flock.block += cover;
-        this.observeCardEffect('cover', cover);
-        if (cover > 0) {
-          birdAudio.play('cover', Math.min(1.25, 0.72 + cover / 14));
-          this.queueFlockMotion('brace');
-          this.presentNumberFeedback(FLOCK_FX_X, FLOCK_FX_Y, '#c9a6ff', {
-            target: 'flock', kind: 'cover', source: `Waymark: ${markName}`, amount: cover, suffix: ' Cover', reducedMotion: prefersReducedMotion(),
-          });
-          this.coverBuildFx('nests');
-        }
-        break;
-      }
-      case 'gainWingbeat':
-        this.energy += value;
-        this.observeCardEffect('wingbeats', value);
-        this.wingbeatGainFx(value);
-        break;
-      case 'gainEnergyNextTurn':
-        this.nextTurnEnergyBonus += value;
-        this.bankNextTurnFx(value, `+${value} next Wingbeat`, '#dffbff', 0x8df4ff);
-        break;
-      case 'gainResonance':
-        this.gainResonance(value);
-        break;
-      case 'gainScrap':
-        this.scrap += value;
-        this.runScrapEarned += Math.max(0, value);
-        break;
-      case 'gainOpenSkyGuard':
-        this.gainOpenSkyGuard(value, markName);
-        break;
-      case 'reduceNextOpenSky':
-        this.flock.openSkyReduction += value;
-        break;
-      case 'draw':
-        this.drawCards(value);
-        break;
-      case 'damageAll':
-        this.enemies
-          .filter((enemy) => enemy.hp > 0)
-          .forEach((enemy) => this.damageEnemy(enemy.id, value, markName));
-        break;
-      case 'heal':
-        this.healFlock(value, markName);
-        break;
-      case 'nextCoverBonus':
-        this.pendingNestCoverBonus += value;
-        this.bankNextTurnFx(value, `+${value} next Cover`, '#c9a6ff', 0xc9a6ff);
-        break;
-      case 'retainHand':
-        this.retainCards(value, markName);
-        break;
-      case 'nextTurnDraw':
-        this.nextTurnDrawBonus += value;
-        this.bankNextTurnFx(value, value >= 0 ? `+${value} next draw` : `${value} next draw`, '#f7d889', 0xf7d889);
-        break;
-      case 'repeatNextSupply':
-        this.pendingSupplyRepeats += value;
-        break;
-      case 'cleanseFlock':
-        this.cleanseFlock(value, markName);
-        break;
-      case 'bossDamageShield':
-        if (currentCombatNodes()[this.currentRouteIndex]?.type === 'boss') {
-          this.flock.block += value;
-          this.observeCardEffect('cover', value);
-          if (value > 0) {
-            birdAudio.play('cover', Math.min(1.25, 0.72 + value / 14));
-            this.queueFlockMotion('brace');
-            this.presentNumberFeedback(FLOCK_FX_X, FLOCK_FX_Y, '#ffe1a3', {
-              target: 'flock', kind: 'cover', source: `Waymark: ${markName}`, amount: value, suffix: ' Cover', reducedMotion: prefersReducedMotion(),
-            });
-            this.coverBuildFx('nests');
-          }
-        }
-        break;
-    }
-  }
+  resolveMarkEffect(effect: string, markName: string) { return markTracker.resolveMarkEffect(this, effect, markName); }
 
-  private markFeedbackSummary(mark: RuntimeRouteMark) {
-    const effect = routeMarkEffectText(mark).replace(/\.$/, '')
-      .replace(/^The next Supply resolves /, 'Next Supply x')
-      .replace(/^Next district starts with /, 'Next district: ');
-    const map: Record<string, string> = {
-      onSupplyUsed: 'Supply combo', onEnemyCoverBroken: 'Cover broken', onEnterMolt: 'Molt',
-      onHealFlock: 'Healing', onRoostWithWingbeat: 'Unspent Wingbeat',
-      onRoostWithCardsInHand: 'Held card', onTurnEndNoOverextension: 'Clean Roost',
-    };
-    if (map[mark.trigger]) return `${map[mark.trigger]}: ${effect}`;
-    const suit = /^onSuitPlayed\(([^)]+)\)$/.exec(mark.trigger)?.[1];
-    if (suit) return `${suit[0].toUpperCase()}${suit.slice(1)}: ${effect}`;
-    const nth = /^onNthCardThisTurn\((\d+)\)$/.exec(mark.trigger)?.[1];
-    if (nth) return `Card ${nth}: ${effect}`;
-    const lowCard = /^onLowCardTurn\((\d+)\)$/.exec(mark.trigger)?.[1];
-    return lowCard ? `${lowCard}-card Roost: ${effect}` : effect;
-  }
+  markFeedbackSummary(mark: RuntimeRouteMark) { return markTracker.markFeedbackSummary(this, mark); }
 
-  private showWaymarkFeedback(mark: RuntimeRouteMark) {
-    const summary = this.markFeedbackSummary(mark);
-    this.waymarkFeedback = [
-      { id: mark.id, name: mark.name, summary, turn: this.turn },
-      ...this.waymarkFeedback
-    ].slice(0, 4);
+  showWaymarkFeedback(mark: RuntimeRouteMark) { return markTracker.showWaymarkFeedback(this, mark); }
 
-    this.presentTriggerFeedback(mark.name, summary, this.waymarkAccent(mark));
-    this.events.emit('waymark-fired', mark);
-  }
-
-  private presentTriggerFeedback(name: string, summary: string, accent: number) {
+  presentTriggerFeedback(name: string, summary: string, accent: number) {
     if (!this.fxLayer?.active) return;
     this.battleFxPresenterModule?.presentTriggerFeedback(this, this.fxLayer, {
       name, summary, accent, turn: this.turn, fontFamily: UI_FONT,
@@ -951,7 +806,7 @@ export class BattleScene extends Phaser.Scene implements FlywaySceneHost, Battle
     });
   }
 
-  private presentNumberFeedback(x: number, y: number, color: string, value: import('../game/battle/number-feedback').NumberFeedback) {
+  presentNumberFeedback(x: number, y: number, color: string, value: import('../game/battle/number-feedback').NumberFeedback) {
     if (this.battleFxPresenterModule) {
       this.battleFxPresenterModule.presentNumberFeedback(this, this.fxLayer, x, y, color, value, textPaceScale());
     } else {
@@ -966,13 +821,13 @@ export class BattleScene extends Phaser.Scene implements FlywaySceneHost, Battle
     });
   }
 
-  private presentFlockResult(amount: number, suffix: string, color: string, source: string) {
+  presentFlockResult(amount: number, suffix: string, color: string, source: string) {
     this.presentNumberFeedback(FLOCK_FX_X, FLOCK_FX_Y, color, {
       target: 'flock', kind: suffix.trim(), source, amount, suffix, reducedMotion: prefersReducedMotion(),
     });
   }
 
-  private presentEnemyStatus(enemy: Enemy, label: string, color: string) {
+  presentEnemyStatus(enemy: Enemy, label: string, color: string) {
     const view = this.enemyView(enemy);
     this.presentNumberFeedback(view.x, view.y, color, {
       target: enemy.id, kind: `status:${label}`, source: label, amount: 0, suffix: '', label,
@@ -980,224 +835,56 @@ export class BattleScene extends Phaser.Scene implements FlywaySceneHost, Battle
     });
   }
 
-  private supplyFeedbackSummary(supply: RuntimeSupply, repeats = 1) {
-    const summary = formatEffects(supply.effects)
-      .replace(/\s+/g, ' ')
-      .replace(/\.$/, '');
-    return repeats > 1 ? `x${repeats}: ${summary}` : summary;
-  }
+  supplyFeedbackSummary(supply: RuntimeSupply, repeats = 1) { return supplyController.supplyFeedbackSummary(this, supply, repeats); }
 
-  private showSupplyFeedback(supply: RuntimeSupply, repeats = 1) {
-    const summary = this.supplyFeedbackSummary(supply, repeats);
-    this.supplyFeedback = [
-      { id: supply.id, name: supply.name, summary, timing: supply.timing, turn: this.turn },
-      ...this.supplyFeedback
-    ].slice(0, 4);
+  showSupplyFeedback(supply: RuntimeSupply, repeats = 1) { return supplyController.showSupplyFeedback(this, supply, repeats); }
 
-    this.presentTriggerFeedback(supply.name, summary, 0xffb86b);
-  }
+  triggerWaymark(mark: RuntimeRouteMark) { return markTracker.triggerWaymark(this, mark); }
 
-  private triggerWaymark(mark: RuntimeRouteMark) {
-    routeMarkEffects(mark).forEach((effect) => this.resolveMarkEffect(effect, mark.name));
-    this.showWaymarkFeedback(mark);
-    this.logEvent(`${mark.name}: ${mark.description}`);
-  }
+  applyMarkTrigger(trigger: string) { return markTracker.applyMarkTrigger(this, trigger); }
 
-  private applyMarkTrigger(trigger: string) {
-    for (const mark of this.ownedMarkDefs()) {
-      if (mark.trigger !== trigger) continue;
-      this.triggerWaymark(mark);
-    }
-  }
+  markValue(trigger: string, verb: string) { return markTracker.markValue(this, trigger, verb); }
 
-  // Sum the numeric arg of a verb across owned marks at a trigger (for passive
-  // modifiers like quiet_landing's reduceOpenSky).
-  private markValue(trigger: string, verb: string) {
-    let total = 0;
-    for (const mark of this.ownedMarkDefs()) {
-      if (mark.trigger !== trigger) continue;
-      for (const effect of routeMarkEffects(mark)) {
-        const parsed = parseEffect(effect);
-        if (parsed && parsed.name === verb) total += parseEffectValue(parsed.args[1] ?? parsed.args[0], 0);
-      }
-    }
-    return total;
-  }
+  private applyCombatStartMarks() { return markTracker.applyCombatStartMarks(this); }
 
-  // Reset the per-combat latches and fire combatStart marks. Called once per
-  // combat from create() (after fxLayer exists), so cover/wingbeat marks land
-  // on turn 1 and aren't wiped by the next turn's energy/block reset.
-  private applyCombatStartMarks() {
-    this.markFiredThisCombat = new Set();
-    this.markFiredThisTurn = new Set();
-    this.markFirstOpenSkyConsumed = false;
-    this.cardsPlayedThisTurn = 0;
-    this.applyMarkTrigger('combatStart');
-  }
+  roostRestraintMarkMatches(mark: RuntimeRouteMark, cardsHeld: number, wingbeat: number, cardsPlayed: number) { return markTracker.roostRestraintMarkMatches(this, mark, cardsHeld, wingbeat, cardsPlayed); }
 
-  private roostRestraintMarkMatches(mark: RuntimeRouteMark, cardsHeld: number, wingbeat: number, cardsPlayed: number) {
-    return roostRetainTriggerMatches(mark.trigger, cardsHeld, wingbeat, cardsPlayed, OVEREXTENSION_CARD_THRESHOLD);
-  }
+  projectedRoostRetainCount() { return markTracker.projectedRoostRetainCount(this); }
 
-  private projectedRoostRetainCount() {
-    const triggered = this.ownedMarkDefs()
-      .filter((mark) => !this.markFiredThisCombat.has(mark.id))
-      .filter((mark) => this.roostRestraintMarkMatches(mark, this.hand.length, this.energy, this.cardsPlayedThisTurn))
-      .reduce((total, mark) => total + routeMarkEffects(mark).reduce((sum, effect) => {
-        const parsed = parseEffect(effect);
-        return sum + (parsed?.name === 'retainHand' ? Number(parsed.args[0]) || 0 : 0);
-      }, 0), 0);
-    return Math.min(this.hand.length, Math.max(0, this.pendingRetainHand + triggered));
-  }
+  private retentionPlan() { return markTracker.retentionPlan(this); }
 
-  private retentionPlan() {
-    const count = this.projectedRoostRetainCount();
-    const cards = retainPriorityItems(this.hand, count, this.selectedInstanceId);
-    return {
-      count,
-      cards,
-      selectedPriority: cards.some((card) => card.instanceId === this.selectedInstanceId)
-        ? this.selectedInstanceId
-        : undefined,
-    };
-  }
+  retainCards(amount: number, source: string): RetainSource { return markTracker.retainCards(this, amount, source); }
 
-  private retainCards(amount: number, source: string): RetainSource {
-    if (this.roostRetainPool.length) {
-      const retained = retainedInOriginalOrder(
-        this.roostRetainPool,
-        amount,
-        this.roostRetainPriorityInstanceId,
-      );
-      if (retained.length) {
-        const retainedIds = new Set(retained.map((card) => card.instanceId));
-        this.roostRetainPool = this.roostRetainPool.filter((card) => !retainedIds.has(card.instanceId));
-        this.discardPile = this.discardPile.filter((card) => !retainedIds.has(card.instanceId));
-        this.hand.push(...retained);
-        this.logEvent(`${source} retains ${retained.length} card${retained.length === 1 ? '' : 's'} for next turn.`);
-        this.bankNextTurnFx(retained.length, `Retain ${retained.length}`, '#dffbff', 0x8df4ff);
-        return 'roostDiscard';
-      }
-    }
-    this.pendingRetainHand += amount;
-    this.logEvent(`${source} retains ${amount} card${amount === 1 ? '' : 's'} for next turn.`);
-    this.bankNextTurnFx(amount, `Retain ${amount}`, '#dffbff', 0x8df4ff);
-    return 'pending';
-  }
+  fireOncePerCombatMark(mark: RuntimeRouteMark) { return markTracker.fireOncePerCombatMark(this, mark); }
 
-  private fireOncePerCombatMark(mark: RuntimeRouteMark) {
-    if (this.markFiredThisCombat.has(mark.id)) return;
-    this.markFiredThisCombat.add(mark.id);
-    this.triggerWaymark(mark);
-  }
+  fireOncePerTurnMark(mark: RuntimeRouteMark) { return markTracker.fireOncePerTurnMark(this, mark); }
 
-  private fireOncePerTurnMark(mark: RuntimeRouteMark) {
-    if (this.markFiredThisTurn.has(mark.id)) return;
-    this.markFiredThisTurn.add(mark.id);
-    this.triggerWaymark(mark);
-  }
+  private checkNthCardMarks() { return markTracker.checkNthCardMarks(this); }
 
-  // onNthCardThisTurn(N) marks: fire once per combat the first time the player
-  // has played N cards in a single turn.
-  private checkNthCardMarks() {
-    for (const mark of this.ownedMarkDefs()) {
-      const nth = /^onNthCardThisTurn\((\d+)\)$/.exec(mark.trigger);
-      if (!nth || this.cardsPlayedThisTurn !== Number(nth[1]) || this.markFiredThisCombat.has(mark.id)) continue;
-      this.markFiredThisCombat.add(mark.id);
-      this.triggerWaymark(mark);
-    }
-  }
+  private checkRoostRestraintMarks(cardsHeldAtRoost: number, wingbeatAtRoost: number, cardsPlayedAtRoost: number) { return markTracker.checkRoostRestraintMarks(this, cardsHeldAtRoost, wingbeatAtRoost, cardsPlayedAtRoost); }
 
-  private checkRoostRestraintMarks(cardsHeldAtRoost: number, wingbeatAtRoost: number, cardsPlayedAtRoost: number) {
-    for (const mark of this.ownedMarkDefs()) {
-      if (this.roostRestraintMarkMatches(mark, cardsHeldAtRoost, wingbeatAtRoost, cardsPlayedAtRoost)) this.fireOncePerCombatMark(mark);
-    }
-  }
+  checkSupplyUsedMarks() { return markTracker.checkSupplyUsedMarks(this); }
 
-  private checkSupplyUsedMarks() {
-    for (const mark of this.ownedMarkDefs()) {
-      if (mark.trigger !== 'onSupplyUsed') continue;
-      if (routeMarkEffects(mark).some((effect) => parseEffect(effect)?.name === 'repeatNextSupply')) {
-        this.triggerWaymark(mark);
-        continue;
-      }
-      this.fireOncePerCombatMark(mark);
-    }
-  }
+  private checkEnterMoltMarks() { return markTracker.checkEnterMoltMarks(this); }
 
-  private checkEnterMoltMarks() {
-    for (const m of this.ownedMarkDefs()) if (m.trigger === 'onEnterMolt') this.fireOncePerCombatMark(m);
-  }
+  private checkSuitPlayedMarks(suit: string | null) { return markTracker.checkSuitPlayedMarks(this, suit); }
 
-  private checkSuitPlayedMarks(suit: string | null) {
-    if (suit) for (const m of this.ownedMarkDefs()) if (m.trigger === `onSuitPlayed(${suit})`) this.fireOncePerTurnMark(m);
-  }
+  private checkHealFlockMarks() { return markTracker.checkHealFlockMarks(this); }
 
-  private checkHealFlockMarks() {
-    for (const m of this.ownedMarkDefs()) if (m.trigger === 'onHealFlock') this.fireOncePerTurnMark(m);
-  }
+  checkEnemyCoverBrokenMarks() { return markTracker.checkEnemyCoverBrokenMarks(this); }
 
-  private checkEnemyCoverBrokenMarks() {
-    for (const m of this.ownedMarkDefs()) if (m.trigger === 'onEnemyCoverBroken') this.fireOncePerTurnMark(m);
-  }
+  checkResonanceSpentMarks() { return markTracker.checkResonanceSpentMarks(this); }
 
-  private checkResonanceSpentMarks() {
-    for (const mark of this.ownedMarkDefs()) {
-      if (mark.trigger !== 'onResonanceSpent') continue;
-      this.fireOncePerCombatMark(mark);
-    }
-  }
+  private checkNoDamageTurnMarks() { return markTracker.checkNoDamageTurnMarks(this); }
 
-  private checkNoDamageTurnMarks() {
-    for (const mark of this.ownedMarkDefs()) {
-      if (mark.trigger !== 'onTurnEndNoHpLoss') continue;
-      this.fireOncePerCombatMark(mark);
-    }
-  }
-
-  // mapStart marks grant their supply into the run as the flock enters the next
-  // district (reused this.runSupplies flows into createRouteReturnState).
-  private applyMapStartMarks() {
-    for (const mark of this.ownedMarkDefs()) {
-      if (mark.trigger !== 'mapStart') continue;
-      for (const effect of routeMarkEffects(mark)) {
-        const parsed = parseEffect(effect);
-        if (parsed && parsed.name === 'gainSupplyChoice' && this.runSupplies.length < 2) {
-          const ids = [...alphaSupplyLibrary.keys()].filter((id) => !this.runSupplies.includes(id));
-          const pick = ids[Math.floor(this.combatRandom() * ids.length)];
-          if (pick) {
-            this.runSupplies.push(pick);
-            this.logEvent(`${mark.name}: a Supply is stashed for the new district.`);
-          }
-        }
-        if (parsed && parsed.name === 'freePreenNextDistrict') {
-          const value = parseEffectValue(parsed.args[1] ?? parsed.args[0], 0) || 1;
-          this.freePreenNextDistrict += value;
-          this.logEvent(`${mark.name}: ${value} free Preen waits in the next district.`);
-        }
-        if (parsed && parsed.name === 'districtStartKit') {
-          const value = parseEffectValue(parsed.args[1] ?? parsed.args[0], 0) || 1;
-          this.freePreenNextDistrict += value;
-          for (let i = 0; i < value && this.runSupplies.length < this.runSupplyCapacity; i += 1) {
-            const ids = [...alphaSupplyLibrary.keys()].filter((id) => !this.runSupplies.includes(id));
-            const pick = ids[Math.floor(this.combatRandom() * ids.length)];
-            if (pick) this.runSupplies.push(pick);
-          }
-          this.logEvent(`${mark.name}: the next district starts with Preen and packed gear.`);
-        }
-        if (parsed && parsed.name === 'gainScrap') {
-          const value = parseEffectValue(parsed.args[1] ?? parsed.args[0], 0);
-          this.scrap += value;
-          this.runScrapEarned += Math.max(0, value);
-          this.logEvent(`${mark.name}: +${value} Scrap waits on the reopened route.`);
-        }
-      }
-    }
-  }
+  applyMapStartMarks() { return markTracker.applyMapStartMarks(this); }
 
   create() {
     loadFlyway(this);
     void import('../game/combat-aura').then(m => { if (this.sys.isActive()) m.dressCombatAura(this); }).catch(() => undefined);
+    // Finishers, the Phase II awakening, afterimages and rooftop props. Purely
+    // presentation: a fight that starts before it arrives simply plays without it.
+    void import('../game/battle/combat-choreo').then(m => { if (this.sys.isActive()) m.installCombatChoreo(this, this.flywayMapIndex); }).catch(() => undefined);
     syncSceneAnimationPace(this);
     birdAudio.setMood(this.battlefieldMood() === 'boss' ? 'boss' : 'battle');
     birdAudio.play('battle.enter', { tier: this.battlefieldMood() === 'boss' ? 'boss' : this.enemies.some((enemy) => enemy.runtime.type === 'elite') ? 'elite' : 'street', district: this.flywayMapIndex });
@@ -2270,7 +1957,7 @@ private playBattleIntro(onComplete?: () => void) {
     );
   }
 
-  private combatImpactFlash(x: number, y: number, color: number, direction: 1 | -1 = 1, heavy = false) {
+  combatImpactFlash(x: number, y: number, color: number, direction: 1 | -1 = 1, heavy = false) {
     return this.combatFxModule?.combatImpactFlash.call(this, x, y, color, direction, heavy);
   }
 
@@ -2306,11 +1993,11 @@ private playBattleIntro(onComplete?: () => void) {
     return this.combatFxModule?.combatEnemyCoverBlock.call(this, x, y, scale);
   }
 
-  private combatPerfectBraceRiposte(x: number, y: number, scale = 1) {
+  combatPerfectBraceRiposte(x: number, y: number, scale = 1) {
     return this.combatFxModule?.combatPerfectBraceRiposte.call(this, x, y, scale);
   }
 
-  private combatPinnedOpeningStrike(x: number, y: number, scale = 1) {
+  combatPinnedOpeningStrike(x: number, y: number, scale = 1) {
     return this.combatFxModule?.combatPinnedOpeningStrike.call(this, x, y, scale);
   }
 
@@ -2374,7 +2061,7 @@ private playBattleIntro(onComplete?: () => void) {
     return this.combatFxModule?.combatResourceOvercap.call(this, x, y, scale);
   }
 
-  private combatFourSuitRally(x: number, y: number, scale = 1) {
+  combatFourSuitRally(x: number, y: number, scale = 1) {
     return this.combatFxModule?.combatFourSuitRally.call(this, x, y, scale);
   }
 
@@ -2402,7 +2089,7 @@ private playBattleIntro(onComplete?: () => void) {
     return this.combatFxModule?.combatEnemySupportCue.call(this, x, y, scale, texture, name);
   }
 
-  private combatCoverShatter(x: number, y: number, scale = 1) {
+  combatCoverShatter(x: number, y: number, scale = 1) {
     return this.combatFxModule?.combatCoverShatter.call(this, x, y, scale);
   }
 
@@ -2465,7 +2152,7 @@ private playBattleIntro(onComplete?: () => void) {
     return this.combatFxModule?.combatWingbeatSurge.call(this, x, y, scale);
   }
 
-  private wingbeatGainFx(amount: number) {
+  wingbeatGainFx(amount: number) {
     if (amount <= 0) return;
     const x = FLOCK_FX_X - 10;
     const y = FLOCK_FX_Y - 48;
@@ -2522,7 +2209,7 @@ private playBattleIntro(onComplete?: () => void) {
     }
   }
 
-  private gainOpenSkyGuard(amount: number, source = 'Open Sky Guard') {
+  gainOpenSkyGuard(amount: number, source = 'Open Sky Guard') {
     if (amount <= 0) return;
     this.flock.openSkyGuard += amount;
     this.logEvent(`${source} adds ${amount} Open Sky Guard.`);
@@ -2872,7 +2559,7 @@ private playBattleIntro(onComplete?: () => void) {
     });
   }
 
-  private sparkBurst(x: number, y: number, color: number, count = 18, speed = 145) {
+  sparkBurst(x: number, y: number, color: number, count = 18, speed = 145) {
     if (prefersReducedMotion()) return;
     const anim = this.fxAnimForColor(color);
     const repeats = count >= 22 ? 2 : 1;
@@ -2912,7 +2599,7 @@ private playBattleIntro(onComplete?: () => void) {
     }
   }
 
-  private windedFx(x: number, y: number) {
+  windedFx(x: number, y: number) {
     if (this.statusAccentActive('combat-winded-gust', x)) return;
     this.combatWindedGust(x, y - 10, 0.86);
   }
@@ -2933,7 +2620,7 @@ private playBattleIntro(onComplete?: () => void) {
     return this.combatFxModule?.combatBankCache.call(this, x, y, scale);
   }
 
-  private combatSupplyUseBurst(x: number, y: number, scale = 1) {
+  combatSupplyUseBurst(x: number, y: number, scale = 1) {
     return this.combatFxModule?.combatSupplyUseBurst.call(this, x, y, scale);
   }
 
@@ -3008,7 +2695,7 @@ private playBattleIntro(onComplete?: () => void) {
     });
   }
 
-  private flowGainFx(amount = 1, color = '#8df4ff') {
+  flowGainFx(amount = 1, color = '#8df4ff') {
     if (amount <= 0) return;
     const x = FLOCK_FX_X + 4;
     const y = FLOCK_FX_Y - 32;
@@ -3026,7 +2713,7 @@ private playBattleIntro(onComplete?: () => void) {
     this.presentFlockResult(amount, ' Flow', color, 'flow');
   }
 
-  private cleanseFx(cleared: number) {
+  cleanseFx(cleared: number) {
     if (cleared <= 0) return;
     const x = FLOCK_FX_X + 2;
     const y = FLOCK_FX_Y - 26;
@@ -3048,7 +2735,7 @@ private playBattleIntro(onComplete?: () => void) {
     this.presentFlockResult(cleared, ' cleansed', '#dffbff', 'cleanse');
   }
 
-  private bankNextTurnFx(amount: number, label: string, color = '#dffbff', moteColor = 0x8df4ff) {
+  bankNextTurnFx(amount: number, label: string, color = '#dffbff', moteColor = 0x8df4ff) {
     if (amount === 0) return;
     const x = FLOCK_FX_X + 118;
     const y = FLOCK_FX_Y - 18;
@@ -3261,7 +2948,7 @@ private playBattleIntro(onComplete?: () => void) {
     });
   }
 
-  private coverBuildFx(suit?: string | null) {
+  coverBuildFx(suit?: string | null) {
     const meta = suitFxMeta(suit ?? 'nests');
     this.combatCoverGuard(FLOCK_FX_X, FLOCK_FX_Y + 24, 1);
     this.fxMoteBurst(FLOCK_FX_X, FLOCK_FX_Y + 32, meta.color, {
@@ -3357,12 +3044,12 @@ private playBattleIntro(onComplete?: () => void) {
     });
   }
 
-  private queueCurrentWaymarkArtLoad() {
+  queueCurrentWaymarkArtLoad() {
     const assets = uniqueImageAssets(this.routeMarks.map((id) => waymarkCompactArtAssets[id]));
     this.queueImageAssets(assets, 'Waymark art');
   }
 
-  private queueWaymarkRewardArtLoad() {
+  queueWaymarkRewardArtLoad() {
     const assets = uniqueImageAssets(this.waymarkChoices.map((mark) => waymarkCompactArtAssets[mark.id]));
     this.queueImageAssets(assets, 'Waymark reward art');
   }
@@ -3371,7 +3058,7 @@ private playBattleIntro(onComplete?: () => void) {
     queueRuntimeImageAssets(this, assets, warning, onComplete);
   }
 
-  private queueCurrentSupplyArtLoad() {
+  queueCurrentSupplyArtLoad() {
     const assets = uniqueImageAssets(this.runSupplies.map((id) => supplyCompactArtAssets[id]));
     this.queueImageAssets(assets, 'Supply art');
   }
@@ -3382,13 +3069,13 @@ private playBattleIntro(onComplete?: () => void) {
     });
   }
 
-  private queueBattleDrawerUiLoad() {
+  queueBattleDrawerUiLoad() {
     queueUiIconAssets(this, battleDrawerUiIconIds, 'Drawer UI', () => {
       if (this.root?.active) this.requestBattleRender();
     });
   }
 
-  private queueBattleRewardUiLoad() {
+  queueBattleRewardUiLoad() {
     queueUiIconAssets(this, battleRewardUiIconIds, 'Reward UI', () => {
       if (this.root?.active) this.requestBattleRender();
     });
@@ -3816,7 +3503,7 @@ private playBattleIntro(onComplete?: () => void) {
   // keystones, plus the run resources and map info - so the whole left-mid board
   // is free for the fight and the hand.
 
-  private handleBattleBack() {
+  handleBattleBack() {
     if (!this.fxLayer?.active) return;
     if (this.settingsOverlayOpen) {
       this.settingsOverlayOpen = false;
@@ -3908,7 +3595,7 @@ private playBattleIntro(onComplete?: () => void) {
     this.setBattlePaused(!this.pauseOverlayOpen);
   }
 
-  private setBattlePaused(paused: boolean) {
+  setBattlePaused(paused: boolean) {
     if (this.pauseOverlayOpen === paused) return;
     // A committed Preen has no choice left to display. Resume must retry its
     // durable transition instead of dismissing the save warning into a dead end.
@@ -4553,209 +4240,15 @@ private playBattleIntro(onComplete?: () => void) {
     this.renderSelectedCardOutcomePreview(preview);
   }
 
-  private createEncounterObjective(routeNode: RouteNode): EncounterObjective | undefined {
-    if (routeNode.type === 'boss') return undefined;
-    if (activeMapIndex === 0 && this.runCombatResults.length === 0) return undefined;
-    if (activeMapIndex === 0 && this.runCombatResults.length === 1) {
-      return {
-        type: 'preserve_flow',
-        title: 'Hold Formation',
-        description: 'Win with at least 1 Flow',
-        bonusScrap: 12
-      };
-    }
-    if (activeMapIndex === 0 && this.runCombatResults.length === 2) {
-      return {
-        type: 'clean_roost',
-        title: 'Measured Flight',
-        description: 'Win without overextending',
-        bonusScrap: 14
-      };
-    }
-    const swiftClear: EncounterObjective = {
-      type: 'swift_clear',
-      title: 'Clear The Lane',
-      description: 'Win by Beat 3',
-      bonusScrap: 16,
-      deadlineTurn: 3
-    };
-    const cleanRoost: EncounterObjective = {
-      type: 'clean_roost',
-      title: 'Measured Flight',
-      description: 'Win without overextending',
-      bonusScrap: 14
-    };
-    const finishGuarded: EncounterObjective = {
-      type: 'finish_guarded',
-      title: 'Shelter Intact',
-      description: 'Win with Cover remaining',
-      bonusScrap: 13
-    };
-    const noDamage: EncounterObjective = {
-      type: 'no_damage',
-      title: 'Untouched Crossing',
-      description: 'Win without Cohesion loss',
-      bonusScrap: 18
-    };
-    const triggerSurge: EncounterObjective = {
-      type: 'trigger_surge',
-      title: 'Bright Signal',
-      description: 'Trigger Surge before victory',
-      bonusScrap: 15
-    };
-    const preserveFlow: EncounterObjective = {
-      type: 'preserve_flow',
-      title: 'Hold Formation',
-      description: 'Win with at least 1 Flow',
-      bonusScrap: 12
-    };
-    const bankWingbeat: EncounterObjective = {
-      type: 'bank_wingbeat',
-      title: 'Keep A Reserve',
-      description: 'Roost with at least 1 Wingbeat unspent, then win',
-      bonusScrap: 14,
-      targetAmount: 1
-    };
-    const blockTarget = activeMapIndex >= 3 ? 12 : activeMapIndex === 1 ? 8 : 6;
-    const blockDamage: EncounterObjective = {
-      type: 'block_damage',
-      title: activeMapIndex >= 3 ? 'Weather The Heights' : 'Breakwater Guard',
-      description: `Block at least ${blockTarget} damage before victory`,
-      bonusScrap: activeMapIndex >= 3 ? 18 : 15,
-      targetAmount: blockTarget
-    };
-    const districtObjectives: Record<number, EncounterObjective[]> = {
-      0: [cleanRoost, finishGuarded, noDamage, preserveFlow, bankWingbeat],
-      1: [bankWingbeat, blockDamage, noDamage, cleanRoost, finishGuarded],
-      2: [triggerSurge, preserveFlow, bankWingbeat, swiftClear, cleanRoost],
-      3: [blockDamage, bankWingbeat, finishGuarded, noDamage, swiftClear]
-    };
-    const objectives: EncounterObjective[] = [...(districtObjectives[activeMapIndex] ?? districtObjectives[0])];
-    if (this.enemies.length > 1) {
-      const target = [...this.enemies].sort((a, b) => (b.roles.includes('support') ? 1 : 0) - (a.roles.includes('support') ? 1 : 0))[0];
-      objectives.push({
-        type: 'priority',
-        title: 'Break The Signal',
-        description: `Defeat ${target.name} by Beat 3`,
-        bonusScrap: 14,
-        targetEnemyId: target.id,
-        deadlineTurn: 3
-      });
-    }
-    const index = hashSeed(`${activeSeed}:${activeMapIndex}:${routeNode.id}:objective`, this.enemies.length) % objectives.length;
-    return objectives[index];
-  }
+  private createEncounterObjective(routeNode: RouteNode): EncounterObjective | undefined { return encounterObjectives.createEncounterObjective(this, routeNode); }
 
-  encounterObjectiveStatus(terminalResult?: 'win' | 'loss'): (EncounterObjective & { status: 'active' | 'complete' | 'failed' }) | undefined {
-    const objective = this.encounterObjective;
-    if (!objective) return undefined;
-    if (terminalResult === 'loss') return { ...objective, status: 'failed' };
-    const combatWon = this.enemies.every((enemy) => enemy.hp <= 0) || !!this.signatureWin();
-    if (objective.type === 'priority') {
-      const defeatedTurn = objective.targetEnemyId ? this.enemyDefeatedTurns.get(objective.targetEnemyId) : undefined;
-      if (defeatedTurn !== undefined) return { ...objective, status: defeatedTurn <= (objective.deadlineTurn ?? 3) ? 'complete' : 'failed' };
-      return { ...objective, status: this.turn > (objective.deadlineTurn ?? 3) ? 'failed' : 'active' };
-    }
-    if (objective.type === 'swift_clear') {
-      return { ...objective, status: combatWon ? (this.turn <= (objective.deadlineTurn ?? 3) ? 'complete' : 'failed') : this.turn > (objective.deadlineTurn ?? 3) ? 'failed' : 'active' };
-    }
-    if (objective.type === 'clean_roost') {
-      return { ...objective, status: this.statOverextensions > 0 ? 'failed' : combatWon ? 'complete' : 'active' };
-    }
-    if (objective.type === 'finish_guarded') {
-      return { ...objective, status: combatWon ? (this.flock.block > 0 ? 'complete' : 'failed') : 'active' };
-    }
-    if (objective.type === 'no_damage') {
-      return { ...objective, status: this.statTaken > 0 ? 'failed' : combatWon ? 'complete' : 'active' };
-    }
-    if (objective.type === 'trigger_surge') {
-      return { ...objective, status: this.statSurgesTriggered > 0 ? 'complete' : combatWon ? 'failed' : 'active' };
-    }
-    if (objective.type === 'bank_wingbeat') {
-      return { ...objective, status: combatWon ? (this.statUnspentWingbeatAtRoost >= (objective.targetAmount ?? 1) ? 'complete' : 'failed') : 'active' };
-    }
-    if (objective.type === 'block_damage') {
-      return { ...objective, status: combatWon ? (this.statBlocked >= (objective.targetAmount ?? 1) ? 'complete' : 'failed') : 'active' };
-    }
-    return { ...objective, status: combatWon ? (this.flock.flow > 0 ? 'complete' : 'failed') : 'active' };
-  }
+  encounterObjectiveStatus(terminalResult?: 'win' | 'loss'): (EncounterObjective & { status: 'active' | 'complete' | 'failed' }) | undefined { return encounterObjectives.encounterObjectiveStatus(this, terminalResult); }
 
-  private encounterObjectiveProgress(objective: EncounterObjective & { status: 'active' | 'complete' | 'failed' }): EncounterObjectiveProgress {
-    if (objective.type === 'priority') {
-      const target = this.enemies.find((enemy) => enemy.id === objective.targetEnemyId);
-      const maximum = Math.max(1, target?.maxHp ?? 1);
-      const currentHp = Math.max(0, target?.hp ?? 0);
-      return {
-        current: maximum - currentHp,
-        target: maximum,
-        label: `${target?.name ?? 'Priority target'} ${currentHp}/${maximum}  /  Beat ${this.turn}/${objective.deadlineTurn ?? 3}`
-      };
-    }
-    if (objective.type === 'swift_clear') {
-      return { current: Math.min(this.turn, objective.deadlineTurn ?? 3), target: objective.deadlineTurn ?? 3, label: `Beat ${this.turn}/${objective.deadlineTurn ?? 3}` };
-    }
-    if (objective.type === 'clean_roost') {
-      return { current: this.statOverextensions === 0 ? 1 : 0, target: 1, label: `Overextensions ${this.statOverextensions}/0` };
-    }
-    if (objective.type === 'finish_guarded') {
-      return { current: Math.min(1, this.flock.block), target: 1, label: `Cover ${this.flock.block}  /  finish guarded` };
-    }
-    if (objective.type === 'no_damage') {
-      return { current: this.statTaken === 0 ? 1 : 0, target: 1, label: `Cohesion lost ${this.statTaken}/0` };
-    }
-    if (objective.type === 'trigger_surge') {
-      return { current: Math.min(1, this.statSurgesTriggered), target: 1, label: `Surge ${Math.min(1, this.statSurgesTriggered)}/1` };
-    }
-    if (objective.type === 'bank_wingbeat') {
-      const target = objective.targetAmount ?? 1;
-      return { current: Math.min(target, this.statUnspentWingbeatAtRoost), target, label: `Wingbeat banked ${Math.min(target, this.statUnspentWingbeatAtRoost)}/${target}` };
-    }
-    if (objective.type === 'block_damage') {
-      const target = objective.targetAmount ?? 1;
-      return { current: Math.min(target, this.statBlocked), target, label: `Damage blocked ${Math.min(target, this.statBlocked)}/${target}` };
-    }
-    return { current: Math.min(1, this.flock.flow), target: 1, label: `Flow ${this.flock.flow}/1` };
-  }
+  encounterObjectiveProgress(objective: EncounterObjective & { status: 'active' | 'complete' | 'failed' }): EncounterObjectiveProgress { return encounterObjectives.encounterObjectiveProgress(this, objective); }
 
-  private encounterObjectiveTextState() {
-    const objective = this.encounterObjectiveStatus();
-    return objective ? { ...objective, progress: this.encounterObjectiveProgress(objective) } : undefined;
-  }
+  private encounterObjectiveTextState() { return encounterObjectives.encounterObjectiveTextState(this); }
 
-  private updateEncounterObjectiveFeedback() {
-    const objective = this.encounterObjectiveStatus();
-    if (!objective) {
-      this.encounterObjectiveFeedbackStatus = undefined;
-      return;
-    }
-    const previous = this.encounterObjectiveFeedbackStatus;
-    this.encounterObjectiveFeedbackStatus = objective.status;
-    if (objective.status === 'active' || previous !== 'active') return;
-
-    const completed = objective.status === 'complete';
-    this.encounterObjectiveFeedbackBursts += 1;
-    birdAudio.play(completed ? 'objectiveComplete' : 'objectiveMissed', completed ? 1 : 0.86);
-    floatingText(
-      this,
-      this.fxLayer,
-      GAME_WIDTH / 2,
-      214,
-      completed ? `GOAL COMPLETE  +${objective.bonusScrap}` : 'GOAL MISSED',
-      completed ? '#9af0bb' : '#ff9b90',
-      { name: 'combat-objective-feedback', holdMs: 900 }
-    );
-    if (completed) {
-      this.fxMoteBurst(GAME_WIDTH / 2, 218, UI_FIELD.green, {
-        count: 12,
-        speed: 82,
-        lifespan: 420,
-        scale: 0.54,
-        gravityY: 0,
-        spreadX: 170,
-        spreadY: 18,
-      });
-    }
-  }
+  private updateEncounterObjectiveFeedback() { return encounterObjectives.updateEncounterObjectiveFeedback(this); }
 
   refreshBeatProgressBadge() {
     if (!this.root?.active) return;
@@ -5428,7 +4921,7 @@ private playBattleIntro(onComplete?: () => void) {
 
   // Combat gets a compact, explicit inspect control. Rewards retain their
   // existing hover dossier. Neither changes the pending decision.
-  private showCardPreview(card: Card, previewX = GAME_WIDTH / 2) {
+  showCardPreview(card: Card, previewX = GAME_WIDTH / 2) {
     if (this.combatCardDetail?.active) return;
     // Crossing from the selected card to its reading control must not destroy
     // the pointer's hit target between pointerout and pointerdown.
@@ -5502,771 +4995,86 @@ private playBattleIntro(onComplete?: () => void) {
     this.fxLayer.add(container);
     this.cardPreview = container;
   }
-  private supplyGlyph(supply: RuntimeSupply) {
-    switch (supply.category) {
-      case 'snack': return 'S';
-      case 'flare': return 'F';
-      case 'tool': return 'T';
-      case 'call': return 'C';
-      default: return '?';
-    }
-  }
+  supplyGlyph(supply: RuntimeSupply) { return supplyController.supplyGlyph(this, supply); }
 
-  private renderSupplyFeedbackStrip() {
-    const latest = this.supplyFeedback[0];
-    if (!latest) return;
-    if (latest.turn === this.turn && this.fxLayer?.active) return;
-    const x = 194;
-    const y = 184;
-    this.root.add(this.add.rectangle(x, y, 286, 64, 0x07101c, 0.96)
-      .setStrokeStyle(1, 0xffb86b, 0.5).setName('combat-supply-feedback-frame'));
-    this.root.add(fitTextExcerpt(this.add.text(x - 129, y - 25, '', {
-      fontFamily: UI_FONT, fontSize: '21px', fontStyle: UI_BOLD, color: UI_GOLD,
-      wordWrap: { width: 258, useAdvancedWrap: true }, resolution: 2,
-    }).setName('combat-supply-feedback-name'), latest.name, 1));
-    this.root.add(this.add.text(x - 129, y + 3, 'Used · Read in Supplies', {
-      fontFamily: UI_FONT, fontSize: '19px', color: UI_BODY, resolution: 2,
-    }).setName('combat-supply-feedback-hint'));
-  }
+  private renderSupplyFeedbackStrip() { return supplyController.renderSupplyFeedbackStrip(this); }
 
 
-  private battleUsableSupplyIndices() {
-    return this.runSupplies.flatMap((id, index) => {
-      const supply = alphaSupplyLibrary.get(id);
-      return supply && supply.timing !== 'route' ? [index] : [];
-    });
-  }
+  battleUsableSupplyIndices() { return supplyController.battleUsableSupplyIndices(this); }
 
-  private ensureBattleSupplyDrawer() {
-    if (this.battleSupplyDrawerModule || this.battleSupplyDrawerLoading || this.battleSupplyDrawerFailed) return;
-    this.battleSupplyDrawerLoading = true;
-    void loadRouteSupplyDrawerModule()
-      .then((module) => {
-        if (!this.sys.settings.active) return;
-        this.battleSupplyDrawerModule = module;
-        this.battleSupplyDrawerLoading = false;
-        if (this.supplyDrawerOpen) this.requestBattleRender();
-      })
-      .catch((error) => {
-        this.battleSupplyDrawerLoading = false;
-        this.battleSupplyDrawerFailed = true;
-        console.warn(LAZY_LOAD_FAILED, error);
-        if (this.sys.settings.active && this.supplyDrawerOpen) this.requestBattleRender();
-      });
-  }
+  ensureBattleSupplyDrawer() { return supplyController.ensureBattleSupplyDrawer(this); }
 
-  private toggleBattleSupplyDrawer(inputActive = false) {
-    if (this.supplyDrawerOpen) {
-      this.supplyDrawerOpen = false;
-      this.supplyDrawerArmedIndex = undefined;
-      this.supplyDrawerInputActive = false;
-      this.requestBattleRender();
-      return;
-    }
-    if (this.mode !== 'battle' || this.combatInteractionLocked() || this.inspectOverlay || this.waymarkDrawerOpen) return;
-    const usable = this.battleUsableSupplyIndices();
-    this.supplyDrawerOpen = true;
-    this.supplyDrawerFocusIndex = usable[0] ?? 0;
-    this.supplyDrawerArmedIndex = undefined;
-    this.supplyDrawerInputActive = inputActive;
-    this.inspectOverlay = undefined;
-    this.waymarkDrawerOpen = false;
-    this.queueCurrentSupplyArtLoad();
-    this.queueBattleDrawerUiLoad();
-    this.ensureBattleSupplyDrawer();
-    this.requestBattleRender();
-  }
+  toggleBattleSupplyDrawer(inputActive = false) { return supplyController.toggleBattleSupplyDrawer(this, inputActive); }
 
-  private moveBattleSupplyFocus(direction: -1 | 1) {
-    if (this.pauseOverlayOpen || this.settingsOverlayOpen) return;
-    const usable = this.runSupplies.map((_id, index) => index);
-    if (!usable.length) {
-      playUiSound('locked');
-      return;
-    }
-    const current = usable.indexOf(this.supplyDrawerFocusIndex);
-    this.supplyDrawerFocusIndex = usable[(current < 0 ? 0 : current + direction + usable.length) % usable.length];
-    this.supplyDrawerArmedIndex = undefined;
-    this.supplyDrawerInputActive = true;
-    playUiSound('confirm');
-    this.requestBattleRender();
-  }
+  moveBattleSupplyFocus(direction: -1 | 1) { return supplyController.moveBattleSupplyFocus(this, direction); }
 
-  private requestBattleSupplyUse(index: number) {
-    const id = this.runSupplies[index];
-    const supply = id ? alphaSupplyLibrary.get(id) : undefined;
-    if (!supply || supply.timing === 'route' || this.combatInteractionLocked()) {
-      if (supply && !this.combatInteractionLocked()) {
-        this.supplyDrawerFocusIndex = index;
-        this.supplyDrawerArmedIndex = undefined;
-        this.requestBattleRender();
-      }
-      playUiSound('locked');
-      return;
-    }
-    this.supplyDrawerFocusIndex = index;
-    this.supplyDrawerInputActive = true;
-    if (this.supplyDrawerArmedIndex !== index) {
-      this.supplyDrawerArmedIndex = index;
-      playUiSound('confirm');
-      announceScreenReader(`${supply.name} selected. Confirm again to use it, or Back to keep it packed.`);
-      this.requestBattleRender();
-      return;
-    }
-    this.supplyDrawerArmedIndex = undefined;
-    this.useSupply(index);
-  }
+  requestBattleSupplyUse(index: number) { return supplyController.requestBattleSupplyUse(this, index); }
 
-  private renderSupplyDrawer() {
-    this.ensureBattleSupplyDrawer();
-    if (!this.battleSupplyDrawerModule) {
-      this.root.add(this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x020409, 0.76)
-        .setInteractive({ useHandCursor: false }));
-      this.root.add(this.add.text(GAME_WIDTH / 2, GAME_HEIGHT / 2, this.battleSupplyDrawerFailed ? 'Supply drawer unavailable' : 'Opening Supply drawer...', {
-        fontFamily: UI_FONT,
-        fontSize: '20px',
-        fontStyle: UI_BOLD,
-        color: this.battleSupplyDrawerFailed ? '#ffb09a' : '#ffe1a3',
-      }).setOrigin(0.5));
-      return;
-    }
-    const capacity = this.runSupplyCapacity;
-    this.battleSupplyDrawerModule.renderRouteSupplyDrawer(this, {
-      recent: this.supplyFeedback,
-      entries: Array.from({ length: capacity }, (_entry, index) => {
-        const supply = alphaSupplyLibrary.get(this.runSupplies[index] ?? '');
-        if (!supply) return {};
-        return {
-          id: supply.id,
-          glyph: this.supplyGlyph(supply),
-          accent: supplyAccent(supply),
-          name: supply.name,
-          summary: formatEffects(supply.effects),
-          timing: supply.timing,
-          usable: !this.combatInteractionLocked() && supply.timing !== 'route',
-        };
-      }),
-      filled: this.runSupplies.length,
-      capacity,
-      focusIndex: this.supplyDrawerFocusIndex,
-      inputActive: this.supplyDrawerInputActive,
-      armedIndex: this.supplyDrawerArmedIndex,
-      confirmLabel: controlBindingLabel('confirm'),
-      backLabel: controlBindingLabel('back'),
-      addTo: (object) => this.root.add(object),
-      onClose: () => this.handleBattleBack(),
-      onActivate: (index) => this.requestBattleSupplyUse(index),
-      onBrowse: (direction) => this.moveBattleSupplyFocus(direction),
-    });
-  }
+  private renderSupplyDrawer() { return supplyController.renderSupplyDrawer(this); }
 
 
-  private waymarkAccent(mark: RuntimeRouteMark) {
+  waymarkAccent(mark: RuntimeRouteMark) {
     return routeMarkAccent(mark);
   }
 
-  private waymarkFamilyLabel(mark: RuntimeRouteMark) {
-    return mark.family === 'suit' ? 'Suit Engine' : routeMarkFamilyLabel(mark.family);
-  }
+  waymarkFamilyLabel(mark: RuntimeRouteMark) { return markTracker.waymarkFamilyLabel(this, mark); }
 
-  private renderWaymarkDrawer() {
-    this.queueBattleDrawerUiLoad();
-    const marks = this.ownedMarkDefs();
-    this.queueCurrentWaymarkArtLoad();
-    if (this.waymarkReviewModule) {
-      this.waymarkReviewModule.renderBattleWaymarks(this, marks.map(m => {
-        const b = ownedWaymarkReviewEntry(m, this.waymarkFamilyLabel(m));
-        return this.relicImpact ? this.relicImpact.decorateWaymarkEntry(b, this.runStartedAtMs, activeSeed, this.routeMarks, this.flyway?.capstone, m.family) : b;
-      }), () => this.closeBattleWaymarks());
-      return;
-    }
-    this.root.add(this.add.rectangle(640, 360, 1280, 720, 0x020409, 0.9).setInteractive());
-    this.root.add(this.add.text(640, 330, this.waymarkReviewFailed ? 'Waymark reader unavailable. Close to keep playing; reload the game to retry.' : 'Opening Waymarks…', {
-      fontFamily: UI_FONT, fontSize: '22px', color: UI_SOFT, wordWrap: { width: 700 }, align: 'center',
-    }).setOrigin(0.5).setName('battle-waymark-loading'));
-    renderCloseControl(this, obj => this.root.add(obj), 1040, 160, () => this.closeBattleWaymarks());
-    if (!this.waymarkReviewLoading && !this.waymarkReviewFailed) {
-      this.waymarkReviewLoading = true;
-      void withRuntimeLoadTimeout(loadWaymarkReviewModule(), 'Waymark reader').then(module => {
-        this.waymarkReviewModule = module;
-      }).catch(error => {
-        this.waymarkReviewFailed = true; console.warn(LAZY_LOAD_FAILED, error);
-      }).finally(() => {
-        this.waymarkReviewLoading = false;
-        if (this.sys.settings.active && this.waymarkDrawerOpen) this.requestBattleRender();
-      });
-    }
-  }
+  private renderWaymarkDrawer() { return markTracker.renderWaymarkDrawer(this); }
 
-  private closeBattleWaymarks() {
-    if (!this.waymarkDrawerOpen || this.pauseOverlayOpen || this.settingsOverlayOpen) return;
-    this.waymarkDrawerOpen = false;
-    playUiSound('close'); this.requestBattleRender();
-  }
+  closeBattleWaymarks() { return markTracker.closeBattleWaymarks(this); }
 
-  toggleBattleWaymarks(_focusId?: string) {
-    if (!this.fxLayer?.active || this.combatInteractionLocked() || this.supplyDrawerOpen) return;
-    if (this.waymarkDrawerOpen) { this.closeBattleWaymarks(); return; }
-    this.waymarkDrawerOpen = true;
-    this.waymarkReviewFailed = false;
-    this.requestBattleRender();
-  }
+  toggleBattleWaymarks(_focusId?: string) { return markTracker.toggleBattleWaymarks(this, _focusId); }
 
-  scrollWaymarkDrawer(deltaRows: number) {
-    if (!this.waymarkDrawerOpen || this.pauseOverlayOpen || this.settingsOverlayOpen) return;
-    const maxScrollRows = Math.max(0, Math.ceil(this.ownedMarkDefs().length / 3) - 2);
-    const next = clamp(this.waymarkDrawerScroll + deltaRows, 0, maxScrollRows);
-    if (next === this.waymarkDrawerScroll) return;
-    this.waymarkDrawerScroll = next;
-    this.requestBattleRender();
-  }
+  scrollWaymarkDrawer(deltaRows: number) { return markTracker.scrollWaymarkDrawer(this, deltaRows); }
 
-  private useSupply(index: number) {
-    if (this.combatInteractionLocked()) return;
-    const id = this.runSupplies[index];
-    const supply = id ? alphaSupplyLibrary.get(id) : undefined;
-    if (!supply || supply.timing === 'route') return;
-    const repeats = this.pendingSupplyRepeats > 0 ? 1 + this.pendingSupplyRepeats : 1;
-    this.pendingSupplyRepeats = 0;
-    const plan = this.relicImpact?.prepareSupplyUsePlan(this.runStartedAtMs, activeSeed, id, supply, repeats);
-    const effects = plan ? plan.effects : Array.from({ length: repeats }, () => supply.effects).flat();
-    const tv = this.normalizeSelectedEnemy() ? this.enemyView(this.normalizeSelectedEnemy()!) : undefined;
-    this.supplyDrawerOpen = false;
-    this.supplyDrawerArmedIndex = undefined;
-    this.supplyDrawerInputActive = false;
-    this.resolveSupplyEffectsInteractive(effects, supply.name, () => {
-      const retain = Boolean(this.relicImpact?.finalizeSupplyConsumption(this.runStartedAtMs, activeSeed, id));
-      if (!retain) {
-        const liveIndex = this.runSupplies.indexOf(id);
-        if (liveIndex >= 0) this.runSupplies.splice(liveIndex, 1);
-      }
-      this.runSuppliesUsed.push(id);
-      this.showSupplyFeedback(supply, repeats);
-      birdAudio.play('supplyUse', Math.min(1.25, 0.86 + repeats * 0.08));
-      this.combatSupplyUseBurst(tv?.x ?? 344, tv?.y ?? 232, repeats > 1 ? 0.76 : 0.64);
-      this.events.emit('supply-used-vfx', supply, repeats, Boolean(plan?.tempered), tv);
-      this.checkSupplyUsedMarks();
-      this.updateFlywayBossBreaks();
-      this.logEvent(`Used ${supply.name}.`);
-      this.checkOutcome();
-      this.requestBattleRender();
-    });
-  }
+  useSupply(index: number) { return supplyController.useSupply(this, index); }
 
-  private resolveSupplyEffectsInteractive(effects: string[], source: string, onComplete: () => void) {
-    if (!this.discardChoiceModule) {
-      effects.forEach((effect) => this.applySupplyEffect(effect, source));
-      onComplete();
-      return;
-    }
-    this.discardChoiceModule.runInterruptibleSequence({
-      items: effects,
-      detect: (effect) => {
-        let active = effect;
-        const conditional = /^if (.+?) then (.+)$/.exec(active);
-        if (conditional) {
-          if (!this.checkSupplyCondition(conditional[1])) return undefined;
-          active = conditional[2];
-        }
-        const parsed = parseEffect(active);
-        if (parsed && (parsed.name === 'discard' || parsed.name === 'discardUpTo')) return {
-          kind: 'discard' as const,
-          amount: Math.max(0, Number(parsed.args[0]) || 0),
-          optional: parsed.name === 'discardUpTo',
-        };
-        if (parsed?.name === 'returnDiscard') return {
-          kind: 'return' as const,
-          filter: parsed.args[0] || 'nonMolt',
-          drawAfter: Math.max(0, parseEffectValue(parsed.args[1], 0)),
-        };
-        return undefined;
-      },
-      apply: (effect) => this.applySupplyEffect(effect, source),
-      choose: (decision, resume) => {
-        if (decision.kind === 'discard') this.beginDiscardChoice(source, decision.amount, decision.optional, resume);
-        else this.beginReturnChoice(source, decision.filter, decision.drawAfter, resume);
-      },
-      onComplete,
-    });
-  }
+  resolveSupplyEffectsInteractive(effects: string[], source: string, onComplete: () => void) { return supplyController.resolveSupplyEffectsInteractive(this, effects, source, onComplete); }
 
-  private checkSupplyCondition(condition: string) {
-    const visitedType = /^visitedNodeType\(([a-zA-Z0-9_]+)\)$/.exec(condition);
-    if (visitedType) {
-      if (this.completedRouteNodeIds.length > 0 && (this.relicImpact?.activeFamilyTier(this.routeMarks, 'route', this.flyway?.capstone) ?? 0) >= 2) {
-        return true;
-      }
-      const wantedType = visitedType[1];
-      return currentMap().nodes.some((node) =>
-        node.type === wantedType && this.completedRouteNodeIds.includes(node.id)
-      );
-    }
-    return false;
-  }
+  checkSupplyCondition(condition: string) { return supplyController.checkSupplyCondition(this, condition); }
 
-  private applySupplyEffect(effect: string, source = 'Supply') {
-    const conditional = /^if (.+?) then (.+)$/.exec(effect);
-    if (conditional) {
-      if (this.checkSupplyCondition(conditional[1])) this.applySupplyEffect(conditional[2], source);
-      return;
-    }
-    const parsed = parseEffect(effect);
-    if (!parsed) return;
-    const n = Number(parsed.args[0]) || 0;
-    const target = () => this.normalizeSelectedEnemy();
-    switch (parsed.name) {
-      case 'healCohesion': case 'heal': this.healFlock(n, source); break;
-      case 'gainResonance': this.gainResonance(n); break;
-      case 'draw': this.drawCards(n); break;
-      case 'discard': case 'discardUpTo': this.discardCards(n); break;
-      case 'gainCover': this.gainBlock(n, source); break;
-      case 'gainWingbeat':
-        this.energy += n;
-        this.observeCardEffect('wingbeats', n);
-        this.logEvent(`${source} gives ${n} Wingbeat.`);
-        this.wingbeatGainFx(n);
-        break;
-      case 'loseCohesion':
-        this.flock.hp = Math.max(1, this.flock.hp - n);
-        this.logEvent(`${source} costs ${n} Cohesion.`);
-        this.presentFlockResult(-n, ' Cohesion', '#ff7a6e', source);
-        break;
-      case 'gainOpenSkyGuard':
-        this.gainOpenSkyGuard(n, source);
-        break;
-      case 'reduceNextOpenSky':
-        this.flock.openSkyReduction += n;
-        this.logEvent(`${source} softens the next Open Sky increase by ${n}.`);
-        break;
-      case 'damage': {
-        const enemy = target();
-        if (enemy) this.damageEnemy(enemy.id, n, source);
-        break;
-      }
-      case 'damagePierce': {
-        const enemy = target();
-        if (enemy) this.damageEnemy(enemy.id, n, source, undefined, true);
-        break;
-      }
-      case 'damageAll':
-        this.enemies
-          .filter((enemy) => enemy.hp > 0)
-          .forEach((enemy) => this.damageEnemy(enemy.id, n, source));
-        break;
-      case 'removeCover': {
-        const enemy = target();
-        if (!enemy) break;
-        const hadCover = enemy.block > 0;
-        const removed = Math.min(enemy.block, n);
-        enemy.block -= removed;
-        this.logEvent(`${source} strips ${removed} Cover from ${enemy.name}.`);
-        const view = this.enemyView(enemy);
-        if (removed > 0) {
-          const y = view.y + (enemy.runtime.type === 'boss' ? 56 : 48) * view.scale;
-          birdAudio.play('coverBreak', Math.min(1.4, 0.82 + removed * 0.07));
-          this.combatCoverShatter(view.x, y, Phaser.Math.Clamp(0.9 + removed * 0.04, 0.96, 1.18));
-          this.fxGlowPulse(view.x, y, 0x8df4ff, 82, 340, 0.16);
-          this.fxMoteBurst(view.x, y + 6, 0xffcf7a, {
-            count: Phaser.Math.Clamp(9 + removed * 2, 10, 22),
-            speed: 120,
-            lifespan: 340,
-            scale: 0.46,
-            gravityY: 0,
-            spreadX: 18,
-            spreadY: 10,
-          });
-          this.presentEnemyStatus(enemy, `−${removed} Cover`, '#8df4ff');
-        }
-        if (hadCover && enemy.block <= 0) this.checkEnemyCoverBrokenMarks();
-        break;
-      }
-      case 'applyWinded': {
-        const enemy = target();
-        if (!enemy) break;
-        enemy.weak += n;
-        this.logEvent(`${source} leaves ${enemy.name} Winded.`);
-        const view = this.enemyView(enemy);
-        this.presentEnemyStatus(enemy, 'Winded', '#c98bff');
-        this.windedFx(view.x, view.y);
-        this.triggerTalonPinnedOpening(enemy);
-        break;
-      }
-      case 'returnDiscard':
-        this.returnDiscardToHand(parsed.args[0], parseEffectValue(parsed.args[1], 0));
-        break;
-      case 'nextCoverBonus':
-        this.pendingNestCoverBonus += n;
-        this.logEvent(`${source} primes +${n} Cover for the next Nest brace.`);
-        this.bankNextTurnFx(n, `+${n} next Cover`, '#c9a6ff', 0xc9a6ff);
-        break;
-      case 'gainEnergyNextTurn':
-        this.nextTurnEnergyBonus += n;
-        this.logEvent(`${source} banks +${n} Wingbeat for next turn.`);
-        this.bankNextTurnFx(n, `+${n} next Wingbeat`, '#dffbff', 0x8df4ff);
-        break;
-      case 'gainScrap':
-        this.scrap += n;
-        this.runScrapEarned += Math.max(0, n);
-        this.logEvent(`${source} recovers ${n} Scrap.`);
-        break;
-      case 'resonanceBurst': {
-        const enemy = target();
-        if (!enemy) break;
-        const spent = this.spark;
-        const burst = spent * n;
-        if (burst > 0) {
-          this.damageEnemy(enemy.id, burst, source);
-          this.logEvent(`${source} releases ${spent} Resonance for ${burst} damage.`);
-          const view = this.enemyView(enemy);
-          this.presentEnemyStatus(enemy, 'Resonance!', '#8df4ff');
-          this.sparkBurst(view.x, view.y - 22, 0x8df4ff, 30, 210);
-        }
-        this.spark = 0;
-        this.observeCardEffect('spent', spent);
-        if (spent > 0) this.checkResonanceSpentMarks();
-        break;
-      }
-      case 'cleanseFlock': {
-        this.cleanseFlock(n, source);
-        break;
-      }
-      case 'enterMolt':
-        this.enterMolt(source);
-        break;
-      case 'nextTurnDraw':
-        this.nextTurnDrawBonus += n;
-        this.logEvent(n >= 0
-          ? `${source} adds +${n} draw next turn.`
-          : `${source} cuts ${Math.abs(n)} draw next turn.`);
-        this.bankNextTurnFx(n, n >= 0 ? `+${n} next draw` : `${n} next draw`, n >= 0 ? '#f7d889' : '#ff9d6b', n >= 0 ? 0xf7d889 : 0xff9d6b);
-        break;
-      case 'retainHand':
-        this.retainCards(n, source);
-        break;
-      default: break;
-    }
-  }
+  applySupplyEffect(effect: string, source = 'Supply') { return supplyController.applySupplyEffect(this, effect, source); }
 
-  private cleanseFlock(amount: number, source = 'Cleanse') {
-    const cleared = cleanseFlockDebuffs(this.flock, amount);
-    if (cleared > 0) {
-      this.logEvent(`${source} clears ${cleared} pressure.`);
-      this.cleanseFx(cleared);
-    }
-  }
+  cleanseFlock(amount: number, source = 'Cleanse') { return supplyController.cleanseFlock(this, amount, source); }
 
-  // "Treat rewards as problem solving": classify what the current deck is short
-  // on so the player can pick intentionally (next-level-implementation-spec Phase 4).
-  private deckNeedSummary() {
-    const cards = this.allDeckCards();
-    const has = (card: Card, tag: string) => card.runtime.tags.includes(tag);
-    const count = (predicate: (card: Card) => boolean) => cards.filter(predicate).length;
-    const rate = (n: number): 'low' | 'steady' | 'strong' => (n <= 1 ? 'low' : n <= 3 ? 'steady' : 'strong');
-    return {
-      damage: rate(count((card) => card.role === 'attack' || has(card, 'attack'))),
-      cover: rate(count((card) => has(card, 'cover'))),
-      recovery: rate(count((card) => has(card, 'heal') || has(card, 'regen'))),
-      draw: rate(count((card) => has(card, 'draw') || has(card, 'draw-next'))),
-      moltSafety: rate(count((card) => card.type === 'molt' || has(card, 'molt') || has(card, 'open-sky')))
-    };
-  }
+  deckNeedSummary() { return rewardFlow.deckNeedSummary(this); }
 
-  private cardNeedTags(card: Card): string[] {
-    const waymarks = this.routeMarks.flatMap((id) => {
-      const mark = alphaRouteMarkLibrary.get(id);
-      return mark ? [mark] : [];
-    });
-    return rewardBuildObservations(
-      card,
-      this.allDeckCards(),
-      waymarks,
-      (name) => compactSentenceText(name, 18, 1),
-      KEYSTONE_AT,
-    );
-  }
+  cardNeedTags(card: Card): string[] { return rewardFlow.cardNeedTags(this, card); }
 
-  private districtBias() {
-    return alphaMapProfileLibrary.get(currentMap().id)?.rewardBias ?? [];
-  }
+  districtBias() { return rewardFlow.districtBias(this); }
 
-  private districtLeans() {
-    return districtCardRewardLeans(this.districtBias());
-  }
+  districtLeans() { return rewardFlow.districtLeans(this); }
 
-  private rewardObservations(card: Card): string[] {
-    const observations = districtRewardObservations(card, this.districtBias(), this.cardNeedTags(card));
-    if (activeMapIndex === 0 && rooftopPlanMatch(this.flyway.rooftopPlan, card.runtime)) {
-      const plan = this.flyway.rooftopPlan === 'shelter' ? 'Hold & Answer · Cover / Retain setup'
-        : this.flyway.rooftopPlan === 'tempo' ? 'Chorus Engine · Resonance / Wingbeat engine' : 'Storm Window · Molt / Open Sky safety';
-      // The focused reward footer shows two rows. Keep its caution visible.
-      return [plan, ...observations.filter(row => row.startsWith('!')), ...observations.filter(row => !row.startsWith('!'))];
-    }
-    return observations;
-  }
+  rewardObservations(card: Card): string[] { return rewardFlow.rewardObservations(this, card); }
 
-  private rewardPresentationReady() {
-    return Boolean(this.battleRewardRendererModule) || this.battleRewardRendererFailed;
-  }
+  rewardPresentationReady() { return rewardFlow.rewardPresentationReady(this); }
 
-  private ensureBattleRewardRenderer() {
-    if (this.battleRewardRendererModule || this.battleRewardRendererLoading || this.battleRewardRendererFailed) return;
-    this.battleRewardRendererLoading = true;
-    void loadBattleRewardRendererModule()
-      .then((module) => {
-        if (!this.sys.settings.active) return;
-        this.battleRewardRendererModule = module;
-        this.battleRewardRendererLoading = false;
-        this.requestBattleRender();
-      })
-      .catch((error) => {
-        console.warn(LAZY_LOAD_FAILED, error);
-        if (!this.sys.settings.active) return;
-        this.battleRewardRendererLoading = false;
-        this.battleRewardRendererFailed = true;
-        this.requestBattleRender();
-      });
-  }
+  ensureBattleRewardRenderer() { return rewardFlow.ensureBattleRewardRenderer(this); }
 
-  private rewardDeckNeedView() {
-    const guideStep = firstFlightGuideStep();
-    if (guideStep === 'reward') markFirstFlightGuideSeen(guideStep);
-    const summary = this.deckNeedSummary();
-    const allEntries: Array<[string, 'low' | 'steady' | 'strong', UiIconId]> = [
-      ['Damage', summary.damage, 'release-card'],
-      ['Cover', summary.cover, 'cover-shield'],
-      ['Recovery', summary.recovery, 'flock-heart'],
-      ['Draw', summary.draw, 'draw-stack'],
-      ['Molt safety', summary.moltSafety, 'preen-kit']
-    ];
-    const priority = { low: 0, steady: 1, strong: 2 } as const;
-    return {
-      guide: guideStep === 'reward'
-        ? 'GUIDE: COMPARE THE DECK SIGNALS  /  SKIP IS AN INTENTIONAL CHOICE'
-        : 'DECK READ  /  THREE MOST USEFUL SIGNALS',
-      entries: [...allEntries]
-        .sort((a, b) => priority[a[1]] - priority[b[1]])
-        .slice(0, 3)
-        .map(([label, rank, icon]) => ({ label, rank, icon }))
-    };
-  }
+  rewardDeckNeedView() { return rewardFlow.rewardDeckNeedView(this); }
 
-  rewardCardView(card: Card, index: number, collection?: CardCollectionRecord, targeted = false) {
-    const needTags = this.mode === 'cardReward' ? this.rewardObservations(card) : this.cardNeedTags(card);
-    const stats = cardStatRows(card).slice(0, 2);
-    return {
-      quickRead: decisionBrief({ ...card, upgraded: this.mode === 'upgradeReward' || card.upgraded, name: displayName(card) }, this.allDeckCards().map(c => ({ ...c, name: displayName(c) }))),
-      passiveDelta: (() => {
-        const before = aggregateFlockStats(this.allDeckCards());
-        const after = aggregateFlockStats(this.mode === 'upgradeReward'
-          ? this.allDeckCards().map(c => c.id === card.id ? { ...c, upgraded: true } : c) : [...this.allDeckCards(), card]);
-        return Object.keys(after).flatMap(key => {
-          const delta = (after[key as FlockStatKey] ?? 0) - (before[key as FlockStatKey] ?? 0);
-          const label = ({cohesion:'HP',damage:'ATK',cover:'Cover',regen:'Regen',draw:'Draw',resonance:'Res',moltPower:'Molt',openSkyGuard:'Guard'} as Record<string,string>)[key] ?? flockStatLabel(key as FlockStatKey);
-          return delta ? [`${label} ${delta > 0 ? '+' : ''}${delta}`] : [];
-        }).join(' · ') || 'No passive stat change';
-      })(),
-      id: card.id,
-      name: displayName(card),
-      bird: card.bird,
-      cost: card.cost,
-      label: cardLabel(card),
-      summary: displayText(card),
-      molt: Boolean(card.moltText),
-      upgraded: Boolean(card.upgraded),
-      accent: card.upgraded ? 0x24d0d6 : card.type === 'major' ? 0xd8a840 : card.type === 'molt' ? 0xc56cff : suitAccentColor(card),
-      accentText: card.type === 'major' ? '#ffe1a3' : card.type === 'molt' ? '#e6c4ff' : '#8df4ff',
-      footerRows: needTags.length ? needTags : stats,
-      footerUsesObservations: needTags.length > 0,
-      collectionStatus: this.mode === 'cardReward'
-        ? { firstClaim: !collection, timesClaimed: collection?.timesClaimed ?? 0, targeted }
-        : undefined,
-      decisionPreview: {
-        kind: (this.mode === 'upgradeReward' ? 'preen' : 'add') as 'add' | 'preen',
-        deckBefore: this.allDeckCards().length,
-        before: card.text,
-        after: card.upgradedText,
-        moltBefore: card.moltText,
-        moltAfter: card.moltTextUpgraded,
-        statChanges: cardStatRows({ ...card, upgraded: true }).filter((row) => !cardStatRows(card).includes(row)),
-      },
-      artKey: compactCardArtKey(card),
-      snag: isSnagCard(card),
-      focused: !this.rewardSkipArmed && this.battleInputActive && index === this.controllerChoiceIndex,
-      armed: this.rewardChoiceArmedId === card.id,
-    };
-  }
+  rewardCardView(card: Card, index: number, collection?: CardCollectionRecord, targeted = false) { return rewardFlow.rewardCardView(this, card, index, collection, targeted); }
 
 
-  rewardWaymarkView(mark: RuntimeRouteMark, index: number) {
-    return {
-      id: mark.id,
-      name: mark.name,
-      glyph: waymarkGlyph(mark),
-      familyLabel: routeMarkFamilyLabel(mark.family),
-      source: mark.source,
-      rarity: mark.rarity,
-      trigger: mark.trigger,
-      familyCount: this.routeMarks.filter((id) => alphaRouteMarkLibrary.get(id)?.family === mark.family).length,
-      description: mark.description,
-      tags: waymarkSynergyTags(mark),
-      accent: mark.family === 'bossPrep' ? 0xff6b57 : mark.family === 'molt' ? 0xc9a6ff : 0xd8a840,
-      artKey: waymarkCompactArtAssets[mark.id]?.key,
-      focused: this.battleInputActive && index === this.controllerChoiceIndex,
-      armed: this.rewardChoiceArmedId === mark.id,
-    };
-  }
+  rewardWaymarkView(mark: RuntimeRouteMark, index: number) { return rewardFlow.rewardWaymarkView(this, mark, index); }
 
-  private renderRewardCeremony() {
-    this.queueBattleRewardUiLoad();
-    if (this.mode === 'waymarkReward') this.queueWaymarkRewardArtLoad();
-    else this.queueCardArtLoad(this.mode === 'cardReward' ? this.rewardChoices : this.upgradeChoices);
-    if (!this.rewardPresentationReady()) {
-      this.ensureBattleRewardRenderer();
-      this.renderRewardRendererLoading();
-      return;
-    }
-    if (!this.battleRewardRendererModule) {
-      this.renderRewardRendererFallback();
-      return;
-    }
-    this.normalizeCombatChoiceIndex();
-    const mode = this.mode;
-    const isCardReward = mode === 'cardReward';
-    const cards = mode === 'cardReward' ? this.rewardChoices : mode === 'upgradeReward' ? this.upgradeChoices : [];
-    const account = isCardReward ? loadAccount() : undefined;
-    const cardCollection = account?.cardCollection ?? {};
-    const collectionTargets = new Set(account?.hunt ?? []);
-    const title = mode === 'cardReward' ? 'Add to the Flock' : mode === 'upgradeReward' ? 'Preen a Card' : 'Claim a Waymark';
-    const districtLean = isCardReward ? this.districtLeans() : [];
-    const subtitle = mode === 'cardReward'
-      ? `Pick a card or take Scrap.${districtLean.length ? ` District lean: ${districtLean.join(' / ')}.` : ''}`
-      : mode === 'upgradeReward' ? 'Pick one card.' : `Read effects, then choose one Waymark. ${controlBindingLabel('roost')} / Y: Read.`;
-    const result = this.battleRewardRendererModule.renderRewardCeremony({
-      scene: this,
-      target: this.root,
-      width: GAME_WIDTH,
-      height: GAME_HEIGHT,
-      kind: mode === 'waymarkReward' ? 'waymark' : mode === 'upgradeReward' ? 'upgrade' : 'card',
-      title,
-      subtitle,
-      reducedMotion: prefersReducedMotion(),
-      leanEffects: prefersLeanEffects(),
-      reinforcedColorCues: colorCueState().reinforced,
-      fontFamily: UI_FONT,
-      boldFontStyle: UI_BOLD,
-      goldColor: UI_GOLD,
-      cyanColor: UI_CYAN,
-      softColor: UI_SOFT,
-      textures: {
-        ceremonyBackdrop: uiIconAssets['reward-ceremony-backdrop'].key,
-        headerPlaque: uiIconAssets['reward-header-plaque'].key,
-        choiceSpotlight: uiIconAssets['reward-choice-spotlight'].key,
-        choiceGlowBurst: uiIconAssets['reward-choice-glow-burst'].key,
-        choiceHoverRing: uiIconAssets['reward-choice-hover-ring'].key,
-        choiceCardFrame: uiIconAssets['reward-choice-card-frame'].key,
-        deckNeedChipFrame: uiIconAssets['reward-deck-need-chip-frame'].key,
-        skipCommandFrame: uiIconAssets['reward-skip-command-frame'].key,
-        snagBorder: snagCardBorderAsset.key
-      },
-      deckNeeds: isCardReward ? this.rewardDeckNeedView() : undefined,
-      cards: cards.map((card, index) => this.rewardCardView(card, index, cardCollection[card.id], collectionTargets.has(card.id))),
-      waymarks: this.waymarkChoices.map((mark, index) => this.rewardWaymarkView(mark, index)),
-      waymarkBuildCards: this.allDeckCards(),
-      waymarkSupplyCount: this.runSupplies.length,
-      skip: isCardReward ? {
-        scrap: this.currentSkipScrapReward(),
-        deckSize: this.allDeckCards().length,
-        scrapAfter: this.scrap + this.currentSkipScrapReward(),
-        armed: this.rewardSkipArmed,
-      } : undefined,
-      addIcon: (icon, x, y, size) => addUiIconImage(this, icon as UiIconId, x, y, size),
-      onCardSelect: (cardId) => this.requestRewardChoice(cardId),
-      onCardInspect: (cardId) => this.openRewardCardInspection(cardId),
-      failedArtKeys: this.rewardArtFailedKeys,
-      onCardArtRetry: (cardId) => {
-        const card = cards.find(candidate => candidate.id === cardId);
-        if (card) this.queueCardArtLoad([card], true);
-      },
-      onCardOut: () => this.hideCardPreview(),
-      onWaymarkSelect: (waymarkId) => this.requestRewardChoice(waymarkId),
-      onWaymarkInspect: (waymarkId) => this.openWaymarkRewardDetail(waymarkId),
-      onWaymarkBuildRead: (waymarkId, observations) => {
-        this.waymarkRewardBuildObservations[waymarkId] = observations;
-      },
-      onSkip: () => this.requestSkipCardReward()
-    });
-    this.rewardChoiceGlowBurstBursts += result.glowBursts;
-  }
+  private renderRewardCeremony() { return rewardFlow.renderRewardCeremony(this); }
 
-  private renderRewardRendererLoading() {
-    this.battleHandRendererModule?.renderCombatRewardLoading(this);
-  }
+  renderRewardRendererLoading() { return rewardFlow.renderRewardRendererLoading(this); }
 
-  private renderRewardRendererFallback() {
-    this.normalizeCombatChoiceIndex();
-    this.battleHandRendererModule?.renderCombatRewardFallback(this);
-    if (this.mode !== 'cardReward') return;
-    this.battleHandRendererModule?.renderRewardSkipFallback(this);
-  }
+  renderRewardRendererFallback() { return rewardFlow.renderRewardRendererFallback(this); }
 
-  private showChoiceCardDetail(card: Card, x: number, _y: number) {
-    const previewX = x <= GAME_WIDTH / 2 ? GAME_WIDTH - 170 : 170;
-    this.showCardPreview(card, previewX);
-  }
+  private showChoiceCardDetail(card: Card, x: number, _y: number) { return rewardFlow.showChoiceCardDetail(this, card, x, _y); }
 
-  private focusedRewardCard() {
-    return this.battleHandRendererModule?.focusedRewardCard(this);
-  }
+  focusedRewardCard() { return rewardFlow.focusedRewardCard(this); }
 
-  private toggleFocusedRewardCardInspection() {
-    if (this.rewardInspectionCardId) {
-      this.closeRewardCardInspection();
-      return;
-    }
-    const card = this.focusedRewardCard();
-    if (card) this.openRewardCardInspection(card.id);
-  }
+  private toggleFocusedRewardCardInspection() { return rewardFlow.toggleFocusedRewardCardInspection(this); }
 
-  openRewardCardInspection(cardId: string) {
-    if (this.mode === 'cardReward' && this.rewardSkipArmed) return;
-    this.rewardSkipArmed = false;
-    const armedChoiceId = this.rewardChoiceArmedId;
-    const choices = this.mode === 'cardReward' ? this.rewardChoices : this.upgradeChoices;
-    const armedReturnIndex = armedChoiceId
-      ? choices.findIndex((choice) => choice.id === armedChoiceId)
-      : -1;
-    const card = this.battleHandRendererModule?.openRewardCardInspection(this, cardId);
-    if (card) {
-      this.queueCardArtLoad([card], true);
-      if (armedReturnIndex >= 0) {
-        this.controllerChoiceIndex = armedReturnIndex;
-        this.battleInputActive = true;
-        this.requestBattleRender();
-      }
-      playUiSound('confirm');
-      const returnMessage = armedReturnIndex >= 0
-        ? `${displayName(choices[armedReturnIndex])} remains selected; Back restores its confirmation without claiming it.`
-        : 'Back returns to the same reward choice without claiming it.';
-      announceScreenReader(`Inspecting ${displayName(card)}. ${returnMessage}`);
-    }
-  }
+  openRewardCardInspection(cardId: string) { return rewardFlow.openRewardCardInspection(this, cardId); }
 
-  private closeRewardCardInspection() {
-    if (this.battleHandRendererModule?.closeRewardCardInspection(this)) playUiSound('close');
-  }
+  closeRewardCardInspection() { return rewardFlow.closeRewardCardInspection(this); }
 
-  private renderRewardCardInspection() {
-    this.battleHandRendererModule?.syncRewardCardInspection(this, {
-      target: this.fxLayer,
-      width: GAME_WIDTH,
-      height: GAME_HEIGHT,
-      fontFamily: UI_FONT,
-      boldFontStyle: UI_BOLD,
-      backLabel: controlBindingLabel('back'),
-      returnLabel: this.rewardChoiceArmedId ? 'RETURN TO CONFIRM PICK' : 'RETURN TO THIS CHOICE',
-      onClose: () => this.closeRewardCardInspection(),
-    });
-  }
+  private renderRewardCardInspection() { return rewardFlow.renderRewardCardInspection(this); }
 
   private openOverlay(overlay: InspectOverlay) {
     if (this.combatInteractionLocked()) return;
@@ -6958,36 +5766,9 @@ private playBattleIntro(onComplete?: () => void) {
     return retired;
   }
 
-  activateFlywayCall() {
-    if (this.combatInteractionLocked() || this.combatIntroActive || this.supplyDrawerOpen || this.waymarkDrawerOpen) return false;
-    const leader = this.runLeaderId ?? 'fledgling';
-    if (!takeCall(this.flightCombat, leader)) return false;
-    const call = resolvedLeaderCall(leader, this.flyway), rules = call.rules;
-    const targets = rules.all ? this.enemies.filter(e=>e.hp>0) : [this.resolvePlayableEnemyTarget(this.selectedEnemyId)].filter((e): e is Enemy=>!!e);
-    for (const target of targets) {
-      if (rules.damage) this.damageEnemy(target.id,rules.damage,call.name,undefined,rules.pierce);
-      if (rules.winded && target.hp>0) { target.weak+=rules.winded; this.triggerTalonPinnedOpening(target); }
-    }
-    if (rules.energy) this.energy+=rules.energy;
-    if (rules.draw) this.drawCards(rules.draw);
-    if (rules.heal) this.healFlock(rules.heal,call.name);
-    if (rules.cover) this.gainBlock(rules.cover,call.name);
-    this.flyway.leaderCalls += 1;
-    this.logEvent(`${call.name}: ${call.effect}`);
-    this.events.emit('flyway-call', call.name);
-    this.updateFlywayBossBreaks(); this.checkOutcome(); this.renderAll(); return true;
-  }
+  activateFlywayCall() { return leaderCall.activateFlywayCall(this); }
 
-  private updateFlywayBossBreaks() {
-    for (const enemy of this.enemies) {
-      const rule = bossDisruption(enemy, activeMapIndex);
-      if (enemy.hp <= 0 || enemy.flywayBreakUsed || !rule?.met || !moveDealsDamage(currentMove(enemy))) continue;
-      enemy.flywayBroken = true; enemy.flywayBreakUsed = true;
-      this.flightCombat.bossBreaks.push(enemy.id);
-      this.logEvent(`${enemy.name}'s attack is disrupted. ${rule.rule}`);
-      this.events.emit('flyway-break', enemy.id);
-    }
-  }
+  updateFlywayBossBreaks() { return bossPhases.updateFlywayBossBreaks(this); }
 
   private playCard(card: Card, enemyId = this.selectedEnemyId, options: PlayCardOptions = {}) {
     if (this.combatInteractionLocked()) return;
@@ -7308,7 +6089,12 @@ private playBattleIntro(onComplete?: () => void) {
       gainResonance: (value) => this.gainResonance(value),
       spendResonance: (value) => this.spendResonance(value),
       getResonance: () => this.spark,
-      setResonance: (value) => { this.observeCardEffect(value < this.spark ? 'spent' : 'resonance', Math.abs(value - this.spark)); this.spark = value; },
+      setResonance: (value) => {
+        const spent = this.spark - value;
+        this.observeCardEffect(spent > 0 ? 'spent' : 'resonance', Math.abs(spent));
+        this.spark = value;
+        if (spent > 0) this.noteResonanceSpent(spent);
+      },
       checkResonanceSpentMarks: () => this.checkResonanceSpentMarks(),
       resonanceBurstFx: (enemyId) => {
         const rbView = this.enemyView(this.getEnemy(enemyId));
@@ -7450,51 +6236,19 @@ private playBattleIntro(onComplete?: () => void) {
     return false;
   }
 
-  // --- Flock composition keystones ------------------------------------------
-  // The flock's SUIT MAKEUP is a live combat input: count cards by suit across
-  // the whole deck (stable within a fight), and when a suit crosses KEYSTONE_AT
-  // its keystone aura switches on (drives draw/cover-carry/first-strike/regen).
-  private flockSuitCounts(): Record<string, number> {
-    const counts: Record<string, number> = {};
-    for (const card of this.allDeckCards()) {
-      const suit = card.runtime.suit;
-      if (suit) counts[suit] = (counts[suit] ?? 0) + 1;
-    }
-    return counts;
-  }
+  flockSuitCounts(): Record<string, number> { return leaderCall.flockSuitCounts(this); }
 
-  keystoneActive(suit: string): boolean {
-    return (this.flockSuitCounts()[suit] ?? 0) >= KEYSTONE_AT;
-  }
+  keystoneActive(suit: string): boolean { return leaderCall.keystoneActive(this, suit); }
 
-  private leaderSignatureKey(suffix: string) {
-    return `${this.runLeaderId ?? defaultLeaderId}:${suffix}`;
-  }
+  leaderSignatureKey(suffix: string) { return leaderCall.leaderSignatureKey(this, suffix); }
 
-  private leaderSignatureAvailable(leaderId: string, suffix: string) {
-    return this.runLeaderId === leaderId && !this.leaderSignatureUsed.has(this.leaderSignatureKey(suffix));
-  }
+  leaderSignatureAvailable(leaderId: string, suffix: string) { return leaderCall.leaderSignatureAvailable(this, leaderId, suffix); }
 
-  private markLeaderSignature(suffix: string) {
-    this.leaderSignatureUsed.add(this.leaderSignatureKey(suffix));
-  }
+  markLeaderSignature(suffix: string) { return leaderCall.markLeaderSignature(this, suffix); }
 
-  private leaderSignatureLabel() {
-    const leader = getLeader(this.runLeaderId);
-    return `${leader.signatureName}: ${leader.signatureText}`;
-  }
+  private leaderSignatureLabel() { return leaderCall.leaderSignatureLabel(this); }
 
-  private triggerFledglingSuitRally(card: Card) {
-    const suit = card.runtime.suit;
-    if (this.runLeaderId !== 'fledgling' || !suit || this.fledglingSuitRallies.has(suit)) return;
-    this.fledglingSuitRallies.add(suit);
-    const before = this.flock.flow;
-    if (this.flock.flow < this.flock.flowMax) this.flock.flow += 1;
-    this.logEvent(`Four-Suit Rally: ${suit} adds +1 Flow.`);
-    this.combatFourSuitRally(FLOCK_FX_X + 58, FLOCK_FX_Y - 78, 1);
-    this.observeCardEffect('flow', this.flock.flow - before);
-    this.flowGainFx(this.flock.flow - before, '#ffe1a3');
-  }
+  private triggerFledglingSuitRally(card: Card) { return leaderCall.triggerFledglingSuitRally(this, card); }
 
   private resolveHeldSnagEffectsInteractive(onComplete: () => void) {
     const heldSnags = this.hand.filter((card) => isSnagCard(card) && card.runtime.heldEffects?.length);
@@ -7512,42 +6266,9 @@ private playBattleIntro(onComplete?: () => void) {
     this.presentFlockStatus('Snag!', '#ff6b57', 'snag');
   }
 
-  private triggerTalonPinnedOpening(enemy: Enemy) {
-    if (!this.leaderSignatureAvailable('talon', 'firstWinded')) return;
-    this.markLeaderSignature('firstWinded');
-    const damage = Math.min(2, enemy.hp);
-    enemy.hp = Math.max(0, enemy.hp - damage);
-    this.observeCardEffect('damage', damage);
-    this.statDealt += damage;
-    this.logEvent(`Pinned Opening hits ${enemy.name} for ${damage}.`);
-    const view = this.enemyView(enemy);
-    birdAudio.play('heavyAttack', 0.72);
-    this.combatPinnedOpeningStrike(view.x, view.y - 26, Phaser.Math.Clamp(0.9 + damage * 0.06, 0.96, 1.12));
-    this.combatImpactFlash(view.x, view.y - 24, 0x8df4ff, 1, false);
-    this.presentNumberFeedback(view.x, view.y, '#ffce6b', {
-      target: enemy.id, kind: 'damage', source: 'Pinned Opening', amount: damage,
-      suffix: ' damage', reducedMotion: prefersReducedMotion(),
-    });
-    if (enemy.hp <= 0) {
-      this.statDefeated += 1;
-      this.normalizeSelectedEnemy();
-    }
-  }
+  triggerTalonPinnedOpening(enemy: Enemy) { return leaderCall.triggerTalonPinnedOpening(this, enemy); }
 
-  private triggerRoostkeeperPerfectBrace(blocked: number, damage: number) {
-    if (!this.leaderSignatureAvailable('roostkeeper', 'perfectBrace') || blocked <= 0 || damage > 0) return;
-    this.markLeaderSignature('perfectBrace');
-    const flowBefore = this.flock.flow;
-    if (this.flock.flow < this.flock.flowMax) this.flock.flow += 1;
-    const counterDamage = 3;
-    this.combatPerfectBraceRiposte(FLOCK_FX_X + 235, FLOCK_FX_Y - 22, 1);
-    this.enemies
-      .filter((enemy) => enemy.hp > 0)
-      .forEach((enemy) => this.damageEnemy(enemy.id, counterDamage, 'Perfect Brace'));
-    this.logEvent('Perfect Brace: +1 Flow and a counterstrike.');
-    this.observeCardEffect('flow', this.flock.flow - flowBefore);
-    this.flowGainFx(this.flock.flow - flowBefore, '#8fd6a0');
-  }
+  private triggerRoostkeeperPerfectBrace(blocked: number, damage: number) { return leaderCall.triggerRoostkeeperPerfectBrace(this, blocked, damage); }
 
   // --- Formation state (Scatter / Hold / Surge) ------------------------------
   private flockState(): FlockState {
@@ -7609,11 +6330,11 @@ private playBattleIntro(onComplete?: () => void) {
     this.healFlock(4, 'Regroup');
   }
 
-  private observeCardEffect(key: ContributionKey, amount: number) {
+  observeCardEffect(key: ContributionKey, amount: number) {
     if (this.resolvingCard) recordContribution(this.cardContributions, this.resolvingCard.id, key, amount);
   }
 
-  private damageEnemy(enemyId: string, amount: number, source: string, card?: Card, pierceCover = false, flockDamageBonus = 0) {
+  damageEnemy(enemyId: string, amount: number, source: string, card?: Card, pierceCover = false, flockDamageBonus = 0) {
     const enemy = this.getLivingEnemy(enemyId);
     if (!enemy) return false;
     const hpBefore = enemy.hp;
@@ -7692,32 +6413,9 @@ private playBattleIntro(onComplete?: () => void) {
     return enemy.hp <= 0;
   }
 
-  private triggerBossPhaseTwo(enemy: Enemy, hpBefore: number, view: { x: number; y: number }) {
-    if (enemy.runtime.type !== 'boss'
-      || enemy.phase !== 1
-      || !enemy.runtime.phaseTwoMoveIds?.length
-      || hpBefore <= enemy.maxHp / 2
-      || enemy.hp <= 0
-      || enemy.hp > enemy.maxHp / 2) return;
-    const lostCover = enemy.block;
-    const lostForce = enemy.nextAttackBonus;
-    enemy.phase = 2;
-    enemy.intentIndex = 0;
-    enemy.block = 0;
-    enemy.nextAttackBonus = 0;
-    this.events.emit('flyway-phase', enemy.id);
-    const phaseName = enemy.runtime.phaseTwoName ?? 'Final Pattern';
-    const nextMove = currentMove(enemy);
-    const reset = lostCover > 0 || lostForce > 0
-      ? ` Its Cover (${lostCover}) and stored force (+${lostForce}) break.`
-      : '';
-    this.logEvent(`${enemy.name} enters Phase II: ${phaseName}.${reset} Next Tell: ${nextMove.label}.`);
-    birdAudio.play('formation', 1.12);
-    this.combatBossPhaseBreak(view.x, view.y - 24, 1.08);
-    this.presentEnemyStatus(enemy, 'PHASE II', '#ffcf7a');
-  }
+  private triggerBossPhaseTwo(enemy: Enemy, hpBefore: number, view: { x: number; y: number }) { return bossPhases.triggerBossPhaseTwo(this, enemy, hpBefore, view); }
 
-  private gainBlock(amount: number, source: string, card?: Card) {
+  gainBlock(amount: number, source: string, card?: Card) {
     const nestBonus = card?.runtime.suit === 'nests' ? this.pendingNestCoverBonus : 0;
     const block = flywayCoverGain(this.flyway, cardCoverOutcome(amount, this.flock, this.scaledFlockStatBonus('cover'), nestBonus));
     if (nestBonus > 0) {
@@ -7739,7 +6437,7 @@ private playBattleIntro(onComplete?: () => void) {
   // Plain heal restores Cohesion and is WASTED past full (Cover and Heal are
   // distinct axes). `overflowToCover` is opt-in for the one card that converts
   // overheal into Cover - it isn't the default.
-  private healFlock(amount: number, source: string, overflowToCover = false) {
+  healFlock(amount: number, source: string, overflowToCover = false) {
     const healing = amount;
     const before = this.flock.hp;
     this.flock.hp = Math.min(this.flock.maxHp, this.flock.hp + healing);
@@ -7779,7 +6477,7 @@ private playBattleIntro(onComplete?: () => void) {
     }
   }
 
-  private gainResonance(amount: number) {
+  gainResonance(amount: number) {
     const before = this.spark;
     this.spark = Math.min(BASE_RESONANCE_CAP, this.spark + amount);
     const gained = this.spark - before;
@@ -7801,23 +6499,28 @@ private playBattleIntro(onComplete?: () => void) {
     }
     this.spark -= amount;
     this.observeCardEffect('spent', amount);
-    this.flyway.resonanceSpent=(this.flyway.resonanceSpent??0)+Math.max(0,amount);
-    chargeCall(this.flightCombat, this.runLeaderId ?? 'fledgling', 'spend', amount);
     this.logEvent(`The flock spends ${amount} Resonance.`);
     this.combatResonanceSpend(FLOCK_FX_X + 18, FLOCK_FX_Y - 38, Phaser.Math.Clamp(0.88 + amount * 0.07, 0.92, 1.16));
     this.sparkBurst(FLOCK_FX_X + 18, FLOCK_FX_Y - 38, 0x8df4ff, Phaser.Math.Clamp(12 + amount * 4, 14, 24), 150);
-    if (this.leaderSignatureAvailable('spark_caller', 'firstResonanceSpend')) {
-      this.markLeaderSignature('firstResonanceSpend');
-      this.drawCards(1);
-      this.logEvent('Spark Echo draws 1 card.');
-      this.combatSparkEcho(FLOCK_FX_X + 62, FLOCK_FX_Y - 88, 1);
-      this.presentFlockStatus('Spark Echo', '#8df4ff', 'spark-echo');
-    }
+    this.noteResonanceSpent(amount);
     this.checkResonanceSpentMarks();
     return true;
   }
 
-  private enterMolt(source: string) {
+  /** Card spends, Bursts included, charge the Leader Call,
+   * counts toward flight stories and can set off Spark Echo. */
+  private noteResonanceSpent(amount: number) {
+    this.flyway.resonanceSpent = (this.flyway.resonanceSpent ?? 0) + Math.max(0, amount);
+    chargeCall(this.flightCombat, this.runLeaderId ?? 'fledgling', 'spend', amount);
+    if (!this.leaderSignatureAvailable('spark_caller', 'firstResonanceSpend')) return;
+    this.markLeaderSignature('firstResonanceSpend');
+    this.drawCards(1);
+    this.logEvent('Spark Echo draws 1 card.');
+    this.combatSparkEcho(FLOCK_FX_X + 62, FLOCK_FX_Y - 88, 1);
+    this.presentFlockStatus('Spark Echo', '#8df4ff', 'spark-echo');
+  }
+
+  enterMolt(source: string) {
     const wasMolting = this.flock.molt;
     this.flock.molt = true;
     this.flock.exposed = false;
@@ -8288,7 +6991,7 @@ private playBattleIntro(onComplete?: () => void) {
   incomingFlockDamagePreview() {
     const f = this.flock;
     const roost = !this.combatAnimationPending;
-    let key = `${roost ? 1 : 0}|${this.turn}|${this.cardsPlayedThisTurn}|${this.zeroCostThisTurn}|${this.firstAttackThisTurn ? 1 : 0}|${this.runDifficulty}|${this.runLeaderId}|${this.markFirstOpenSkyConsumed ? 1 : 0}|${this.routeMarks.join(',')}|${this.markFiredThisTurn.size}|${this.leaderSignatureUsed.size}|${this.flyway?.relic ?? ''}|${this.flyway?.condition ?? ''}|${f.hp},${f.maxHp},${f.block},${f.weak},${f.exposed ? 1 : 0},${f.molt ? 1 : 0},${f.openSkyGuard},${f.openSkyReduction},${f.flow},${f.flowMax}|`;
+    let key = `${roost ? 1 : 0}|${this.turn}|${this.cardsPlayedThisTurn}|${this.zeroCostThisTurn}|${this.firstAttackThisTurn ? 1 : 0}|${this.runDifficulty}|${this.runLeaderId}|${this.markFirstOpenSkyConsumed ? 1 : 0}|${this.routeMarks.map(id => this.markGilded(id) ? `${id}+` : id).join(',')}|${this.markFiredThisTurn.size}|${this.leaderSignatureUsed.size}|${this.flyway?.relic ?? ''}|${this.flyway?.condition ?? ''}|${f.hp},${f.maxHp},${f.block},${f.weak},${f.exposed ? 1 : 0},${f.molt ? 1 : 0},${f.openSkyGuard},${f.openSkyReduction},${f.flow},${f.flowMax}|`;
     for (let i = 0; i < this.hand.length; i += 1) {
       const c = this.hand[i];
       key += `${c.id}:${c.upgraded ? 1 : 0}:${c.preenBranch ?? ''}:${c.runtime.effects.join(';')}:${(c.runtime.moltEffects ?? []).join(';')},`;
@@ -8311,6 +7014,11 @@ private playBattleIntro(onComplete?: () => void) {
     return this.enemyDamageProjection(enemies, flock, false, undefined, true).total;
   }
 
+  private markGilded(id: string) {
+    const relics = this.relicImpact;
+    return Boolean(relics?.isWaymarkGilded(relics.makeRelicRunKey(this.runStartedAtMs, activeSeed), id));
+  }
+
   private enemyDamageProjection(enemies: Enemy[], flock: Flock, roost: boolean, onlyEnemyId?: string, stopAfterFirstAttack = false,
     afterCard?: { hand: Card[]; drawn: number; energy: number; played: number; zero: number; firstAttack: boolean }) {
     const hand = afterCard?.hand ?? this.hand;
@@ -8320,10 +7028,15 @@ private playBattleIntro(onComplete?: () => void) {
       ? { turn: this.turn, c: played, z: afterCard?.zero ?? this.zeroCostThisTurn, h: held }
       : this.enemyContext();
     const marks = this.ownedMarkDefs();
-    const firstSkyEffects = marks.filter(mark => mark.trigger === 'firstOpenSkyIncrease').flatMap(routeMarkEffects);
+    const markRules = (mark: RuntimeRouteMark) => this.markGilded(mark.id) ? [...routeMarkEffects(mark), 'gildedBonus()'] : routeMarkEffects(mark);
+    const gildedBonus = (projected: Flock) => {
+      projected.block += flywayCoverGain(this.flyway, cardCoverOutcome(this.relicImpact?.GILDED_TRIGGER_COVER ?? 0, projected, this.scaledFlockStatBonus('cover'), 0));
+      projected.flow = Math.min(projected.flowMax, projected.flow + 1);
+    };
+    const firstSkyEffects = marks.filter(mark => mark.trigger === 'firstOpenSkyIncrease').flatMap(markRules);
     return projectEnemyPhase({
       flock, enemies, mods: difficultyMods(this.runDifficulty),
-      coverGain: amount => flywayCoverGain(this.flyway, amount),
+      coverGain: amount => flywayCoverGain(this.flyway, amount), gildedBonus,
       move: (enemy, projectedFlock) => currentMove(enemy, { ...context, flock: projectedFlock }),
       condition: (condition, enemy, projectedFlock) => evaluateEnemyCondition(condition, enemy, { ...context, flock: projectedFlock }),
       firstSkyReduction: this.markFirstOpenSkyConsumed ? 0 : this.markValue('firstOpenSkyIncrease', 'reduceOpenSky'),
@@ -8332,11 +7045,11 @@ private playBattleIntro(onComplete?: () => void) {
         available: this.leaderSignatureAvailable('roostkeeper', 'perfectBrace'),
         firstAttackKeystone: (afterCard?.firstAttack ?? this.firstAttackThisTurn) && this.keystoneActive('quills'),
         damage: (amount, projected, enemy, first) => cardDamageOutcome(amount, projected, enemy.block, false, 0, first),
-        coverBreakEffects: marks.filter(mark => mark.trigger === 'onEnemyCoverBroken' && !this.markFiredThisTurn.has(mark.id)).map(routeMarkEffects),
+        coverBreakEffects: marks.filter(mark => mark.trigger === 'onEnemyCoverBroken' && !this.markFiredThisTurn.has(mark.id)).map(markRules),
       },
       healing: {
         overflowAvailable: this.leaderSignatureAvailable('tidewarden', 'firstOverheal'),
-        markEffects: marks.filter(mark => mark.trigger === 'onHealFlock' && !this.markFiredThisTurn.has(mark.id)).map(routeMarkEffects),
+        markEffects: marks.filter(mark => mark.trigger === 'onHealFlock' && !this.markFiredThisTurn.has(mark.id)).map(markRules),
       },
       prepare: roost ? (projected, projectedEnemies, unknown, heal) => {
         const apply = (text: string, snag = false): void => {
@@ -8359,6 +7072,7 @@ private playBattleIntro(onComplete?: () => void) {
             case 'gainOpenSkyGuard': projected.openSkyGuard += value; break;
             case 'reduceNextOpenSky': projected.openSkyReduction += value; break;
             case 'heal': heal(value); break;
+            case 'gildedBonus': gildedBonus(projected); break;
             case 'cleanseFlock':
               cleanseFlockDebuffs(projected, value);
               break;
@@ -8373,7 +7087,7 @@ private playBattleIntro(onComplete?: () => void) {
         hand.filter(card => isSnagCard(card)).forEach(card => card.runtime.heldEffects?.forEach(effect => apply(effect, true)));
         marks.filter(mark => !this.markFiredThisCombat.has(mark.id)
           && this.roostRestraintMarkMatches(mark, held, afterCard?.energy ?? this.energy, played))
-          .forEach(mark => routeMarkEffects(mark).forEach(effect => apply(effect)));
+          .forEach(mark => markRules(mark).forEach(effect => apply(effect)));
         if (projected.molt || played >= (this.flyway.condition === 'scaffold' ? 3 : OVEREXTENSION_CARD_THRESHOLD)) projected.exposed = true;
         projected.molt = false;
       } : undefined,
@@ -8481,495 +7195,49 @@ private playBattleIntro(onComplete?: () => void) {
     }
   }
 
-  chooseRewardCard(cardId: string) {
-    const reward = this.rewardChoices.find((card) => card.id === cardId);
-    if (!reward) return;
-    this.rewardSkipArmed = false;
-    this.rewardChoiceArmedId = undefined;
-    this.rewardInspectionCardId = undefined;
-    this.rewardInspectionLayer = undefined;
-    if (this.hasCardInDeck(reward.id)) {
-      this.logEvent(`${displayName(reward)} is already in the deck.`);
-      this.rewardChoices = [];
-      this.resolvePostCardReward();
-      return;
-    }
-    this.rewardClaims.push({ id: reward.id, receipt: `${this.runStartedAtMs}:${activeSeed}:${activeMapIndex}:${this.currentRouteIndex}:${reward.id}` });
-    this.discardPile.push(cloneCard(reward.id));
-    birdAudio.play('reward');
-    this.logEvent(memoryStorageSessionActive()
-      ? `${displayName(reward)} joins this practice flight. Nothing saved.`
-      : `${displayName(reward)} joins this flight.`);
-    this.applyFlockStats(false);
-    this.runRewardEvents.push({ offered: this.rewardChoices.map((card) => card.id), picked: reward.id, skipped: false, decisionMs: Math.max(0, Date.now() - this.rewardDecisionStartedAtMs) });
-    recordFirstFlightGuideEvent('reward');
-    this.rewardChoices = [];
-    this.resolvePostCardReward();
-  }
+  chooseRewardCard(cardId: string) { return rewardFlow.chooseRewardCard(this, cardId); }
 
-  // Decline the card reward intentionally; take a small Scrap fallback instead
-  // (next-level-implementation-spec "rewards support skip or fallback decisions").
-  requestSkipCardReward() {
-    this.rewardChoiceArmedId = undefined;
-    if (this.rewardSkipArmed) return this.skipCardReward();
-    this.rewardSkipArmed = true;
-    this.hideCardPreview();
-    playUiSound('confirm');
-    this.requestBattleRender();
-  }
+  requestSkipCardReward() { return rewardFlow.requestSkipCardReward(this); }
 
-  private handleBattleSkipOrRunKit() {
-    if (this.combatCardDetail?.active) return;
-    if (this.mode === 'cardReward') {
-      if (this.rewardPresentationReady() && !this.settingsOverlayOpen && !this.pauseOverlayOpen) {
-        this.requestSkipCardReward();
-      }
-      return;
-    }
-    if (this.mode !== 'battle' || this.settingsOverlayOpen || this.pauseOverlayOpen || this.inspectOverlay || this.waymarkDrawerOpen) return;
-    this.toggleBattleSupplyDrawer(true);
-  }
+  private handleBattleSkipOrRunKit() { return rewardFlow.handleBattleSkipOrRunKit(this); }
 
-  private skipCardReward() {
-    if (!this.rewardChoices.length) return;
-    this.rewardSkipArmed = false;
-    const skipScrap = this.currentSkipScrapReward();
-    this.runRewardEvents.push({ offered: this.rewardChoices.map((card) => card.id), skipped: true, fallback: 'scrap', decisionMs: Math.max(0, Date.now() - this.rewardDecisionStartedAtMs) });
-    recordFirstFlightGuideEvent('reward');
-    this.scrap += skipScrap;
-    this.runScrapEarned += Math.max(0, skipScrap);
-    birdAudio.play('reward', 0.72);
-    this.logEvent(`Skipped the card reward for +${skipScrap} Scrap.`);
-    this.rewardChoices = [];
-    this.resolvePostCardReward();
-  }
+  skipCardReward() { return rewardFlow.skipCardReward(this); }
 
-  currentSkipScrapReward() {
-    return getMapBalanceProfile(currentMap().id, currentMap().index).economy.skipScrap ?? DEFAULT_REWARD_SKIP_SCRAP;
-  }
+  currentSkipScrapReward() { return rewardFlow.currentSkipScrapReward(this); }
 
-  private beginPostCombatRewards() {
-    birdAudio.setMood('victory');
-    this.fxLayer.removeAll(true);
-    this.activeGeneratedFxSprites = 0;
-    this.activeFxParticleBursts = 0;
-    this.queueBattleRewardUiLoad();
-    this.applyCombatEconomyRewards();
-    this.waymarkChoices = this.createWaymarkRewardChoices();
-    this.waymarkRewardBuildObservations = {};
-    this.rewardChoiceArmedId = undefined;
-    if (this.waymarkChoices.length > 1) {
-      this.mode = 'waymarkReward';
-      this.controllerChoiceIndex = 0;
-      this.battleInputActive = false;
-      this.saveRewardCheckpoint('waymarkReward');
-      this.renderAll();
-      return;
-    }
-    if (this.waymarkChoices.length === 1) {
-      this.claimWaymarkReward(this.waymarkChoices[0].id);
-    } else {
-      this.combatRouteMarkResolved = true;
-    }
-    this.beginCardReward();
-  }
+  private beginPostCombatRewards() { return rewardFlow.beginPostCombatRewards(this); }
 
-  private beginCardReward() {
-    this.rewardSkipArmed = false;
-    this.rewardChoiceArmedId = undefined;
-    this.rewardChoices = this.createRewardChoices();
-    this.rewardDecisionStartedAtMs = Date.now();
-    if (this.rewardChoices.length) {
-      this.mode = 'cardReward';
-      this.controllerChoiceIndex = 0;
-      this.battleInputActive = false;
-      this.saveRewardCheckpoint('cardReward');
-    } else {
-      this.logEvent('No crew cards remain.');
-      this.resolvePostCardReward();
-      return;
-    }
-    this.renderAll();
-  }
+  beginCardReward() { return rewardFlow.beginCardReward(this); }
 
-  chooseWaymarkReward(markId: string) {
-    if (this.mode !== 'waymarkReward' || !this.waymarkChoices.some(mark => mark.id === markId)) return;
-    this.rewardChoiceArmedId = undefined;
-    this.claimWaymarkReward(markId);
-    birdAudio.play('reward');
-    this.waymarkChoices = [];
-    this.beginCardReward();
-  }
+  chooseWaymarkReward(markId: string) { return rewardFlow.chooseWaymarkReward(this, markId); }
 
-  private claimWaymarkReward(markId: string) {
-    const mark = alphaRouteMarkLibrary.get(markId);
-    if (!mark) return;
-    const result = addWaymarkWithCapacity(this.routeMarks, mark.id);
-    this.routeMarks = result.routeMarks;
-    this.combatRouteMarkAwarded = mark;
-    this.combatRouteMarkResolved = true;
-    this.events.emit('waymark-claimed', mark, result.replaced);
-    if (result.replaced) {
-      const replaced = alphaRouteMarkLibrary.get(result.replaced);
-      this.logEvent(`${mark.name} replaces ${replaced?.name ?? 'an older Waymark'}; active Waymarks are capped at ${WAYMARK_ACTIVE_CAP}.`);
-    } else {
-      this.logEvent(`${mark.name} Waymark claimed.`);
-    }
-  }
+  claimWaymarkReward(markId: string) { return rewardFlow.claimWaymarkReward(this, markId); }
 
-  private resolvePostCardReward() {
-    this.rewardSkipArmed = false;
-    this.rewardChoiceArmedId = undefined;
-    this.upgradeChoices = this.shouldOfferUpgradeReward() ? this.createUpgradeChoices() : [];
-    if (this.upgradeChoices.length) {
-      this.mode = 'upgradeReward';
-      this.controllerChoiceIndex = 0;
-      this.battleInputActive = false;
-      this.saveRewardCheckpoint('upgradeReward');
-      this.renderAll();
-      return;
-    }
-    this.logEvent('No Preen available.');
-    this.returnToRouteMap();
-  }
+  resolvePostCardReward() { return rewardFlow.resolvePostCardReward(this); }
 
-  chooseUpgradeCard(cardId: string, interactive = false) {
-    const card = this.upgradeChoices.find((candidate) => candidate.id === cardId);
-    if (!card) return;
-    if (interactive && this.flywayPreenRequest?.(card, (branch: PreenBranch) => {
-      card.preenBranch = branch;
-      card.runtime = { ...card.runtime, upgrade: branchUpgrade(card.runtime, branch) };
-      card.upgradedText = formatEffects(card.runtime.upgrade.effects);
-      card.moltTextUpgraded = formatEffects(card.runtime.upgrade.moltEffects ?? []);
-      this.chooseUpgradeCard(cardId);
-    }, () => this.mode === 'upgradeReward' && this.upgradeChoices.includes(card) && !card.upgraded)) return;
-    this.rewardChoiceArmedId = undefined;
-    card.upgraded = true;
-    card.cost = card.runtime.upgrade.cost ?? card.runtime.cost;
-    birdAudio.play('moltPower');
-    this.logEvent(`${displayName(card)} preened.`);
-    this.upgradeChoices = [];
-    this.returnToRouteMap();
-  }
+  chooseUpgradeCard(cardId: string, interactive = false) { return rewardFlow.chooseUpgradeCard(this, cardId, interactive); }
 
-  private returnToRouteMap() {
-    // Persist the committed decision before either scene transition or collection
-    // writes. A failed write leaves a retryable reward step, not a lost flight.
-    const completedNodeId = currentCombatNodes()[this.currentRouteIndex]?.id;
-    if (completedNodeId && !this.completedRouteNodeIds.includes(completedNodeId)) {
-      this.completedRouteNodeIds.push(completedNodeId);
-    }
-    this.finalizeDistrictContract(completedNodeId);
-    const settlementId = `${activeMapIndex}:${completedNodeId}`;
-    if (!this.flyway.settledNodes.includes(settlementId)) {
-      this.flyway.settledNodes.push(settlementId);
-      this.flightCombat.completed = true;
-      if (this.statTaken === 0) this.flyway.cleanFights += 1;
-      const node = currentCombatNodes()[this.currentRouteIndex];
-      if (node?.type === 'rival' && !this.flyway.rivalNodes.includes(node.id)) {
-        this.flyway.rivalWins += 1; this.flyway.rivalNodes.push(node.id);
-        journal(this.flyway, this.flyway.rivalWins<=3?rivalChapter(this.flyway.rivalWins-1).ending:`The flock clears another rival crossing in ${currentMap().name}.`);
-      }
-      const bonus = conditions[this.flyway.condition].reward;
-      if (bonus) { this.scrap += bonus; this.runScrapEarned += bonus; journal(this.flyway, `${conditions[this.flyway.condition].name} cleared: +${bonus} Scrap.`); }
-      this.flyway.condition = 'clear'; this.flyway.conditionNode = undefined;
-    }
-    if (completedNodeId === currentMap().bossNodeId) restoreDistrict(this.flyway, activeMapIndex);
-    if (!this.saveRewardCheckpoint('route')) { this.renderAll(); return; }
+  returnToRouteMap() { return runReturn.returnToRouteMap(this); }
 
-    if (completedNodeId === currentMap().bossNodeId) {
-      // Final district boss Ã¢â€ â€™ run complete; otherwise advance to the next district.
-      const nextMapIndex = nextRunMapIndex(this.runMode, activeMapIndex);
-      if (nextMapIndex === undefined) {
-        this.mode = 'runComplete';
-        birdAudio.setMood('victory');
-        birdAudio.play('victory');
-        this.emitRunSummary('win');
-        this.renderAll();
-        return;
-      }
-      const fromMap = currentMap();
-      const toMap = alphaMaps[nextMapIndex];
-      const advanceState = this.createRouteReturnState(completedNodeId);
-      this.applyMapStartMarks(); // reopened_roofline-style Waymarks stock the next district
-      advanceState.supplies = [...this.runSupplies];
-      advanceState.freePreenNextDistrict = this.freePreenNextDistrict;
-      advanceState.scrap = this.scrap;
-      advanceState.mapIndex = nextMapIndex;
-      advanceState.currentRouteNodeId = undefined;
-      advanceState.districtAdvanceNotice = {
-        fromMapName: fromMap.name,
-        toMapName: toMap.name,
-        toMapIndex: runDistrictOrdinal(this.runMode, nextMapIndex)
-      };
-      advanceState.routeLog = [
-        ...advanceState.routeLog,
-        `${fromMap.name} cleared -- onward to ${toMap.name}.`
-      ].slice(-8);
-      this.logEvent(`${currentMap().name} cleared - onward to ${toMap.name}.`);
-      this.scene.start('RouteScene', { runState: advanceState });
-      return;
-    }
+  flushRewardClaims() { return runReturn.flushRewardClaims(this); }
 
-    const runState = this.createRouteReturnState(completedNodeId);
-    this.scene.start('RouteScene', { runState });
-  }
+  saveRewardCheckpoint(stage: RewardCheckpoint['stage']) { return runReturn.saveRewardCheckpoint(this, stage); }
 
-  private flushRewardClaims() {
-    return this.rewardClaims.every(claim => {
-      const acquisition = recordCardAcquisitions([claim.id], 'combat_reward', claim.receipt);
-      if (acquisition.saved === false) return false;
-      if (!acquisition.replayed && !memoryStorageSessionActive()) {
-        const first = acquisition.firstCopies.includes(claim.id);
-        const target = acquisition.completedTargets.includes(claim.id);
-        birdAudio.play(first || target ? 'objectiveComplete' : 'reward');
-        const name = displayName(cardLibrary[claim.id]);
-        this.logEvent(target ? `Hunt complete! ${name} joins this flight. Permanent milestone recorded.`
-          : first ? `First collection claim! ${name} joins this flight.`
-          : `${name} joins this flight. Collection history updated.`);
-      }
-      return true;
-    });
-  }
+  finalizeDistrictContract(completedNodeId: string | undefined) { return runReturn.finalizeDistrictContract(this, completedNodeId); }
 
-  private saveRewardCheckpoint(stage: RewardCheckpoint['stage']) {
-    const nodeId = currentCombatNodes()[this.currentRouteIndex]?.id;
-    if (!nodeId) return false;
-    const run = this.createRouteReturnState(nodeId, true);
-    run.pendingCombatReward = {
-      version: 1, nodeId, stage,
-      choices: (stage === 'waymarkReward' ? this.waymarkChoices
-        : stage === 'cardReward' ? this.rewardChoices : stage === 'upgradeReward' ? this.upgradeChoices : []).map(choice => choice.id),
-      scrapAwarded: this.combatScrapAwarded,
-      waymarkAwarded: this.combatRouteMarkAwarded?.id,
-      claims: this.rewardClaims.map(claim => ({ ...claim })),
-    };
-    this.battleRouteCheckpoint = run;
-    const saved = persistActiveRun(run) && this.flushRewardClaims();
-    this.pauseSaveFailed = !saved;
-    if (!saved) {
-      this.setBattlePaused(true);
-      announceScreenReader('Rewards could not be saved. Keep this tab open. Retry Main Menu to save this reward step.');
-    }
-    return saved;
-  }
+  createRouteReturnState(completedNodeId: string | undefined, rewardCheckpoint = false): RunState { return runReturn.createRouteReturnState(this, completedNodeId, rewardCheckpoint); }
 
-  private finalizeDistrictContract(completedNodeId: string | undefined) {
-    const contract = this.runDistrictContracts.find((candidate) => candidate.mapIndex === activeMapIndex);
-    if (!contract || contract.confirmed === false || contract.completed) return;
-    const definition = DISTRICT_CONTRACT_DEFINITIONS.find((candidate) => candidate.id === contract.id);
-    if (!definition) return;
-    const progress = districtContractProgressValue(
-      contract,
-      currentMap(),
-      this.allDeckCards(),
-      this.combatResultsForRouteReturn(completedNodeId),
-      this.runRewardEvents,
-      completedNodeId,
-      this.completedRouteNodeIds
-    );
-    if (progress < definition.target) return;
-    contract.completed = true;
-    if (!contract.rewardClaimed) {
-      contract.rewardClaimed = true;
-      this.scrap += definition.rewardScrap;
-      this.runScrapEarned += definition.rewardScrap;
-      this.relicImpact?.awardContractGild(this, this.runStartedAtMs, activeSeed, this.routeMarks);
-    }
-    this.logEvent(`Contract complete: ${definition.name}. +${definition.rewardScrap} Scrap and record badge secured.`);
-  }
+  combatResultsForRouteReturn(completedNodeId: string | undefined) { return runReturn.combatResultsForRouteReturn(this, completedNodeId); }
 
-  private createRouteReturnState(completedNodeId: string | undefined, rewardCheckpoint = false): RunState {
-    const completedRouteNode = currentCombatNodes()[this.currentRouteIndex];
-    this.flock.block = 0;
-    this.flock.molt = false;
-    this.flock.exposed = false;
-    this.flock.exposedTurns = 0;
-    this.flock.frail = 0;
-    this.flock.weak = 0;
-    this.flock.openSkyGuard = this.flockStats().openSkyGuard ?? 0;
-    this.applyFlockStats(false);
-    this.applyCombatEconomyRewards();
-    if (!rewardCheckpoint && !this.combatRouteMarkResolved) {
-      const choices = this.createWaymarkRewardChoices();
-      if (choices[0]) this.claimWaymarkReward(choices[0].id);
-      else this.combatRouteMarkResolved = true;
-    }
+  afterCombatNextCombatMods(routeNode: RouteNode | undefined): NextCombatMods | undefined { return runReturn.afterCombatNextCombatMods(this, routeNode); }
 
-    const routeLog = [
-      `${currentMap().name}: ${completedRouteNode?.label ?? 'Encounter'} cleared. +${this.combatScrapAwarded} Scrap.`,
-      ...(this.combatRouteMarkAwarded ? [`${this.combatRouteMarkAwarded.name} Waymark claimed.`] : []),
-      ...this.log.slice(-3)
-    ];
+  currentCombatResult(routeNode: RouteNode | undefined, nodeId: string): CombatResultSummary { return runReturn.currentCombatResult(this, routeNode, nodeId); }
 
-    return {
-      deck: saveCards(this.allDeckCards()),
-      flyway: normalizeFlyway(this.flyway),
-      pendingCardClaims: this.battleRouteCheckpoint.pendingCardClaims?.map(claim => ({ ...claim })),
-      cardClaimSequence: this.battleRouteCheckpoint.cardClaimSequence,
-      leaderId: this.runLeaderId,
-      difficulty: this.runDifficulty,
-      runMode: this.runMode,
-      seed: activeSeed,
-      currentHp: Math.min(this.flock.maxHp, this.flock.hp + (rewardCheckpoint ? 0 : POST_COMBAT_RECOVERY)),
-      scrap: this.scrap,
-      scrapEarned: this.runScrapEarned,
-      scrapSpent: this.runScrapSpent,
-      startedAtMs: this.runStartedAtMs,
-      seenEnemyMoves: [...this.runSeenEnemyMoves],
-      districtContracts: this.runDistrictContracts.map((contract) => ({ ...contract })),
-      routeMarks: [...this.routeMarks],
-      supplies: [...this.runSupplies],
-      supplySlots: this.runSupplyCapacity,
-      mapIndex: activeMapIndex,
-      completedRouteNodeIds: [...this.completedRouteNodeIds],
-      currentRouteNodeId: completedNodeId,
-      routeLog,
-      nextCombat: this.afterCombatNextCombatMods(completedRouteNode),
-      signalChoices: [...this.runSignalChoices],
-      rewardEvents: [...this.runRewardEvents],
-      routeDecisions: [...this.runRouteDecisions],
-      suppliesUsed: [...this.runSuppliesUsed],
-      combatResults: this.combatResultsForRouteReturn(completedNodeId),
-      freePreenNextDistrict: this.freePreenNextDistrict
-    };
-  }
+  applyCombatEconomyRewards() { return runReturn.applyCombatEconomyRewards(this); }
 
-  private combatResultsForRouteReturn(completedNodeId: string | undefined) {
-    if (!completedNodeId) return [...this.runCombatResults];
-    if (this.runCombatResults.some((result) => result.nodeId === completedNodeId)) return [...this.runCombatResults];
-    const routeNode = currentCombatNodes()[this.currentRouteIndex];
-    return [...this.runCombatResults, this.currentCombatResult(routeNode, completedNodeId)];
-  }
+  createWaymarkRewardChoices() { return rewardFlow.createWaymarkRewardChoices(this); }
 
-  private afterCombatNextCombatMods(routeNode: RouteNode | undefined): NextCombatMods | undefined {
-    if (routeNode?.type !== 'street') return undefined;
-    const mods: NextCombatMods = {};
-    for (const id of this.routeMarks) {
-      const mark = alphaRouteMarkLibrary.get(id);
-      if (!mark || mark.trigger !== 'afterStreetEncounter') continue;
-      for (const effect of routeMarkEffects(mark)) {
-        const parsed = parseEffect(effect);
-        if (!parsed) continue;
-        const value = parseEffectValue(parsed.args[1] ?? parsed.args[0], 0);
-        if (parsed.name === 'gainOpenSkyGuard') mods.openSkyGuard = (mods.openSkyGuard ?? 0) + value;
-        if (parsed.name === 'reduceNextOpenSky') mods.reduceNextOpenSky = (mods.reduceNextOpenSky ?? 0) + value;
-        if (parsed.name === 'bossDamageShield') mods.bossDamageShield = (mods.bossDamageShield ?? 0) + value;
-        if (parsed.name === 'startNextCombatOpenSky') mods.startOpenSky = true;
-      }
-    }
-    return Object.keys(mods).length ? mods : undefined;
-  }
-
-  private currentCombatResult(routeNode: RouteNode | undefined, nodeId: string): CombatResultSummary {
-    const isBossEntry = routeNode?.type === 'boss';
-    const terminalResult = this.flock.hp <= 0 ? 'loss' : this.enemies.every((enemy) => enemy.hp <= 0) ? 'win' : undefined;
-    const objective = this.encounterObjectiveStatus(terminalResult);
-    return {
-      encounterId: routeNode?.payloadId ?? '',
-      nodeId,
-      nodeType: routeNode?.type ?? 'street',
-      enemyIds: this.enemies.map((enemy) => enemy.runtime.id),
-      turnsTaken: this.turn,
-      damageDealt: this.statDealt,
-      cardContributions: this.cardContributions.map(row => ({ ...row })),
-      cohesionLost: this.statTaken,
-      killedByMove: this.flock.hp <= 0 ? this.killedByMove : undefined,
-      durationMs: Math.max(0, Date.now() - this.combatStartedAtMs),
-      damageTakenByMove: [...this.statDamageTakenByMove.values()].map((entry) => ({ ...entry })),
-      objective: objective
-        ? {
-            type: objective.type,
-            title: objective.title,
-            status: objective.status,
-            bonusScrap: objective.status === 'complete' ? objective.bonusScrap : 0
-          }
-        : undefined,
-      decisionStats: {
-        cardsPlayed: this.statCardsPlayed,
-        overextensions: this.statOverextensions,
-        lowCardTurns: this.statLowCardTurns,
-        noOverextensionTurns: this.statNoOverextensionTurns,
-        turnEnds: this.statTurnEnds,
-        cardsHeldAtRoost: this.statCardsHeldAtRoost,
-        unspentWingbeatAtRoost: this.statUnspentWingbeatAtRoost,
-        maxCardsPlayedTurn: this.statMaxCardsPlayedTurn,
-        waymarksAtStart: this.statWaymarksAtStart,
-        waymarksAtEnd: this.routeMarks.length,
-        surgesTriggered: this.statSurgesTriggered,
-        blockedDamage: this.statBlocked,
-        invalidActions: this.statInvalidActions,
-        cancelledActions: this.statCancelledActions,
-        bossEntryCohesion: isBossEntry ? this.flock.hp : undefined,
-        bossEntryScrap: isBossEntry ? this.scrap : undefined
-      }
-    };
-  }
-
-  private applyCombatEconomyRewards() {
-    if (this.combatEconomyAwarded) return;
-    const routeNode = currentCombatNodes()[this.currentRouteIndex];
-    const scrapReward = combatScrapReward(routeNode);
-    const streetBonus = routeNode?.type === 'street' ? this.markValue('afterStreetEncounter', 'gainScrap') : 0;
-    const overextensionTax = routeNode?.type === 'boss'
-      ? 0
-      : Math.min(scrapReward + streetBonus, this.statOverextensions * 10);
-    const objective = this.encounterObjectiveStatus();
-    const objectiveBonus = objective?.status === 'complete' ? objective.bonusScrap : 0;
-    const signatureBonus = this.signatureWin()?.bonus ?? 0;
-    this.combatScrapAwarded = scrapReward + streetBonus + objectiveBonus + signatureBonus - overextensionTax;
-    this.scrap += this.combatScrapAwarded;
-    this.runScrapEarned += Math.max(0, this.combatScrapAwarded);
-    this.combatEconomyAwarded = true;
-    this.logEvent(`Recovered +${this.combatScrapAwarded} Scrap.`);
-    if (signatureBonus) this.logEvent(`Both defenders defeated: +${signatureBonus} bonus Scrap.`);
-    if (objective) this.logEvent(objectiveBonus > 0
-      ? `${objective.title} complete: +${objectiveBonus} bonus Scrap.`
-      : `${objective.title} missed: no bonus Scrap.`);
-    if (overextensionTax > 0) this.logEvent(`Overextension repairs cost ${overextensionTax} Scrap.`);
-  }
-
-  private createWaymarkRewardChoices() {
-    const routeNode = currentCombatNodes()[this.currentRouteIndex];
-    if (!routeNode || this.combatRouteMarkResolved) return [];
-    const profile = rewardProfileForRouteNode(routeNode);
-    const guaranteed = routeNode.type === 'rival' || routeNode.type === 'boss' || profile?.routeMarkGuaranteed;
-    const pity = routeNode.type === 'street' && !this.routeMarks.length ? Math.min(0.24, this.runCombatResults.filter(c => c.nodeType === 'street').length * 0.08) : 0;
-    const chance = Math.min(0.85, (profile?.routeMarkChance ?? 0) + pity);
-    if (!guaranteed && !(chance > 0 && deterministicChance(`${activeSeed}:${routeNode.id}:route-mark`, chance))) return [];
-    const primaryPoolIds = routeNode.type === 'boss' ? HIGH_TIER_ROUTE_MARK_IDS
-      : routeNode.type === 'rival' ? MARKET_ROUTE_MARK_IDS.filter(id => alphaRouteMarkLibrary.get(id)?.rarity !== 'common') : MARKET_ROUTE_MARK_IDS;
-    return this.selectWaymarkRewardChoices(primaryPoolIds, routeNode.type === 'boss' ? ALL_ROUTE_MARK_IDS : MARKET_ROUTE_MARK_IDS, WAYMARK_REWARD_CHOICE_COUNT, `${activeSeed}:${routeNode.id}:waymark-reward`, routeNode.type === 'boss');
-  }
-
-  private selectWaymarkRewardChoices(
-    primaryPoolIds: string[],
-    fallbackPoolIds: string[],
-    count: number,
-    seedKey: string,
-    anchorBossSource: boolean
-  ) {
-    const owned = new Set(this.routeMarks);
-    const picked: RuntimeRouteMark[] = [];
-    const pickedIds = new Set<string>();
-    const addRanked = (ids: string[], limit = count) => {
-      for (const id of deterministicRankedIds(ids, seedKey)) {
-        if (picked.length >= limit) break;
-        if (owned.has(id) || pickedIds.has(id)) continue;
-        const mark = alphaRouteMarkLibrary.get(id);
-        if (!mark) continue;
-        picked.push(mark);
-        pickedIds.add(id);
-      }
-    };
-
-    if (anchorBossSource) {
-      addRanked(primaryPoolIds.filter((id) => alphaRouteMarkLibrary.get(id)?.source === 'boss'), Math.min(1, count));
-    }
-    addRanked(primaryPoolIds);
-    if (picked.length < count) addRanked(fallbackPoolIds);
-    return picked.slice(0, count);
-  }
+  selectWaymarkRewardChoices(primaryPoolIds: string[], fallbackPoolIds: string[], count: number, seedKey: string, anchorBossSource: boolean) { return rewardFlow.selectWaymarkRewardChoices(this, primaryPoolIds, fallbackPoolIds, count, seedKey, anchorBossSource); }
 
   private handTargetSize() {
     return Math.max(1, flockHandTarget(this.flockStats().draw ?? 0, this.keystoneActive('plumes'), this.runLeaderId, this.nextTurnDrawBonus) - (this.flyway.relic === 'light-travel' ? 1 : 0));
@@ -9077,7 +7345,7 @@ private playBattleIntro(onComplete?: () => void) {
   }
 
 
-  private discardCards(count: number) {
+  discardCards(count: number) {
     let discarded = 0;
     for (let i = 0; i < count; i += 1) {
       const card = this.hand.pop();
@@ -9090,7 +7358,7 @@ private playBattleIntro(onComplete?: () => void) {
     return discarded;
   }
 
-  private beginDiscardChoice(
+  beginDiscardChoice(
     source: string,
     count: number,
     optional: boolean,
@@ -9109,7 +7377,7 @@ private playBattleIntro(onComplete?: () => void) {
     this.discardChoiceModule?.confirmDiscardChoice(this, skip);
   }
 
-  private beginReturnChoice(
+  beginReturnChoice(
     source: string,
     filter: string,
     drawAfter: number,
@@ -9136,7 +7404,7 @@ private playBattleIntro(onComplete?: () => void) {
   playDiscardChoiceSound(cue: 'confirm' | 'locked') { playUiSound(cue); }
   returnChoiceCardName(card: Card) { return displayName(card); }
 
-  private returnDiscardToHand(filter = 'nonMolt', drawAfter = 0) {
+  returnDiscardToHand(filter = 'nonMolt', drawAfter = 0) {
     const normalizedFilter = (filter || 'nonMolt').trim();
     const allowMolt = normalizedFilter === 'any' || normalizedFilter === 'all';
     const index = this.discardPile.findIndex((card) => allowMolt || card.type !== 'molt');
@@ -9181,7 +7449,7 @@ private playBattleIntro(onComplete?: () => void) {
     return signatureVictory(currentCombatNodes()[this.currentRouteIndex]?.payloadId ?? '', this.enemies, this.flock.hp, this.enemyDefeatedTurns);
   }
 
-  private checkOutcome() {
+  checkOutcome() {
     if (this.flock.hp > 0 && (this.enemies.every((enemy) => enemy.hp <= 0) || this.signatureWin())) {
       if (this.mode === 'battle') {
         finishPracticeTurn(this);
@@ -9208,128 +7476,13 @@ private playBattleIntro(onComplete?: () => void) {
     }
   }
 
-  // Emit a local run-summary artifact (localStorage + window) so playtests are
-  // observable (next-level-implementation-spec Phase 5).
-  private emitRunSummary(result: 'win' | 'loss') {
-    finishStory(this.flyway, result === 'win', this.allDeckCards().length);
-    this.flywayArchiveSaved = false;
-    const currentNode = currentCombatNodes()[this.currentRouteIndex];
-    const finalNodeId =
-      currentNode?.id ??
-      this.completedRouteNodeIds[this.completedRouteNodeIds.length - 1] ??
-      '';
-    const combatResults = finalNodeId && !this.runCombatResults.some((combat) => combat.nodeId === finalNodeId)
-      ? [...this.runCombatResults, this.currentCombatResult(currentNode, finalNodeId)]
-      : [...this.runCombatResults];
-    const decisionStats = combatResults.reduce((totals, combat) => {
-      const stats = combat.decisionStats;
-      if (!stats) return totals;
-      totals.cardsPlayed += stats.cardsPlayed;
-      totals.overextensions += stats.overextensions;
-      totals.lowCardTurns += stats.lowCardTurns;
-      totals.noOverextensionTurns += stats.noOverextensionTurns;
-      totals.cardsHeldAtRoost += stats.cardsHeldAtRoost;
-      totals.unspentWingbeatAtRoost += stats.unspentWingbeatAtRoost;
-      totals.maxCardsPlayedTurn = Math.max(totals.maxCardsPlayedTurn, stats.maxCardsPlayedTurn);
-      totals.blockedDamage += stats.blockedDamage ?? 0;
-      totals.invalidActions += stats.invalidActions ?? 0;
-      totals.cancelledActions += stats.cancelledActions ?? 0;
-      if (stats.bossEntryCohesion !== undefined) totals.bossEntryCohesion = stats.bossEntryCohesion;
-      if (stats.bossEntryScrap !== undefined) totals.bossEntryScrap = stats.bossEntryScrap;
-      return totals;
-    }, {
-      cardsPlayed: 0,
-      overextensions: 0,
-      lowCardTurns: 0,
-      noOverextensionTurns: 0,
-      cardsHeldAtRoost: 0,
-      unspentWingbeatAtRoost: 0,
-      maxCardsPlayedTurn: 0,
-      finalWaymarks: this.routeMarks.length,
-      blockedDamage: 0,
-      invalidActions: 0,
-      cancelledActions: 0,
-      bossEntryCohesion: undefined as number | undefined,
-      bossEntryScrap: undefined as number | undefined
-    });
-    const totalTurnsTaken = combatResults.reduce((sum, combat) => sum + Math.max(0, combat.turnsTaken), 0);
-    const most = totalContributions(combatResults)[0];
-    if (most) this.flyway.cardMoment = { cardId: most.cardId, plays: most.plays, damage: most.damage, cover: most.cover };
-    const summary: RunSummary = {
-      flyway: normalizeFlyway(this.flyway),
-      pendingCardClaims: this.battleRouteCheckpoint.pendingCardClaims?.map(claim => ({ ...claim })),
-      id: completedRunId(this.runStartedAtMs, activeSeed),
-      seed: activeSeed,
-      result,
-      leaderId: this.runLeaderId,
-      difficulty: this.runDifficulty,
-      runMode: this.runMode,
-      mapId: currentMap().id,
-      finalNodeId,
-      killedBy: result === 'loss' ? combatResults.at(-1)?.killedByMove ?? this.enemies.find((enemy) => enemy.hp > 0)?.name : undefined,
-      turnsTaken: totalTurnsTaken,
-      durationMs: Math.max(0, Date.now() - this.runStartedAtMs),
-      currentCohesion: this.flock.hp,
-      maxCohesion: this.flock.maxHp,
-      scrapEarned: this.runScrapEarned,
-      scrapSpent: this.runScrapSpent,
-      finalScrap: this.scrap,
-      path: [...this.completedRouteNodeIds],
-      deck: saveCards(this.allDeckCards()),
-      routeMarks: [...this.routeMarks],
-      suppliesUsed: [...this.runSuppliesUsed],
-      signals: [...this.runSignalChoices],
-      cardRewards: [...this.runRewardEvents],
-      routeDecisions: [...this.runRouteDecisions],
-      combatResults,
-      districtContracts: this.runDistrictContracts.map((contract) => ({ ...contract })),
-      seenEnemyMoves: [...this.runSeenEnemyMoves],
-      combatPace: combatPacePreference(),
-      animationPace: animationPacePreference(),
-      firstFlightGuide: firstFlightGuideState(),
-      decisionStats
-    };
-    window.__birdSquadLastRun = summary;
-    if (memoryStorageSessionActive()) { this.saveFlywayEnding(); clearActiveRun(); return; }
-    this.outcomeSaved = false;
-    this.ensureOutcomeSaved();
-  }
+  emitRunSummary(result: 'win' | 'loss') { return runReturn.emitRunSummary(this, result); }
 
-  private createRewardChoices() {
-    const owned = new Set(this.allDeckCards().map((card) => card.id));
-    const remaining = arcanaRewardPool.filter((id) => !owned.has(id));
-    const districtBias = this.districtBias();
-    const chosen = draftStructuredRewardChoices(
-      remaining,
-      this.allDeckCards().map((card) => card.id),
-      difficultyMods(this.runDifficulty).rewardChoices,
-      this.combatRandom,
-      (id) => (REWARD_RARITY_WEIGHTS[cardLibrary[id]?.runtime.rarity ?? 'common'] ?? 50)
-        * (activeMapIndex === 0 && rooftopPlanMatch(this.flyway.rooftopPlan, cardLibrary[id].runtime) ? 2 : 1),
-      (id) => this.cardNeedTags(cardLibrary[id]).some((tag) => tag.includes('First ') || tag.includes('Fills ') || tag.includes('KEYSTONE')),
-      (id) => cardLibrary[id]?.role,
-      (id) => cardLibrary[id]?.runtime.suit ?? undefined,
-      (id) => districtRewardAffinity(cardLibrary[id], districtBias).length > 0,
-    );
-    discoverCards(chosen); // offered cards count as "found" in the Codex
-    return chosen.map((id) => cloneCard(id));
-  }
+  createRewardChoices() { return rewardFlow.createRewardChoices(this); }
 
-  private createUpgradeChoices() {
-    const candidates = distinctMeaningfulUpgradeCards(this.allDeckCards());
-    shuffle(candidates, this.combatRandom);
-    return candidates.slice(0, 3);
-  }
+  createUpgradeChoices() { return rewardFlow.createUpgradeChoices(this); }
 
-  private shouldOfferUpgradeReward() {
-    const routeNode = currentCombatNodes()[this.currentRouteIndex];
-    const profile = rewardProfileForRouteNode(routeNode);
-    if (!profile || !distinctMeaningfulUpgradeCards(this.allDeckCards()).length) return false;
-    if (routeNode?.type === 'rival' || routeNode?.type === 'boss') return true;
-    if (profile.preenGuaranteed || (profile.preen ?? 0) > 0) return true;
-    if (!profile.preenChance) return false;
-    return deterministicChance(`${activeSeed}:${routeNode?.id ?? 'combat'}:preen`, profile.preenChance);
-  }
+  shouldOfferUpgradeReward() { return rewardFlow.shouldOfferUpgradeReward(this); }
 
   allDeckCards() {
     const cards = [...this.drawPile, ...this.discardPile, ...this.hand, ...this.clearedPile];
@@ -9343,7 +7496,7 @@ private playBattleIntro(onComplete?: () => void) {
     return stats;
   }
 
-  private applyFlockStats(fullHeal: boolean) {
+  applyFlockStats(fullHeal: boolean) {
     const oldMax = this.flock.maxHp;
     const stats = aggregateFlockStats(this.allDeckCards());
     this.flock.maxHp = BASE_COHESION + (stats.cohesion ?? 0);
@@ -9355,7 +7508,7 @@ private playBattleIntro(onComplete?: () => void) {
     this.flock.openSkyGuard = Math.max(this.flock.openSkyGuard, stats.openSkyGuard ?? 0);
   }
 
-  private hasCardInDeck(cardId: string) {
+  hasCardInDeck(cardId: string) {
     return this.allDeckCards().some((card) => card.id === cardId);
   }
 
@@ -9371,7 +7524,7 @@ private playBattleIntro(onComplete?: () => void) {
     return this.enemies.find((enemy) => enemy.hp > 0);
   }
 
-  private normalizeSelectedEnemy() {
+  normalizeSelectedEnemy() {
     const target = this.getLivingEnemy(this.selectedEnemyId) ?? this.firstLivingEnemy();
     this.selectedEnemyId = target?.id ?? '';
     return target;

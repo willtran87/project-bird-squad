@@ -372,6 +372,10 @@ test('title utility destinations are reachable by controller without starting a 
   }, index);
   const sceneName = () => page.evaluate(() => JSON.parse(window.render_game_to_text?.() ?? '{}').scene);
 
+  // Daily Flight joins the end of the order once its module has loaded.
+  await page.waitForFunction(() => (window.__birdSquadGame.scene.getScene('MenuScene') as any).menuExtraFocus.includes('daily'));
+  await menuGamepadDown(12);
+  expect(await page.evaluate(() => JSON.parse(window.render_game_to_text?.() ?? '{}').titleFocus.current)).toBe('daily');
   await menuGamepadDown(12);
   expect(await page.evaluate(() => JSON.parse(window.render_game_to_text?.() ?? '{}').titleFocus.current)).toBe('profile');
   await menuGamepadDown(0);

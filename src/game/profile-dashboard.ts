@@ -70,9 +70,9 @@ export function renderProfileDashboard(scene: Phaser.Scene, view: ProfileDashboa
       scene.add.rectangle(98 + w / 2, y + 36.8, Math.max(4, w - 4), 2, 0xffffff, 0.26);
     }
   });
-  quietButton(scene, { x: 226, y: 589, width: 264, label: `Flight Log · ${view.historyCount}`,
+  quietButton(scene, { x: 226, y: 578, width: 264, label: `Flight Log · ${view.historyCount}`,
     name: 'profile-flight-log-hit', enabled: view.historyCount > 0, focused: view.focus === 'flightLog', onActivate: view.onHistory });
-  quietButton(scene, { x: 226, y: 655, width: 264, label: 'Manage save data', kind: 'secondary',
+  quietButton(scene, { x: 226, y: 644, width: 264, label: 'Manage save data', kind: 'secondary',
     name: 'profile-save-data-hit', focused: view.focus === 'saveData', onActivate: view.onSave });
   const tabs: Array<{ id: Tab; label: string }> = [
     { id: 'leaders', label: 'Leaders' }, { id: 'achievements', label: 'Badges' },
@@ -133,11 +133,13 @@ export function renderProfileDashboard(scene: Phaser.Scene, view: ProfileDashboa
       }
       if (badge.earned) sealG.fillStyle(0xffe29a, 0.95).fillPoints(starPts, true);
       else sealG.lineStyle(1.1, bCol, 0.5).strokePoints(starPts, true);
-      quietText(scene, 468, y + 2, badge.name, 560, 20).setFontStyle('bold')
+      const name = quietText(scene, 468, y + 2, badge.name, 560, 20).setFontStyle('bold')
         .setName('profile-badge-name').setData('badgeId', badge.id);
-      quietText(scene, 1158, y + 3, badge.earned ? 'Earned' : 'To earn', 100, 20, badge.earned ? '#ffe1a3' : '#adc9d2').setOrigin(1, 0);
-      quietText(scene, 468, y + 29, badge.description, 686, 20, DECISION_UI.secondary)
+      const status = quietText(scene, 1158, y + 3, badge.earned ? 'Earned' : 'To earn', 100, 20, badge.earned ? '#ffe1a3' : '#adc9d2').setOrigin(1, 0);
+      const copy = quietText(scene, 468, y + 29, badge.description, 686, 20, DECISION_UI.secondary)
         .setName('profile-badge-description').setData('badgeId', badge.id);
+      const drop = Math.max(0, Math.floor(44 - (27 + copy.height) / 2) - 2);
+      for (const line of [name, status, copy]) line.y += drop;
     });
   }
   if (view.pageCount > 1 && view.tab !== 'showcase' && view.tab !== 'leaders') {

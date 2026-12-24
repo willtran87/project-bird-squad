@@ -375,7 +375,7 @@ test('reward choices require intentional commitment across pointer keyboard and 
       },
       liveText: document.getElementById('game-status')?.textContent ?? '',
       inspectionFooter: scene.rewardInspectionLayer?.list
-        ?.filter((child: any) => child.type === 'Text' && child.text?.includes('RETURN TO'))
+        ?.filter((child: any) => child.type === 'Text' && child.text?.includes('Return to'))
         .map((child: any) => child.text) ?? [],
       hoverChrome: {
         visibleRings: hoverRings.filter((child: any) => child.visible !== false && child.alpha > 0.01).length,
@@ -565,7 +565,7 @@ test('reward choices require intentional commitment across pointer keyboard and 
   });
   await expect(page.locator('#game-status')).toContainText(`${armedChoiceName} remains selected`);
   expect(inspectingArmedChoice.inspectionFooter).toEqual([
-    'Esc / B / TAP OUTSIDE  RETURN TO CONFIRM PICK',
+    'Return to confirm pick: Esc / B, or tap outside',
   ]);
   expect(inspectingArmedChoice.deckSize).toBe(initial.deckSize);
   expect(inspectingArmedChoice.rewardEvents).toBe(initial.rewardEvents);
@@ -1300,7 +1300,7 @@ test('route card rewards require intentional commitment across pointer keyboard 
         };
       })(),
       inspectionFooter: route.children.list
-        .filter((child: any) => child.type === 'Text' && child.text?.includes('RETURN TO'))
+        .filter((child: any) => child.type === 'Text' && child.text?.includes('Return to'))
         .map((child: any) => child.text),
     };
   });
@@ -1545,7 +1545,7 @@ test('route card rewards require intentional commitment across pointer keyboard 
   });
   await expect(page.locator('#game-status')).toContainText('remains selected');
   expect(inspectingArmedRouteChoice.inspectionFooter).toEqual([
-    'Esc / B / TAP OUTSIDE  RETURN TO CONFIRM PICK',
+    'Return to confirm pick: Esc / B, or tap outside',
   ]);
   expect(inspectingArmedRouteChoice.deckIds).toEqual(pointerInitial.deckIds);
   expect(inspectingArmedRouteChoice.pending).toBe(true);
@@ -2828,7 +2828,7 @@ test('route preen picker keeps large decks inside a two-row viewport', async ({ 
       .filter((child: any) => typeof child.text === 'string')
       .map((child: any) => child.text);
     const pageRange = () => route.children.list
-      .filter((child: any) => typeof child.text === 'string' && child.text.includes('OF 18'))
+      .filter((child: any) => typeof child.text === 'string' && child.text.includes('of 18'))
       .map((child: any) => {
         const bounds = child.getBounds();
         return {
@@ -2950,8 +2950,8 @@ test('route preen picker keeps large decks inside a two-row viewport', async ({ 
   expect(result.firstPageCount).toBe(10);
   expect(result.firstPageArtCount).toBeGreaterThanOrEqual(10);
   expect(result.maxHitBottom).toBeLessThan(650);
-  expect(result.firstPageRange).toEqual(expect.objectContaining({ text: '1-10 OF 18', fontSize: 13, width: 82 }));
-  expect(result.secondPageRange).toEqual(expect.objectContaining({ text: '6-15 OF 18', fontSize: 13, width: 82 }));
+  expect(result.firstPageRange).toEqual(expect.objectContaining({ text: '1–10\nof 18', fontSize: 19, width: 80 }));
+  expect(result.secondPageRange).toEqual(expect.objectContaining({ text: '6–15\nof 18', fontSize: 19, width: 80 }));
   expect(result.scroll).toBe(1);
   expect(result.pickerFrameState).toEqual(expect.objectContaining({
     loaded: false,
@@ -2990,8 +2990,8 @@ test('route preen picker keeps large decks inside a two-row viewport', async ({ 
   expect(result.firstPagePageIndicatorFrames).toHaveLength(1);
   expect(result.firstPagePageIndicatorFrames[0]).toEqual(expect.objectContaining({
     name: 'card-picker-page-indicator-frame',
-    width: 88,
-    height: 34,
+    width: 80,
+    height: 54,
     visible: true
   }));
   expect(result.pageRangeInsideIndicator).toBe(true);
@@ -4101,6 +4101,8 @@ test('card picker inspection preserves Preen and Release decisions across pointe
     return route.runState.deck.filter((card: any) => card.upgraded).length;
   })).toBe(preenStart.upgraded + 1);
 
+  // The Preen dialog pauses the map, which resumes on its next update.
+  await page.waitForFunction(() => window.__birdSquadGame.scene.isActive('RouteScene'));
   for (let index = 0; index < 10; index += 1) await page.keyboard.press('ArrowRight');
   const preenFocused = await page.evaluate(() => (
     JSON.parse(window.render_game_to_text?.() ?? '{}').cardPickerInput

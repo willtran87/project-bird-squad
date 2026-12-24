@@ -170,7 +170,7 @@ export function renderOutcomeScene(raw: BattleScene) {
       scene.root,
       unlockHighlights,
       panelLeft + 286,
-      270,
+      win ? 270 : 262,
       438,
       win,
       {
@@ -189,8 +189,8 @@ export function renderOutcomeScene(raw: BattleScene) {
     const outcomeActions = scene.outcomeActions();
     const outcomeIndex = scene.normalizeCombatChoiceIndex();
     const compactCommands = outcomeActions.length > 2;
-    const commandSpacing = outcomeActions.length > 4 ? 184 : outcomeActions.length > 3 ? 214 : compactCommands ? 232 : 280;
-    const commandWidth = outcomeActions.length > 4 ? 174 : outcomeActions.length > 3 ? 190 : compactCommands ? 210 : 256;
+    const commandSpacing = outcomeActions.length > 4 ? 147 : outcomeActions.length > 3 ? 183 : compactCommands ? 232 : 280;
+    const commandWidth = outcomeActions.length > 4 ? 138 : outcomeActions.length > 3 ? 172 : compactCommands ? 210 : 256;
     outcomeActions.forEach((action, index) => {
       const x = cx + (index - (outcomeActions.length - 1) / 2) * commandSpacing;
       const style = action.id === 'replay'

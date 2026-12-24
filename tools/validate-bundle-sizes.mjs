@@ -26,6 +26,8 @@ const budgets = [
   // Combat life: status/intent icon badges, ghost health, counter rolls, combo chain, body status effects,
   // set pieces (Surge, Molt, boss entrance/phase, finishing blow, victory, defeat), Leader flourishes, Waymark lines (25.6 KB).
   { label: 'combat life lazy module', pattern: /^battle-life-.*\.js$/, maxKb: 26.5, hard: true },
+  // Suit finishers, Phase II awakening, afterimages and reactive rooftop props (20.0 KB).
+  { label: 'combat choreography lazy module', pattern: /^combat-choreo-.*\.js$/, maxKb: 21.5, hard: true },
   { label: 'cards-as-objects lazy module', pattern: /^battle-card-objects-.*\.js$/, maxKb: 21.5, hard: true }, // flight, deal, discard, drag, rarity frames, number highlights, inspect face (20.2 KB)
   { label: 'shared run HUD lazy module', pattern: /^run-hud-.*\.js$/, maxKb: 10.25, hard: true }, // +7 bytes of import renames from the scene-life chunk
   { label: 'route transition FX lazy module', pattern: /^route-transition-fx-.*\.js$/, maxKb: 7, hard: true },
@@ -95,7 +97,8 @@ const budgets = [
   { label: 'Route supply drawer lazy module', pattern: /^route-supply-drawer-.*\.js$/, maxKb: 5, hard: true },
   { label: 'Route reward overlay lazy module', pattern: /^route-reward-overlay-.*\.js$/, maxKb: 6.25, hard: true }, // same import-rename drift
   { label: 'Waymark review lazy module', pattern: /^waymark-review-.*\.js$/, maxKb: 8, hard: true },
-  { label: 'Route text-state lazy module', pattern: /^route-debug-state-.*\.js$/, maxKb: 24.25, hard: true },
+  // +2.4 KB: diagnostics-only readers moved here out of the map screen's boot code.
+  { label: 'Route text-state lazy module', pattern: /^route-debug-state-.*\.js$/, maxKb: 27.25, hard: true },
   { label: 'Route map renderer lazy module', pattern: /^route-map-renderer-.*\.js$/, maxKb: 5.5, hard: true }, // +calls into route life (legend, trails, flock)
   { label: 'Route map inspection lazy module', pattern: /^route-map-inspection-.*\.js$/, maxKb: 5, hard: true },
   { label: 'flock stats overlay lazy module', pattern: /^flock-stats-overlay-.*\.js$/, maxKb: 8, hard: true },

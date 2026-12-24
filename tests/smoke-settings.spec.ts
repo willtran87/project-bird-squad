@@ -751,7 +751,7 @@ test('reinforced color cues persist and add suit shapes plus labels to combat de
         .map((child: any) => ({ label: child.getData('label'), shape: child.getData('shape') })),
     };
   });
-  expect(handCues.cues).toHaveLength(handCues.hand);
+  expect(handCues.cues).toHaveLength(Math.min(5, handCues.hand));
   expect(handCues.cues.every((cue: any) => cue.label && cue.shape)).toBe(true);
   await page.screenshot({ path: '.artifacts/test-results/color-cues/reinforced-hand.png' });
 

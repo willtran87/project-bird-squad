@@ -6,13 +6,16 @@ import { canonicalKeyword, keywordIconId } from './keyword-definitions';
 import { renderPracticeBadge, practiceHudOffset } from './practice-session';
 
 export function renderRouteDistrictBanner(scene: Phaser.Scene, title: string) {
-  scene.add.rectangle(382, 156, 650, 42, 0x091622, 0.96)
-    .setRounded(6).setStrokeStyle(1.3, UI_FIELD.brass, 0.78).setName('route-district-banner');
-  scene.add.rectangle(382, 137, 614, 1.5, 0xffe29a, 0.55);
-  scene.add.text(382, 156, title, {
-    fontFamily: TOKEN_DISPLAY_FONT, fontSize: '21px', fontStyle: UI_BOLD,
-    color: UI_GOLD, align: 'center', fixedWidth: 626, maxLines: 1,
-  }).setOrigin(0.5);
+  // Name first, then what the chosen stop offers: the guidance sits below.
+  const [ordinal, name] = title.split(' · ');
+  scene.add.rectangle(382, 101, 650, 42, 0x0b1a27, 0.97).setName('route-district-banner');
+  scene.add.rectangle(57, 101, 4, 42, UI_FIELD.brass, 0.95).setOrigin(0, 0.5);
+  scene.add.text(78, 101, name ?? title, {
+    fontFamily: TOKEN_DISPLAY_FONT, fontSize: '25px', color: UI_GOLD, resolution: 2, maxLines: 1,
+  }).setOrigin(0, 0.5).setName('route-district-name');
+  if (name) scene.add.text(690, 102, ordinal!, {
+    fontFamily: UI_FONT, fontSize: '19px', color: '#b9cddb', resolution: 2, maxLines: 1,
+  }).setOrigin(1, 0.5).setName('route-district-ordinal');
 }
 
 export function renderRouteMapFrame(scene: Phaser.Scene, { cx, cy, w, h }: { cx: number; cy: number; w: number; h: number }) {
@@ -48,18 +51,19 @@ export function renderRouteGuidance(context: {
   goldColor: number;
   cyanColor: number;
 }) {
-  context.scene.add.rectangle(382, 104, 650, 48, 0x06111a, 0.96)
-    .setStrokeStyle(1, context.selected ? context.goldColor : context.cyanColor, 0.65)
-    .setName(context.name);
-  context.scene.add.text(382, 104, context.text, {
-    fontFamily: context.fontFamily,
-    fontSize: '18px',
-    fontStyle: context.boldFontStyle,
-    color: '#e7fbff',
-    fixedWidth: 620,
-    align: 'left',
-    wordWrap: { width: 620, useAdvancedWrap: true },
-  }).setOrigin(0.5).setResolution(2).setName(context.name);
+  const { scene } = context;
+  scene.add.rectangle(382, 150, 650, 56, 0x06111a, 0.94).setName(context.name);
+  scene.add.rectangle(57, 150, 4, 56, context.selected ? context.goldColor : context.cyanColor, 0.6).setOrigin(0, 0.5);
+  const style = { fontFamily: context.fontFamily, fontSize: '19px', color: '#e4eef5', lineSpacing: 2,
+    wordWrap: { width: 612, useAdvancedWrap: true } };
+  const copy = scene.add.text(78, 150, context.text, style).setOrigin(0, 0.5).setResolution(2).setName(context.name);
+  // Tint the two lead words in place, so benefit and danger separate at a glance.
+  context.text.split('\n').forEach((line, index, lines) => {
+    const lead = /^(GAIN|RISK)/.exec(line)?.[0];
+    if (!lead || copy.getWrappedText().length !== lines.length) return;
+    scene.add.text(78, copy.y - copy.height / 2 + index * (copy.height / lines.length), lead, { ...style, color: lead === 'GAIN' ? '#8fe3b0' : '#ffb59c' })
+      .setResolution(2).setName('route-guidance-lead');
+  });
 }
 
 // Hover shows the merged glossary entry with its gloss ("WINGBEAT (ENERGY)");
@@ -212,40 +216,34 @@ export function renderUnifiedRunHud(
   const contextualMetrics = data.context === 'route'
     ? []
     : [
-        { label: 'Cover', value: `${cover}`, width: 108, color: 0x7ab8d6, text: '#dffbff', icon: 'cover-shield' as UiIconId },
-        { label: 'Wingbeats', value: `${data.wingbeats ?? '0/3'}`, width: 118, color: 0xf5d38a, text: '#ffe7a8', icon: 'wingbeats' as UiIconId },
-        ...(`${data.resonance ?? '0/5'}` !== '0/5' ? [{ label: 'Resonance', value: `${data.resonance}`, width: 118, color: 0x8df4ff, text: '#dffbff', icon: 'resonance-battery' as UiIconId }] : [])
+        { label: 'Cover', value: `${cover}`, width: 98, color: 0x7ab8d6, text: '#dffbff', icon: 'cover-shield' as UiIconId },
+        { label: 'Wingbeats', value: `${data.wingbeats ?? '0/3'}`, width: 130, color: 0xf5d38a, text: '#ffe7a8', icon: 'wingbeats' as UiIconId },
+        ...(`${data.resonance ?? '0/5'}` !== '0/5' ? [{ label: 'Resonance', value: `${data.resonance}`, width: 134, color: 0x8df4ff, text: '#dffbff', icon: 'resonance-battery' as UiIconId }] : [])
       ];
   let contextualX = hpLeft + FLOCK_HP_BAR.w + 10;
   contextualMetrics.forEach((metric) => {
-    termHelp(scene, renderHudMetricChip(scene, addTo, contextualX + metric.width / 2, FLOCK_HP_BAR.y + 1, metric.width, metric.label, metric.value, metric.color, {
-      height: 38,
+    termHelp(scene, renderHudMetricChip(scene, addTo, contextualX + metric.width / 2, FLOCK_HP_BAR.y + 3, metric.width, metric.label, metric.value, metric.color, {
       valueColor: metric.text,
-      alpha: 0.76,
       icon: metric.icon,
-      quiet: true,
       emphasis: battleHud ? 'primary' : undefined,
     }), metric.label);
     contextualX += metric.width + 8;
   });
 
-  addUi(addTo, scene.add.rectangle(650, FLOCK_HP_BAR.y + 1, 1, 38, 0x49606d, 0.55));
+  addUi(addTo, scene.add.rectangle(652, FLOCK_HP_BAR.y + 3, 1, 38, 0x49606d, 0.55));
 
   const chips: Array<{ label: string; value: string | number; width: number; color: number; text?: string; icon?: UiIconId }> = [
-    { label: 'Scrap', value: data.scrap, width: battleHud ? 100 : 116, color: 0x8df4ff, text: '#dffbff', icon: 'scrap-gear' },
-    { label: 'Deck', value: data.deckSize, width: battleHud ? 100 : 108, color: UI_FIELD.gold, text: UI_FIELD.warm, icon: 'deck-stack' },
-    { label: 'Supplies', value: data.supplies, width: battleHud ? 122 : 130, color: 0xffb86b, text: '#ffe1a3', icon: 'supply-pouch' },
-    { label: 'Waymarks', value: data.waymarks, width: battleHud ? 108 : 116, color: UI_FIELD.violet, text: '#e6d8ff', icon: 'waymark-compass' }
+    { label: 'Scrap', value: data.scrap, width: battleHud ? 100 : 108, color: 0x8df4ff, text: '#dffbff', icon: 'scrap-gear' },
+    { label: 'Deck', value: data.deckSize, width: battleHud ? 96 : 104, color: UI_FIELD.gold, text: UI_FIELD.warm, icon: 'deck-stack' },
+    { label: 'Supplies', value: data.supplies, width: battleHud ? 120 : 128, color: 0xffb86b, text: '#ffe1a3', icon: 'supply-pouch' },
+    { label: 'Waymarks', value: data.waymarks, width: battleHud ? 130 : 138, color: UI_FIELD.violet, text: '#e6d8ff', icon: 'waymark-compass' }
   ];
-  let x = data.context === 'route' ? hpLeft + FLOCK_HP_BAR.w + 18 : 674;
+  let x = data.context === 'route' ? hpLeft + FLOCK_HP_BAR.w + 18 : 666;
   chips.forEach((chip) => {
     const cx = x + chip.width / 2;
-    renderHudMetricChip(scene, addTo, cx, FLOCK_HP_BAR.y + 1, chip.width, chip.label, `${chip.value}`, chip.color, {
-      height: 38,
+    renderHudMetricChip(scene, addTo, cx, FLOCK_HP_BAR.y + 3, chip.width, chip.label, `${chip.value}`, chip.color, {
       valueColor: chip.text,
-      alpha: 0.82,
       icon: chip.icon,
-      quiet: true,
       emphasis: battleHud ? 'secondary' : undefined,
     });
     if (chip.label === 'Deck' && data.onDeck) {
@@ -281,7 +279,7 @@ export function renderUnifiedRunHud(
     if (hasFrame) setTextureFilter(scene.textures.get(frameKey), Phaser.Textures.FilterMode.LINEAR);
     const chipW = battleHud ? 116 : 84;
     const chipH = 24;
-    const chipY = FLOCK_HP_BAR.y + 38;
+    const chipY = FLOCK_HP_BAR.y + 40;
     let chipCx = battleHud ? 732 : 716;
     suitMeta.filter(([suit]) => (data.suitCounts?.[suit] ?? 0) >= KEYSTONE_AT).forEach(([suit, label, hex]) => {
       const n = data.suitCounts?.[suit] ?? 0;
@@ -329,53 +327,29 @@ function renderHudMetricChip(
   label: string,
   value: string,
   accent: number,
-  opts: { valueColor?: string; height?: number; alpha?: number; icon?: UiIconId; quiet?: boolean; emphasis?: 'primary' | 'secondary' } = {}
+  opts: { valueColor?: string; icon?: UiIconId; emphasis?: 'primary' | 'secondary' } = {}
 ) {
-  const height = opts.height ?? 38;
-  const compact = height <= 34;
-  const topRailY = cy - height / 2 + 2;
-  const frameKey = uiIconAssets['combat-hud-metric-chip-frame'].key;
-  const hasFrame = !opts.quiet && scene.textures.exists(frameKey);
-  const fillAlpha = opts.alpha ?? 0.78;
-  if (!opts.quiet) addUi(addTo, scene.add.rectangle(cx, cy, width - 14, height - 8, 0x0b1017, hasFrame ? fillAlpha * 0.82 : fillAlpha)
-    .setStrokeStyle(hasFrame ? 0 : 1, accent, hasFrame ? 0 : 0.42));
-  if (hasFrame) {
-    setTextureFilter(scene.textures.get(frameKey), Phaser.Textures.FilterMode.LINEAR);
-    addUi(addTo, scene.add.image(cx, cy, frameKey)
-      .setDisplaySize(width + 16, height + 8)
-      .setAlpha(0.94));
-  } else {
-    addUi(addTo, scene.add.rectangle(cx, cy - 2, width - 4, height + 10, 0x0d1a27, 0.48)
-      .setRounded(6).setStrokeStyle(1, accent, opts.emphasis === 'primary' ? 0.34 : 0.18));
-    addUi(addTo, scene.add.rectangle(cx, cy - height / 2 - 5, width - 16, 1.5, accent, opts.emphasis === 'primary' ? 0.62 : 0.36));
-  }
+  const height = 38;
+  const left = cx - width / 2;
+  const primary = opts.emphasis === 'primary';
+  const secondary = opts.emphasis === 'secondary';
+  // One quiet plate; the accent is a short edge beside the icon, not a lid over the label.
+  addUi(addTo, scene.add.rectangle(cx, cy, width, height + 12, 0x0f1e2c, primary ? 0.86 : 0.62).setRounded(6));
+  addUi(addTo, scene.add.rectangle(left + 1.5, cy, 3, height - 6, accent, primary ? 0.9 : 0.55).setRounded(1.5));
   const iconId = opts.icon ?? hudIconForLabel(label);
-  const hasIcon = Boolean(iconId && scene.textures.exists(uiIconAssets[iconId].key));
-  const textLeft = cx - width / 2 + (!opts.quiet && hasIcon ? 58 : 8);
-  const wingbeat = label === 'Wingbeats' && opts.emphasis === 'primary';
-  const valueY = !opts.quiet && hasIcon ? cy + 1 : cy + (compact || wingbeat ? 7 : 8);
-  if (iconId) {
-    const icon = addUiIconImage(scene, iconId, opts.quiet ? textLeft + 7 : cx - width / 2 + 24, opts.quiet ? valueY : cy + 1, opts.quiet ? 16 : Math.min(28, height - 8));
-    if (icon) addUi(addTo, icon.setAlpha(opts.emphasis === 'secondary' ? 0.88 : 0.98));
-  }
-  if (opts.quiet || !hasIcon) {
-    addUi(addTo, scene.add.text(textLeft, wingbeat ? cy - 29 : opts.emphasis || opts.quiet ? cy - 28 : cy - height / 2 + 6, opts.emphasis || opts.quiet ? label : label.toUpperCase(), {
-      fontFamily: UI_FONT,
-      fontSize: opts.emphasis || opts.quiet ? '19px' : compact ? '7px' : '8px',
-      fontStyle: opts.emphasis === 'secondary' ? 'normal' : UI_BOLD,
-      color: opts.emphasis === 'secondary' ? '#a4bac8' : '#bcd0dc', resolution: 2
-    }).setName(`hud-label-${label}`));
-  }
-  const valLeft = opts.quiet && hasIcon ? textLeft + 19 : !opts.quiet && hasIcon ? cx + 16 : textLeft;
-  addUi(addTo, scene.add.text(valLeft, valueY, value, {
+  const icon = iconId && addUiIconImage(scene, iconId, left + 23, cy, 18);
+  if (icon) addUi(addTo, icon.setAlpha(secondary ? 0.88 : 0.98));
+  const textLeft = left + (iconId && scene.textures.exists(uiIconAssets[iconId].key) ? 42 : 12);
+  addUi(addTo, scene.add.text(textLeft, cy - 23, label, {
+    fontFamily: UI_FONT, fontSize: '19px', color: secondary ? '#a4bac8' : '#bcd0dc', resolution: 2
+  }).setName(`hud-label-${label}`));
+  addUi(addTo, scene.add.text(textLeft, cy + 11, value, {
     fontFamily: UI_FONT,
-    fontSize: wingbeat ? '23px' : opts.emphasis === 'primary' ? '22px' : opts.emphasis === 'secondary' ? '19px' : opts.quiet ? '21px' : hasIcon ? '17px' : compact ? '13px' : '16px',
+    fontSize: primary ? (label === 'Wingbeats' ? '23px' : '22px') : secondary ? '19px' : '21px',
     fontStyle: UI_BOLD,
-    color: opts.emphasis === 'secondary' ? '#d4e4ef' : opts.valueColor ?? '#eef6ff', resolution: 2
-  }).setOrigin(!opts.quiet && hasIcon ? 0.5 : 0, 0.5).setName(`hud-value-${label}`)
-    .setData('textRole', opts.emphasis === 'secondary' ? 'secondary' : 'primary'));
-  const rect = addUi(addTo, scene.add.rectangle(cx, cy, width, height, 0x0b1017, hasFrame ? 0.001 : 0)
-    .setStrokeStyle(0, accent, 0));
-  return rect;
+    color: secondary ? '#d4e4ef' : opts.valueColor ?? '#eef6ff', resolution: 2
+  }).setOrigin(0, 0.5).setName(`hud-value-${label}`)
+    .setData('textRole', secondary ? 'secondary' : 'primary'));
+  return addUi(addTo, scene.add.rectangle(cx, cy, width, height, 0x0b1017, 0).setStrokeStyle(0, accent, 0));
 }
 

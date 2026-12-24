@@ -846,7 +846,7 @@ export function renderSettingsMenuOverlay(
     fontFamily: UI_FONT, fontSize: UI_TYPE.secondary, color: UI_SOFT,
   }).setName('system-settings-apply-hint'));
 
-  addUi(addTo, scene.add.rectangle(640, 180, 944, 1, 0x334954));
+  addUi(addTo, scene.add.rectangle(673, 180, 1010, 1, 0x334954));
   const audioSnapshot = dependencies.audio.snapshot();
   const motion = dependencies.motionState();
   const contrast = dependencies.visualContrastState();
@@ -1332,9 +1332,9 @@ export function renderSettingsMenuOverlay(
       fontFamily: UI_FONT, fontSize: UI_TYPE.primary, fontStyle: UI_BOLD, color: UI_GOLD,
     }).setOrigin(0, 0.5));
   });
-  sectionDescription = addUi(addTo, scene.add.text(frame.left + 88, frame.top + 454, '', {
+  sectionDescription = addUi(addTo, scene.add.text(frame.left + 108, frame.top + 454, '', {
     fontFamily: UI_FONT, fontSize: UI_TYPE.secondary, color: UI_SOFT,
-    wordWrap: { width: 350 },
+    wordWrap: { width: 340 },
   }).setName('system-settings-section-description'));
   addUi(addTo, scene.add.text(frame.cx, frame.bottom - 26, '↑ / ↓ / Tab: move  ·  ← / →: adjust  ·  PgUp / PgDn or LB / RB: section', {
     fontFamily: UI_FONT, fontSize: UI_TYPE.secondary, color: UI_CYAN,
@@ -1697,7 +1697,7 @@ export function renderHowToPlayOverlay(
     fontFamily: TOKEN_DISPLAY_FONT, fontSize: '40px', color: UI_FIELD.text,
   }).setResolution(2));
   const termsPage = options.page === 'terms';
-  addUi(addTo, scene.add.text(170, 158, termsPage
+  addUi(addTo, scene.add.text(168, 158, termsPage
     ? 'Key terms, basics first. Each themed name has a plain gloss.'
     : 'Build a flock. Find your rhythm. Make every choice count.', {
     fontFamily: UI_FONT, fontSize: UI_TYPE.primary, color: UI_SOFT, wordWrap: { width: 940 },
@@ -1761,7 +1761,7 @@ function renderHowToPlayTerms(scene: Phaser.Scene, addTo: UiAdd, frame: FieldFra
   HOW_TO_PLAY_TERMS.forEach((term, index) => {
     const column = index % 3;
     const row = Math.floor(index / 3);
-    const left = frame.left + 102 + column * 340;
+    const left = frame.left + 108 + column * 340;
     const top = frame.top + 172 + row * 86;
     const key = iconKey(term.icon);
     let textLeft = left;
@@ -1793,7 +1793,7 @@ function renderHowToPlayTips(scene: Phaser.Scene, addTo: UiAdd, frame: FieldFram
   tips.forEach(([label, value], index) => {
     const y = frame.bottom - 124 + index * 30;
     const textAccent = index % 2 === 0 ? UI_CYAN : UI_GOLD;
-    addUi(addTo, scene.add.text(frame.cx - 458, y, label.toUpperCase(), {
+    addUi(addTo, scene.add.text(frame.left + 108, y, label, {
       fontFamily: UI_FONT,
       fontSize: UI_TYPE.secondary,
       fontStyle: UI_BOLD,
@@ -1801,7 +1801,7 @@ function renderHowToPlayTips(scene: Phaser.Scene, addTo: UiAdd, frame: FieldFram
       fixedWidth: 118,
       maxLines: 1,
     }).setOrigin(0, 0.5).setResolution(2).setName('how-to-play-tip-label'));
-    addUi(addTo, scene.add.text(frame.cx - 314, y, value, {
+    addUi(addTo, scene.add.text(frame.left + 234, y, value, {
       fontFamily: UI_FONT,
       fontSize: UI_TYPE.secondary,
       color: UI_FIELD.text,
@@ -1853,9 +1853,9 @@ function renderHowToPlayLoop(scene: Phaser.Scene, addTo: UiAdd, frame: FieldFram
   cards.forEach((card, index) => {
     const column = index % 3;
     const row = Math.floor(index / 3);
-    const x = frame.left + 250 + column * 340;
+    const x = frame.left + 256 + column * 340;
     const y = frame.top + 254 + row * 164;
-    addUi(addTo, scene.add.rectangle(x, y - 66, 272, 1, 0x334954).setName('how-to-play-topic-rule'));
+    addUi(addTo, scene.add.rectangle(x, y - 62, 296, 1, 0x334954).setName('how-to-play-topic-rule'));
     addUi(addTo, scene.add.text(x - 148, y - 48, card.title, {
       fontFamily: UI_FONT,
       fontSize: UI_TYPE.primary,

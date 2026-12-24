@@ -22,7 +22,7 @@ function addDeckReviewCostBadge(
   if (opts.zero) badge.setTint(0xd9fdff);
   return badge;
 }
-import { MIN_SUPPORTED_TOUCH_TARGET, UI_BOLD, READER_UI, UI_TYPE, ROUTE_DECK_VISIBLE_ROWS } from './theme';
+import { MIN_SUPPORTED_TOUCH_TARGET, UI_DISPLAY_FONT, UI_BOLD, READER_UI, UI_TYPE, ROUTE_DECK_VISIBLE_ROWS } from './theme';
 import { quietButton } from './quiet-ui';
 import { panel } from './ui-panel';
 import { fitTextExcerpt } from './text-excerpt';
@@ -203,10 +203,10 @@ function renderCardColumn(scene: Phaser.Scene, view: RouteDeckBrowserView) {
   scene.children.bringToTop(spines);
   if (scroll > 0) spines.fillStyle(0x040910, 0.65).fillRect(133, 174, 263, 10);
   if (scroll < scrollMax) spines.fillStyle(0x040910, 0.65).fillRect(133, 576, 263, 10);
-  renderScrollButton(scene, 178, 614, 'Up', scroll > 0 && !view.searchActive, () => view.onScroll(-1));
-  renderScrollButton(scene, 448, 614, 'Down', scroll < scrollMax && !view.searchActive, () => view.onScroll(1));
+  renderScrollButton(scene, 178, 610, 'Up', scroll > 0 && !view.searchActive, () => view.onScroll(-1));
+  renderScrollButton(scene, 448, 610, 'Down', scroll < scrollMax && !view.searchActive, () => view.onScroll(1));
   const pageLabel = view.cards.length === 0 ? '0 / 0' : `${scroll + 1}-${scroll + visible.length} / ${view.cards.length}`;
-  scene.add.text(313, 614, pageLabel, {
+  scene.add.text(313, 610, pageLabel, {
     fontFamily: UI_FONT,
     fontSize: `${UI_TYPE.secondary}px`,
     resolution: UI_TYPE.resolution,
@@ -236,13 +236,8 @@ export function renderRouteDeckBrowser(scene: Phaser.Scene, view: RouteDeckBrows
   panel(scene, { name: 'deck-review-panel', x: HUD_MENU_PANEL.cx, y: HUD_MENU_PANEL.cy, width: HUD_MENU_PANEL.w, height: HUD_MENU_PANEL.h,
     accent: UI_FIELD.gold });
   const shownCount = view.cards.length === view.totalCards ? `${view.totalCards}` : `${view.cards.length}/${view.totalCards}`;
-  scene.add.text(146, 106, `Deck Review (${shownCount})`, {
-    fontFamily: UI_FONT,
-    fontSize: '28px',
-    fontStyle: UI_BOLD,
-    color: UI_FIELD.warm,
-    stroke: '#020409',
-    strokeThickness: 4,
+  scene.add.text(146, 100, `Deck Review (${shownCount})`, {
+    fontFamily: UI_DISPLAY_FONT, fontSize: '30px', color: UI_FIELD.warm, resolution: 2,
   });
   scene.add.text(146, 141, `Flock deck / Cohesion ${view.currentHp}/${view.maxHp}`, {
     fontFamily: UI_FONT,
@@ -250,19 +245,17 @@ export function renderRouteDeckBrowser(scene: Phaser.Scene, view: RouteDeckBrows
     resolution: UI_TYPE.resolution,
     color: UI_SOFT,
     wordWrap: { width: 330 },
-    stroke: '#020409',
-    strokeThickness: 2,
   });
-  quietButton(scene, { x: 1142, y: 126, width: 80, label: 'Close', name: 'deck-review-close-hit', onActivate: view.onClose });
+  quietButton(scene, { x: 1122, y: 126, width: 80, label: 'Close', name: 'deck-review-close-hit', onActivate: view.onClose });
 
-  renderModeControl(scene, 569, 126, 134, `Filter ${view.filterLabel}`, 'deck-review-filter-hit', view.onCycleFilter, false, !view.searchActive);
-  renderModeControl(scene, 711, 126, 134, `Sort ${view.sortLabel}`, 'deck-review-sort-hit', view.onCycleSort, false, !view.searchActive);
+  renderModeControl(scene, 549, 126, 134, `Filter ${view.filterLabel}`, 'deck-review-filter-hit', view.onCycleFilter, false, !view.searchActive);
+  renderModeControl(scene, 691, 126, 134, `Sort ${view.sortLabel}`, 'deck-review-sort-hit', view.onCycleSort, false, !view.searchActive);
   const searchLabel = view.query
     ? `Find ${view.query}${view.searchActive ? '_' : ''}`
     : view.searchActive ? 'Find: type…' : 'Find /';
-  renderModeControl(scene, 861, 126, 150, searchLabel, 'deck-review-search-hit', view.onToggleSearch, view.searchActive);
+  renderModeControl(scene, 841, 126, 150, searchLabel, 'deck-review-search-hit', view.onToggleSearch, view.searchActive);
   if (view.searchActive) {
-    const glow = scene.add.rectangle(861, 126, 156, MIN_SUPPORTED_TOUCH_TARGET + 6).setStrokeStyle(1.8, 0x8df4ff, 0.85);
+    const glow = scene.add.rectangle(841, 126, 156, MIN_SUPPORTED_TOUCH_TARGET + 6).setStrokeStyle(1.8, 0x8df4ff, 0.85);
     scene.tweens.add({ targets: glow, alpha: 0.3, duration: 540, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
   }
   const { count, capacity, status } = view.savedDecks;
@@ -275,7 +268,7 @@ export function renderRouteDeckBrowser(scene: Phaser.Scene, view: RouteDeckBrows
     : `Save flight ${cap}`;
   const save = renderModeControl(
     scene,
-    1019,
+    999,
     126,
     150,
     saveLabel,
@@ -291,8 +284,7 @@ export function renderRouteDeckBrowser(scene: Phaser.Scene, view: RouteDeckBrows
   scene.add.text(640, 672, '', {
     fontFamily: UI_FONT,
     fontSize: `${UI_TYPE.secondary}px`,
-    fontStyle: UI_BOLD,
-    color: '#b9d6e3',
+    color: '#a9bfcc',
     fixedWidth: 1008,
     wordWrap: { width: 1008, useAdvancedWrap: true },
     align: 'center',

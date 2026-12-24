@@ -58,7 +58,7 @@ export const codexGlossaryTerms: CodexGlossaryTerm[] = ([
   { term: 'Cover', tier: 'core', category: 'Defense', summary: 'Block: absorbs hits until your next turn.', detail: '' },
   { term: 'Roost', tier: 'core', category: 'Turn Timing', gloss: 'end turn', summary: 'End turn: enemies act, then a new hand.', detail: 'Roost ends your turn. Enemies act, Cover and Wingbeats refresh, and you draw a new hand. Roost timing matters: some enemies and Waymarks check held cards, unspent Wingbeats, low-card turns, or overextension.', icon: 'roost-nest' },
   { term: 'Flow', tier: 'core', category: 'Formation', summary: 'Momentum built by playing cards.', detail: '' },
-  { term: 'Surge', tier: 'core', category: 'Formation', summary: 'Full Flow: +1 damage and +1 Cover.', detail: '' },
+  { term: 'Surge', tier: 'core', category: 'Formation', summary: 'Full Flow: +2 damage and +2 Cover.', detail: '' },
   { term: 'Scatter', tier: 'core', category: 'Formation', summary: 'Low-Cohesion formation: weaker hits.', detail: '' },
   { term: 'Resonance', tier: 'core', category: 'Tempo', summary: 'A banked combo charge for payoffs.', detail: '' },
   { term: 'Winded', tier: 'core', category: 'Attack Debuff', summary: 'Weak: attacks deal 25% less.', detail: '' },

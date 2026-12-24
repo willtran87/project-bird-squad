@@ -82,16 +82,18 @@ function drawEdgePath(
   flown = false,
 ) {
   const { Vector2 } = Phaser.Math;
-  const start = new Vector2(from.x + from.iconSize / 2, from.y);
-  const end = new Vector2(to.x - to.iconSize / 2, to.y);
+  // Leave and arrive on the rims that face each other, so steep hops stay visible.
+  const heading = new Vector2(to.x - from.x, to.y - from.y).normalize();
+  const start = new Vector2(from.x, from.y).add(heading.clone().scale(from.radius + 4));
+  const end = new Vector2(to.x, to.y).subtract(heading.clone().scale(to.radius + 6));
   const dx = end.x - start.x;
   const dy = end.y - start.y;
   const length = Math.max(1, Math.hypot(dx, dy));
   const side = (hashSeed(edgeKey, activeMapIndex) & 1) === 0 ? 1 : -1;
-  const bend = clamp(dx * 0.14, 6, 18) * side;
+  const bend = clamp(length * 0.08, 2, 8) * side;
   const control = new Vector2(
-    (start.x + end.x) / 2,
-    (start.y + end.y) / 2 + bend,
+    (start.x + end.x) / 2 - heading.y * bend,
+    (start.y + end.y) / 2 + heading.x * bend,
   );
   const curve = new Phaser.Curves.QuadraticBezier(start, control, end);
   if (flown) { drawFlightTrail(graphics, curve); return curve; }
@@ -117,10 +119,10 @@ function renderNode(context: RouteMapRendererContext, node: RouteMapNodeView) {
     scene.add.circle(x, y, r + 3, 0x06131d, 0.94).setStrokeStyle(3, 0xe7eef7, 1).setName('route-node-current-backplate');
   } else if (!completed && (selected || selectable)) {
     scene.add.circle(x, y, r + (selected ? 7 : 3), 0x06131d, selected ? 0.84 : 0.58)
-      .setStrokeStyle(selected ? 3 : 2, selected ? 0xd8a840 : 0x24d0d6, selected ? 0.98 : 0.82)
+      .setStrokeStyle(selected ? 3 : 2, selected ? 0xd8a840 : 0x24d0d6, selected ? 0.98 : 0.95)
       .setName(`route-node-${selected ? 'selected' : 'selectable'}-backplate`);
   } else if (!completed) {
-    scene.add.circle(x, y, r + 1, 0x091621, 0.72).setStrokeStyle(1.2, 0x4d697a, 0.46).setName('route-node-future-backplate');
+    scene.add.circle(x, y, r + 1, 0x12293a, 0.92).setStrokeStyle(1.6, 0x7f9fb3, 0.62).setName('route-node-future-backplate');
   }
   if (selected) context.renderSelectedFocus(node);
 
@@ -136,10 +138,10 @@ function renderNode(context: RouteMapRendererContext, node: RouteMapNodeView) {
   const state = current ? 'current' : completed ? 'completed' : selected ? 'selected' : selectable ? 'selectable' : 'future';
   const data = { routeNodeId: id, routeNodeState: state };
   hitTarget.setData(data);
-  context.renderNodeIcon(node, current || selected ? 1 : completed ? 0.32 : selectable ? 0.96 : 0.9).setName('route-node-icon').setData(data);
+  context.renderNodeIcon(node, current || selected ? 1 : completed ? 0.36 : 1).setName('route-node-icon').setData(data);
   const reach = r * 0.74;
   addRouteGlyph(scene, node.type, x + reach, y - reach, boss ? 28 : 24)
-    ?.setAlpha(completed ? 0.5 : selectable || current || selected ? 1 : 0.86)
+    ?.setAlpha(completed ? 0.5 : 1)
     .setName('route-node-glyph').setData({ routeNodeId: id });
 
   if (completed) {
@@ -196,9 +198,9 @@ export function renderRouteMap(context: RouteMapRendererContext) {
     const from = nodes.get(edge.from);
     const to = nodes.get(edge.to);
     if (!from || !to) return;
-    const color = edge.lit ? 0x87b884 : edge.primaryPreview ? 0xf0be52 : edge.available ? 0x7be4ec : edge.secondaryPreview ? 0xb5d0dc : 0x67808f;
-    const alpha = edge.lit ? 0.9 : edge.primaryPreview ? 1 : edge.available ? 0.95 : edge.secondaryPreview ? 0.78 : 0.42;
-    const dotRadius = edge.lit ? 1.5 : edge.primaryPreview ? 2.2 : edge.available ? 1.8 : edge.secondaryPreview ? 1.5 : 1.3;
+    const color = edge.lit ? 0x87b884 : edge.primaryPreview ? 0xf0be52 : edge.available ? 0x7be4ec : edge.secondaryPreview ? 0xcfe3ec : 0x8fabbc;
+    const alpha = edge.lit ? 0.9 : edge.primaryPreview ? 1 : edge.available ? 0.95 : edge.secondaryPreview ? 0.9 : 0.66;
+    const dotRadius = edge.lit ? 1.5 : edge.primaryPreview ? 2.2 : edge.available ? 1.8 : edge.secondaryPreview ? 1.7 : 1.5;
     const curve = drawEdgePath(lines, from, to, edge.key, color, alpha, dotRadius, context.activeMapIndex, edge.lit);
     curves.set(edgeCurveKey(edge.from, edge.to), curve);
     if (edge.available || edge.primaryPreview) {
@@ -213,7 +215,9 @@ export function renderRouteMap(context: RouteMapRendererContext) {
     }
   });
   renderRouteLifeUnder(context, curves);
-  context.nodes.forEach((node) => renderNode(context, node));
+  // The stop in focus is drawn last: its label must not slide under a neighbour.
+  [...context.nodes].sort((a, b) => Number(a.current || a.selected) - Number(b.current || b.selected))
+    .forEach((node) => renderNode(context, node));
   renderRouteLifeOver(context);
   renderConfirmButton(context);
 }

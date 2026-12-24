@@ -1019,7 +1019,7 @@ export function dressTitlePolish(scene: MenuScene) {
       ornament.lineStyle(1.4, 0xd8bc77, 0.56).strokeRoundedRect(46, 92, 1188, 608, 14);
       drawBrackets(ornament, 54, 100, 1172, 592, 16, 0xffe1a3, 0.76);
       drawDiamond(ornament, 640, 92, 5.5, 5.5, 0xffe1a3, 0.92);
-      drawDiamond(ornament, 640, 158, 5, 5, 0xd8bc77, 0.85);
+      drawDiamond(ornament, 640, 149, 5, 5, 0xd8bc77, 0.85);
       drawDiamond(ornament, 640, 600, 5, 5, 0xd8bc77, 0.85);
       ornament.fillStyle(0xd8bc77, 0.78).fillRect(88, 434, 524, 2.5);
       ornament.lineStyle(1.3, 0xc9b079, 0.56).strokeRoundedRect(80, 432, 540, 128, 8);

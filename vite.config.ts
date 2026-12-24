@@ -70,11 +70,27 @@ export default defineConfig(({ command }) => ({
           const moduleId = id.replace(/\\/g, '/');
           if (moduleId.endsWith('/src/main.ts')) return 'index';
           // Combat is fetched beside the title fonts and swapped into its loader slot.
+          if (moduleId.endsWith('/src/scenes/battle-scene.ts')) return 'battle-scene';
+          // Pure combat rules and leaf helpers shared by BattleScene, its
+          // controllers and the lazy combat renderers (A36). Kept apart so those
+          // importers depend on these leaves, not on the whole scene chunk.
           if (
-            moduleId.endsWith('/src/scenes/battle-scene.ts')
-            || moduleId.endsWith('/src/game/shared/fx-textures.ts')
-            || moduleId.endsWith('/src/game/combat-rules.ts')
-          ) return 'battle-scene';
+            moduleId.endsWith('/src/game/shared/fx-textures.ts')
+            || /\/src\/game\/(combat-rules|enemy-damage|enemy-intent|haptics|haptic-dispatch|molt-power|decision-brief|signature-capstones)\.ts$/.test(moduleId)
+          ) return 'battle-rules';
+          // Combat domain controllers extracted from BattleScene (A36). Static
+          // imports of the scene, so they arrive with it, but each is measured
+          // on its own and the scene chunk keeps headroom for later waves.
+          const battleDomain = /\/src\/game\/battle\/battle-(mark-tracker|supply-controller|boss-phases|leader-call|encounter-objectives|reward-flow|run-return)\.ts$/.exec(moduleId);
+          if (battleDomain) return {
+            'mark-tracker': 'battle-marks',
+            'supply-controller': 'battle-supply',
+            'boss-phases': 'battle-boss-leader',
+            'leader-call': 'battle-boss-leader',
+            'encounter-objectives': 'battle-objectives',
+            'reward-flow': 'battle-reward-flow',
+            'run-return': 'battle-run-return',
+          }[battleDomain[1]];
           // The boot scenes, their shared helpers and the eager art manifest were
           // split out of main.ts; keep them in the entry chunk exactly as before.
           if (

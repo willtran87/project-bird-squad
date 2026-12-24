@@ -3,7 +3,6 @@ import Phaser from 'phaser';
 import { uiIconAssets, birdAudio, activeMapIndex, currentMap, prefersReducedMotion, clamp } from './shared/runtime-bridge';
 import { prefersLeanEffects } from './graphics-quality';
 import { UI_FONT, UI_BOLD } from './theme';
-import { ROUTE_BOSS_NODE_RADIUS, ROUTE_NODE_RADIUS } from './shared/layout-constants';
 import { flyFlockMarker } from './spectacle/life/route-life';
 import type { RouteScene } from '../scenes/route-scene';
 const ROUTE_COMMIT_STREAK_TEXTURE = 'route-commit-streak';
@@ -168,7 +167,7 @@ export function routeCommitStreakFx(scene: RouteScene, routeNodeId: string) {
     if (targetNode) {
       const here = scene.nodePosition(targetNode);
       flyFlockMarker(scene, { id: targetNode.id, x: here.x, y: here.y,
-        radius: targetNode.type === 'boss' ? ROUTE_BOSS_NODE_RADIUS : ROUTE_NODE_RADIUS },
+        radius: scene.nodeRadius(targetNode.type === 'boss') },
         scene.runState.currentRouteNodeId, scene.routeCommitDelayMs());
     }
 

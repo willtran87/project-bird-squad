@@ -4,6 +4,7 @@ import { bindChoiceHint } from './choice-input-hints';
 import { controlBindingLabel } from './input-bindings';
 import { decisionExcerpt, decisionText, measuredReadingPages } from './decision-surface';
 import { quietButton } from './quiet-ui';
+import { UI_DISPLAY_FONT } from './ui-tokens';
 import { cardKeywordSections } from './keyword-definitions';
 
 type Reading = { page: number; total: number; title: string; text: string };
@@ -52,8 +53,7 @@ export function renderRouteSupplyDrawer(scene: Phaser.Scene, view: RouteSupplyDr
   rect(640, 360, 1280, 720, 0x020409, 0.88).setInteractive();
   const empty = !view.entries.some(e => e.id) && !view.recent?.length;
   rect(640, 360, empty ? 720 : 1060, empty ? 340 : 600, 0x070d15).setStrokeStyle(1, 0x536574, 0.8).setName('supply-drawer-frame');
-  text(empty ? 312 : 142, empty ? 218 : 88, 'RUN KIT', 350, 19, '#abc4d4');
-  text(empty ? 312 : 142, empty ? 244 : 114, 'Packed Supplies', 656, 32, '#ffe1a3');
+  text(empty ? 312 : 142, empty ? 226 : 104, 'Packed Supplies', 656, 34, '#ffe1a3').setFontFamily(UI_DISPLAY_FONT);
   const none = (x: number, y: number, w: number) => {
     text(x, y, 'No Supplies packed', w, 22);
     text(x, y + 44, 'Find tools at Caches, Basins and Markets.', w, 21, '#abc4d4');

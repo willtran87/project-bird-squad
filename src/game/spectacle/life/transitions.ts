@@ -98,8 +98,11 @@ export function installTransitions(game: Phaser.Game) {
  * full wing wipe is playing, so the arrival light sweep can stand down. */
 export function dressTransition(scene: Phaser.Scene) {
   const noted = pending;
-  if (!noted || noted.to !== scene.scene.key || scene.game.loop.frame - noted.frame > 4) return false;
+  if (!noted || noted.to !== scene.scene.key) return false;
   pending = undefined;
+  // A scene that had to load first arrives after a blank moment. Bringing the
+  // old picture back would flash it, so the wing crosses on its own.
+  if (scene.game.loop.frame - noted.frame > 4 && scene.textures.exists(SNAPSHOT)) scene.textures.remove(SNAPSHOT);
   const mode = motion();
   const route = scene as unknown as { districtAdvanceNotice?: unknown };
   const district = noted.pair === 'BattleScene>RouteScene' && Boolean(route.districtAdvanceNotice);

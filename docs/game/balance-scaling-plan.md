@@ -33,6 +33,31 @@ FPI =
 
 This is intentionally simple. It is a comparison tool for run pacing, not a perfect combat simulator. If a district feels too lethal, compare enemy pressure against expected FPI before changing individual cards.
 
+## Combat Scaling
+
+Live spawn scaling lives in one file, `src/game/shared/encounter-scaling.ts`. Combat, forecasts and the combat simulator all read it. Health multiplies authored enemy Cohesion; damage is a flat bonus on every enemy hit.
+
+| District | Solo | Group | Boss |
+| --- | ---: | ---: | ---: |
+| Rooftop Blocks | 1.25 / +2 | 1.1 / +2 | 1.1 / +0 |
+| Canal Markets | 1.4 / +3 | 1.25 / +2 | 1.25 / +1 |
+| Signal Spires | 1.55 / +4 | 1.4 / +3 | 1.35 / +2 |
+| High Roost | 1.7 / +5 | 1.5 / +4 | 1.5 / +3 |
+
+- In a group, each enemy past the second takes one point off the flat damage bonus, never below zero.
+- Same-species enemies open one Tell apart, so a pack never lands its whole attack on beat one.
+- Nearly every enemy Tell threatens some Cohesion. Setup moves carry chip damage so Cover stays relevant.
+- Surge adds 2 damage and 2 Cover.
+
+Measure combat changes with the simulator before and after:
+
+```powershell
+node tools\simulate-combat.mjs --policy=tactical --map=1 --seeds=12
+node tools\simulate-combat.mjs --run --policy=tactical --leader=talon --seeds=60
+```
+
+The tactical policy looks one card ahead and stands in for a player who reads Tells. The naive policy is a floor, not a typical player. Neither uses Waymarks, Supplies or district conditions, so compare runs with each other rather than reading them as live win rates.
+
 ## Route Scaling
 
 Generated routes should obey these constraints:

@@ -765,19 +765,16 @@ export function renderRouteRewardInspection(scene: RouteScene) {
     .setDepth(23010)
     .setName('route-reward-inspection-scrim');
   scrim.on('pointerdown', () => scene.closeRouteRewardInspection());
-  scene.add.text(GAME_WIDTH / 2, 38, 'FULL CARD INSPECTION', {
-    fontFamily: UI_FONT,
-    fontSize: '21px',
-    fontStyle: UI_BOLD,
-    color: '#ffe08a',
-    letterSpacing: 1.4,
+  scene.add.text(GAME_WIDTH / 2, 38, 'Full card', {
+    fontFamily: TOKEN_DISPLAY_FONT,
+    fontSize: '26px', resolution: 2,
+    color: '#ffe1a3',
   }).setOrigin(0.5).setDepth(23030);
-  const returnLabel = scene.routeRewardArmedCardId ? 'RETURN TO CONFIRM PICK' : 'RETURN TO THIS CHOICE';
-  scene.add.text(GAME_WIDTH / 2, GAME_HEIGHT - 34, `${controlBindingLabel('back')} / B / TAP OUTSIDE  ${returnLabel}`, {
+  const returnLabel = scene.routeRewardArmedCardId ? 'Return to confirm pick' : 'Return to this choice';
+  scene.add.text(GAME_WIDTH / 2, GAME_HEIGHT - 34, `${returnLabel}: ${controlBindingLabel('back')} / B, or tap outside`, {
     fontFamily: UI_FONT,
-    fontSize: '19px',
-    fontStyle: UI_BOLD,
-    color: '#dffbff',
+    fontSize: '19px', resolution: 2,
+    color: '#c7d8e0',
   }).setOrigin(0.5).setDepth(23030);
   scene.showHoverCardDetail(card, 'Route reward inspection', card.cost, GAME_WIDTH / 2, GAME_HEIGHT / 2);
 }
@@ -1472,22 +1469,19 @@ export function renderCardPickerInspection(
     .setInteractive({ useHandCursor: true })
     .setName('card-picker-inspection-scrim');
   scrim.on('pointerdown', () => closeCardPickerInspection(scene));
-  scene.add.text(74, 38, `FULL CARD INSPECTION · ${scene.cardPickerMode === 'preen' ? 'PREEN' : 'RELEASE'}`, {
-    fontFamily: TOKEN_FONT,
-    fontSize: '21px',
-    fontStyle: 'bold',
-    color: '#ffe08a',
-    letterSpacing: 1.2,
+  scene.add.text(74, 38, scene.cardPickerMode === 'preen' ? 'Full card before you Preen' : 'Full card before you remove it', {
+    fontFamily: TOKEN_DISPLAY_FONT,
+    fontSize: '26px', resolution: 2,
+    color: '#ffe1a3',
   }).setOrigin(0, 0.5).setDepth(23012).setName('card-picker-inspection-title');
   scene.add.text(
     width / 2,
     height - 34,
-    `${backLabel} / B / CONFIRM / A / TAP OUTSIDE  RETURN WITHOUT APPLYING`,
+    `Return without applying: ${backLabel} / B, confirm / A, or tap outside`,
     {
       fontFamily: TOKEN_FONT,
-      fontSize: '19px',
-      fontStyle: 'bold',
-      color: '#dffbff',
+      fontSize: '19px', resolution: 2,
+      color: '#c7d8e0',
     },
   ).setOrigin(0.5).setDepth(23012).setName('card-picker-inspection-return');
   scene.showHoverCardDetail(
@@ -1636,7 +1630,7 @@ export function renderCombatRewardLoading(scene: BattleScene) {
     fontFamily: UI_FONT, fontSize: UI_TYPE.secondary, resolution: 2, fontStyle: UI_BOLD, color: UI_CYAN
   }).setOrigin(0.5));
   target.add(scene.add.text(640, 91, title, {
-    fontFamily: UI_FONT, fontSize: '34px', fontStyle: UI_BOLD, color: UI_GOLD,
+    fontFamily: TOKEN_DISPLAY_FONT, fontSize: '36px', color: UI_GOLD, resolution: 2,
     align: 'center', fixedWidth: 1060, fixedHeight: 52, maxLines: 1
   }).setOrigin(0.5).setName('reward-loading-title'));
   target.add(scene.add.text(640, 128, 'Preparing choices · Input unlocks when every option is visible.', {
@@ -1738,7 +1732,7 @@ export function renderCombatRewardFallback(scene: BattleScene) {
   const target = scene.root;
   target.add(scene.add.rectangle(640, 360, 1280, 720, 0x020409, 0.9));
   target.add(scene.add.text(640, 90, waymark ? 'Claim a Waymark' : scene.mode === 'upgradeReward' ? 'Preen a Card' : 'Add to the Flock', {
-    fontFamily: TOKEN_FONT, fontSize: '34px', fontStyle: 'bold', color: '#ffe08a'
+    fontFamily: TOKEN_DISPLAY_FONT, fontSize: '36px', color: '#ffe1a3', resolution: 2,
   }).setOrigin(0.5));
   if (waymark) {
     scene.waymarkChoices.forEach((choice, index) => {
@@ -2059,18 +2053,15 @@ export function renderRewardInspectionChrome(context: {
     .setName('reward-card-inspection-scrim');
   scrim.on('pointerdown', context.onClose);
   layer.add(scrim);
-  layer.add(scene.add.text(74, 38, 'FULL CARD INSPECTION', {
-    fontFamily,
-    fontSize: UI_TYPE.secondary, resolution: 2,
-    fontStyle: boldFontStyle,
-    color: '#ffe08a',
-    letterSpacing: 1.4,
+  layer.add(scene.add.text(74, 38, 'Full card', {
+    fontFamily: TOKEN_DISPLAY_FONT,
+    fontSize: '26px', resolution: 2,
+    color: '#ffe1a3',
   }).setOrigin(0, 0.5));
-  layer.add(scene.add.text(width / 2, height - 34, `${context.backLabel} / B / TAP OUTSIDE  ${context.returnLabel}`, {
+  layer.add(scene.add.text(width / 2, height - 34, `${context.returnLabel}: ${context.backLabel} / B, or tap outside`, {
     fontFamily,
     fontSize: UI_TYPE.secondary, resolution: 2,
-    fontStyle: boldFontStyle,
-    color: '#dffbff',
+    color: '#c7d8e0',
   }).setOrigin(0.5));
   target.add(layer);
   return layer;

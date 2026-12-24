@@ -19,12 +19,12 @@ const PRIMARY = new Set(['codex-card-title', 'codex-entry-title', 'codex-tab-lab
 
 test.afterEach(async ({ page }) => { await page.goto('about:blank'); });
 
-async function boot(page: Page, size = PHONE) {
+async function boot(page: Page, size = PHONE, path = './') {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.setViewportSize(size);
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('./');
+  await page.goto(path);
   await page.waitForFunction(() => JSON.parse((window as any).render_game_to_text?.() ?? '{}').titleBoot?.ready);
   await page.waitForFunction(() => (window as any).__birdSquadCompactLens?.().active === true);
   await settle(page);
@@ -147,7 +147,7 @@ async function waitForBattle(page: Page) {
   await page.waitForFunction(() => {
     const w = window as any, b = w.__birdSquadGame.scene.getScene('BattleScene');
     return w.__birdSquadGame.scene.isActive('BattleScene') && b.battleActors && b.battleHandRendererModule && b.hand?.length
-      && b.handCardRects?.size === b.hand.length && !b.combatIntroActive && !b.combatAnimationPending && !b.battleRenderQueued;
+      && b.handCardRects?.size === Math.min(5, b.hand.length) && !b.combatIntroActive && !b.combatAnimationPending && !b.battleRenderQueued;
   }, undefined, { timeout: 60_000 });
   await settle(page);
 }
@@ -261,7 +261,8 @@ test.describe('phone landscape', () => {
 
   test('a short flight is played start to finish with touch taps at 844x390', async ({ page }) => {
     test.setTimeout(300_000);
-    const errors = await boot(page);
+    // About one flight in six offers a Waymark before the card. This seed does not.
+    const errors = await boot(page, PHONE, './?flight=phone-flight');
     // Title -> setup (first flight) -> start.
     await tapControl(page, 'MenuScene', { name: 'title-run-action', label: 'Start' });
     await page.waitForTimeout(300);

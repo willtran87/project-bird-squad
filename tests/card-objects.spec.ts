@@ -41,7 +41,7 @@ async function openBattle(page: Page, storage: Record<string, string> = {}, arra
       const w = window as any, b = w.__birdSquadGame.scene.getScene('BattleScene');
       const ready = () => {
         const s = JSON.parse(w.render_game_to_text?.() ?? '{}');
-        return !s.combatIntro?.active && !s.combatAnimationPending && b.handCardRects.size === b.hand.length && !b.battleRenderQueued;
+        return !s.combatIntro?.active && !s.combatAnimationPending && b.handCardRects.size === Math.min(5, b.hand.length) && !b.battleRenderQueued;
       };
       for (let i = 0; i < 2000 && !ready(); i += 1) w.advanceTime(5);
       if (!ready()) throw new Error('intro did not clear on the scene clock');
@@ -51,7 +51,7 @@ async function openBattle(page: Page, storage: Record<string, string> = {}, arra
     const w = window as any, s = JSON.parse(w.render_game_to_text?.() ?? '{}');
     const b = w.__birdSquadGame.scene.getScene('BattleScene');
     return s.scene === 'BattleScene' && s.assetReadiness?.fullArt && !s.combatIntro?.active && !s.combatAnimationPending
-      && b.battleActors && b.cardObjects && b.battleHandRendererModule && b.handCardRects.size === b.hand.length && !b.battleRenderQueued;
+      && b.battleActors && b.cardObjects && b.battleHandRendererModule && b.handCardRects.size === Math.min(5, b.hand.length) && !b.battleRenderQueued;
   });
   if (!arrange) return errors;
   // A known hand: an enemy-target attack first, then a Cover card, on a sturdy enemy.
@@ -211,8 +211,9 @@ test('the opening hand is dealt from the draw pile once the encounter intro has 
   const result = await page.evaluate(() => {
     const w = window as any, b = w.__birdSquadGame.scene.getScene('BattleScene'), stage = b.cardObjects;
     const cards = () => b.battleActors.debugState().actors.filter((actor: any) => actor.kind === 'card');
-    const bounds = () => b.hand.map((card: any) => { const r = b.handCardRects.get(card.instanceId).getBounds(); return [r.x, r.y, r.width, r.height]; });
-    const start = { intro: b.combatIntroActive, deals: stage.counts.deals, hand: b.hand.length, bounds: bounds(),
+    const visible = () => b.hand.slice(0, 5); // a longer hand is paged
+    const bounds = () => visible().map((card: any) => { const r = b.handCardRects.get(card.instanceId).getBounds(); return [r.x, r.y, r.width, r.height]; });
+    const start = { intro: b.combatIntroActive, deals: stage.counts.deals, hand: visible().length, bounds: bounds(),
       opening: stage.opening, shown: stage.shownPileCount('DRAW'), real: b.drawPile.length };
     w.advanceTime(900);
     const settled = cards().every((actor: any) => actor.motions.length === 0 && Math.abs(actor.pose.x) < 1 && Math.abs(actor.pose.scaleX - 1) < 0.01);

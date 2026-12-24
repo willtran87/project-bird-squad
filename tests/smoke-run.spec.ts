@@ -779,15 +779,15 @@ test('defeat review explains the fatal hit, top pressure, and one actionable adj
   expect(result.reviewContainsText).toBe(true);
   expect(result.reviewSize).toEqual([452, 156]);
   expect(result.reviewFontSizes).toEqual([18, 21, 18, 18]);
-  expect(result.copyRailSize).toEqual([244, 58]);
-  expect(result.copyRailY).toBe(514);
+  expect(result.copyRailSize).toEqual([212, 58]);
+  expect(result.copyRailY).toBe(509);
   expect(result.copyLabelFontSize).toBe(21);
   expect(result.copyLabelContained).toBe(true);
   expect(result.reviewToCopyGap).toBeGreaterThanOrEqual(20);
   expect(result.copyToCommandsGap).toBeGreaterThanOrEqual(8);
   expect(result.copyDoesNotOverlapCommands).toBe(true);
   expect(result.commands).toEqual(['Replay Flight', 'Flight Details', 'Practice This Fight', 'Main Menu']);
-  expect(result.flightLinkLabel).toContain('COPY SEEDED FLIGHT');
+  expect(result.flightLinkLabel).toContain('Copy Flight Link');
   expect(result.staleCombatFx).toEqual([]);
   expect(result.outcomeReportAboveFx).toBe(true);
 });
@@ -1211,7 +1211,7 @@ test('outcome flight codes copy a shared route link that launches the same seed 
         .join(' || ')
     };
     flightCodeHit.emit('pointerdown');
-    for (let i = 0; i < 40 && !flightCode.text.includes('LINK COPIED'); i += 1) await wait(25);
+    for (let i = 0; i < 40 && !flightCode.text.includes('Link Copied'); i += 1) await wait(25);
     return {
       link: window.localStorage.getItem('test.sharedRouteLink') ?? '',
       feedback: flightCode.text
@@ -1221,7 +1221,7 @@ test('outcome flight codes copy a shared route link that launches the same seed 
   const copiedUrl = new URL(copied.link);
   expect(copiedUrl.searchParams.get('flight')).toBe('shared-rooftop-7');
   expect(copiedUrl.searchParams.get('length')).toBe('quick');
-  expect(copied.feedback).toContain('LINK COPIED');
+  expect(copied.feedback).toContain('Link Copied');
 
   await boot(page, `${copiedUrl.pathname}${copiedUrl.search}`);
   // The title's first text snapshot is a minimal stand-in while the lazy menu

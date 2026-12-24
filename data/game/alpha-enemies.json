@@ -184,6 +184,7 @@
           "id": "raccoon_rummage",
           "label": "Rummage",
           "effects": [
+            "damage(flock, 3)",
             "if notHitThisTurn then addSnagToDiscard(tangled_line)",
             "if handEmptyAtRoost then addSnagToDiscard(bad_directions)"
           ]
@@ -290,6 +291,7 @@
           "id": "saboteur_clip_line",
           "label": "Clip Line",
           "effects": [
+            "damage(flock, 3)",
             "addSnagToDiscard(bad_directions)"
           ]
         },
@@ -357,6 +359,7 @@
           "id": "rat_courier_alarm_tag",
           "label": "Alarm Tag",
           "effects": [
+            "damage(flock, 3)",
             "if notHitThisTurn then addSnagToDiscard(bad_directions)",
             "if handEmptyAtRoost then nextAttackBonus(2)",
             "if handEmptyAtRoost then addSnagToDiscard(smeared_map)"
@@ -458,6 +461,7 @@
           "id": "skunk_spill_kit",
           "label": "Spill Kit",
           "effects": [
+            "damage(flock, 3)",
             "addSnagToDiscard(wet_feathers)",
             "if flockHasNoCover then applyWinded(flock, 1)"
           ]
@@ -623,6 +627,7 @@
           "id": "hedgehog_slow_crossing",
           "label": "Slow Crossing",
           "effects": [
+            "damage(flock, 3)",
             "applyWinded(flock, 1)",
             "if flockHasCover then loseWingbeat(1)"
           ]
@@ -852,6 +857,7 @@
           "id": "mongoose_punish_repeat",
           "label": "Punish Repeat",
           "effects": [
+            "damage(flock, 4)",
             "applyWinded(flock, 1)",
             "if flockHasCover then loseWingbeat(1)"
           ]

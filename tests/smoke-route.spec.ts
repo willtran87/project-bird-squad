@@ -286,15 +286,25 @@ test('route map loads and previews the boss before the final node', async ({ pag
       await wait(50);
     }
     let bossTooltip: any;
-    let bossTooltipHeight = 0;
+    // Tooltips shrink to their copy: nothing may spill out, or leave a gap below.
+    const tooltipFit = (tip: any) => {
+      const parts = collectObjects(tip);
+      const frame = parts.find((child: any) => child.name === 'route-node-tooltip-frame').getBounds();
+      const copy = parts.filter((child: any) => child.type === 'Text' && child.text).map((child: any) => child.getBounds());
+      return { height: frame.height, lines: copy.length,
+        inside: copy.every((box: any) => box.left >= frame.left && box.right <= frame.right && box.top >= frame.top && box.bottom <= frame.bottom),
+        spare: frame.bottom - Math.max(...copy.map((box: any) => box.bottom)) };
+    };
+    let bossTooltipFit: any;
+    let cacheTooltipFit: any;
     if (bossNode) {
       const position = route.nodePosition(bossNode);
       bossTooltip = route.showNodeTooltip(bossNode, position.x, position.y - 40);
-      bossTooltipHeight = collectObjects(bossTooltip).find((child: any) => child.name === 'route-node-tooltip-frame')?.displayHeight ?? 0;
+      bossTooltipFit = tooltipFit(bossTooltip);
     }
     if (cacheNode) {
       const position = route.nodePosition(cacheNode);
-      route.showNodeTooltip(cacheNode, position.x, position.y - 40);
+      cacheTooltipFit = tooltipFit(route.showNodeTooltip(cacheNode, position.x, position.y - 40));
     }
     const imageKeys = route.children.list
       .map((child: any) => child.texture?.key)
@@ -428,7 +438,8 @@ test('route map loads and previews the boss before the final node', async ({ pag
       routeNodeTooltipFrameRendered,
       routeNodeTooltipFrame: state.routeNodeTooltipFrame,
       routeNodeTooltipFrames,
-      bossTooltipHeight,
+      bossTooltipFit, cacheTooltipFit,
+      nodeRadius: route.nodeRadius(false),
       bossTooltipRetired: bossTooltip?.active === false,
       routeRiskMeterFrameLoaded: route.textures.exists('ui-icon-route-risk-meter-frame'),
       routeRiskMeterFrameRendered: routeRiskMeterFrames.length > 0,
@@ -547,16 +558,21 @@ test('route map loads and previews the boss before the final node', async ({ pag
   });
   expect(result.routeMapFrames[0].displayWidth).toBe(1208);
   expect(result.routeMapFrames[0].displayHeight).toBe(590);
-  expect(result.routeMapFrames[0].alpha).toBe(0.14);
+  expect(result.routeMapFrames[0].alpha).toBe(0.42);
   expect(result.routeNodeTooltipFrameLoaded).toBe(true);
   expect(result.routeNodeTooltipFrameRendered).toBe(true);
   expect(result.routeNodeTooltipFrame.loaded).toBe(true);
   expect(result.routeNodeTooltipFrame.rendered).toBe(true);
-  expect(result.bossTooltipHeight).toBe(252);
+  for (const [fit, tallest, lines] of [[result.bossTooltipFit, 252, 4], [result.cacheTooltipFit, 174, 3]] as const) {
+    expect(fit).toMatchObject({ inside: true, lines });
+    expect(fit.height).toBeLessThanOrEqual(tallest);
+    expect(fit.spare).toBeGreaterThanOrEqual(12);
+    expect(fit.spare).toBeLessThanOrEqual(20);
+  }
   expect(result.bossTooltipRetired).toBe(true);
   expect(result.routeNodeTooltipFrame.count).toBe(1);
   expect(result.routeNodeTooltipFrames).toHaveLength(1);
-  expect(result.routeNodeTooltipFrames.map((frame: any) => frame.displayHeight)).toEqual([174]);
+  expect(result.routeNodeTooltipFrames.map((frame: any) => frame.displayHeight)).toEqual([Math.round(result.cacheTooltipFit.height)]);
   result.routeNodeTooltipFrames.forEach((frame: any) => {
     expect(frame).toMatchObject({
       name: 'route-node-tooltip-frame',
@@ -590,7 +606,8 @@ test('route map loads and previews the boss before the final node', async ({ pag
     name: 'route-selected-node-ring',
     visible: true,
   });
-  expect(result.routeSelectedNodeRings[0].displayWidth).toBeGreaterThanOrEqual(132);
+  // Stops shrink on wider maps; the ring always clears the stop it marks.
+  expect(result.routeSelectedNodeRings[0].displayWidth).toBeGreaterThanOrEqual(result.nodeRadius * 2 + 12);
   expect(result.routeSelectedNodeRings[0].displayHeight).toBe(result.routeSelectedNodeRings[0].displayWidth);
   expect(result.routeSelectedNodeRings[0].alpha).toBeGreaterThan(0.8);
   expect(result.routeBossBeaconRingLoaded).toBe(true);
@@ -614,7 +631,7 @@ test('route map loads and previews the boss before the final node', async ({ pag
   expect(result.selectedLabels).toBe(2);
   const futureRouteNodes = result.routeNodeIcons.filter((node: any) => node.state === 'future');
   expect(futureRouteNodes.length).toBeGreaterThan(0);
-  expect(futureRouteNodes.every((node: any) => node.alpha === 0.9)).toBe(true);
+  expect(futureRouteNodes.every((node: any) => node.alpha === 1)).toBe(true);
 });
 
 test('route commit renders generated travel streak before changing scenes', async ({ page }) => {

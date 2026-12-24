@@ -205,7 +205,7 @@ export function showLeaderTooltip(scene: MenuScene, id: string, _anchorX: number
   scene.hideLeaderTooltip();
   const leader = getLeader(id);
   const unlocked = isLeaderUnlocked(scene.menuAccount, leader.id);
-  const tooltip = scene.add.container(GAME_WIDTH / 2, 350).setDepth(100);
+  const tooltip = scene.add.container(GAME_WIDTH / 2, 355).setDepth(100);
   const style = { fontFamily: UI_FONT, fontSize: '21px', align: 'center', wordWrap: { width: 1080 } };
   const title = scene.add.text(0, -24, unlocked
     ? `${leader.name} - ${leader.suit} / ${leader.bird}`

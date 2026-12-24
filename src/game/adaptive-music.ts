@@ -2,6 +2,9 @@ import type { CardSuit } from './types';
 import {
   selectMusicLayers, type DuckProfile, type EncounterTier, type FormationState, type MusicLayerId, type MusicLayerPlan,
 } from './audio-events';
+import { planStep, scoreFor, type PlannedNote, type Score } from './audio-scores';
+import { setSpaceDistrict, spaceDistrict, spaceSend } from './audio-space';
+import type { InstrumentBank } from './audio-instruments';
 
 export type AdaptiveMusicMood = 'menu' | 'route' | 'battle' | 'boss' | 'victory' | 'defeat';
 export type CardAudioVoice = CardSuit | 'neutral';
@@ -15,6 +18,16 @@ export interface AdaptiveMusicSnapshot {
   layers?: MusicLayerId[];
   /** Times the music stepped back under a big moment. */
   ducks?: number;
+  /** The district score or boss theme playing, e.g. `tar-crown-ii` in a boss's Phase II. */
+  theme?: string;
+  /** Boss phase (1 or 2); always 1 outside boss fights. */
+  phase?: number;
+  /** Bar of the four-bar progression (0-3). */
+  bar?: number;
+  /** Procedural instrument bank: still loading, ready, or unavailable (oscillator stand-ins). */
+  instruments?: 'loading' | 'ready' | 'off';
+  /** Instrument roots rendered so far (each once, then cached). */
+  renders?: number;
   pattern: string;
   active: boolean;
   step: number;
@@ -25,18 +38,21 @@ export interface AdaptiveMusicSnapshot {
   };
 }
 
-interface MusicProfile {
-  id: string;
-  base: number;
-  intervals: number[];
-  stepMs: number;
-  duration: number;
-  volume: number;
-  type: OscillatorType;
-  filter: number;
-  accentEvery: number;
-  harmony: number;
-}
+/** Snapshot pattern name and bus level per mood (the score itself comes from audio-scores). */
+const MOODS: Record<AdaptiveMusicMood, readonly [string, number]> = {
+  menu: ['canal-lights', 0.068], route: ['rooftop-wayfinding', 0.074], battle: ['street-beat', 0.082],
+  boss: ['high-pressure-flight', 0.092], victory: ['roost-homecoming', 0.078], defeat: ['scattered-feathers', 0.06],
+};
+
+/** Open cutoff of the brightness stage; the layer plan scales it (darker on Scatter and under overlays). */
+const TILT_HZ = 5200;
+/** Seconds a stem takes to fade in or out when the layer plan changes. */
+const FADE_S = 1.2;
+
+const isOscillator = (voice: string): voice is OscillatorType => /^(sine|square|sawtooth|triangle)$/.test(voice);
+const noteHz = (midi: number) => 440 * Math.pow(2, (midi - 69) / 12);
+
+let instrumentLoad: Promise<typeof import('./audio-instruments') | undefined> | undefined;
 
 export class AdaptiveMusicSequencer {
   private flightState = 'planning';
@@ -47,22 +63,30 @@ export class AdaptiveMusicSequencer {
   private overlayOpen = false;
   private plan: MusicLayerPlan = selectMusicLayers({ mood: 'menu' });
   private ducks = 0;
-  /** Flight state, formation and tier all take effect at the next four-step phrase. */
+  private phase = 1;
+  private score: Score = scoreFor('menu', 0);
+  private bank?: InstrumentBank;
+  private instruments: 'loading' | 'ready' | 'off' = 'loading';
+  /** Flight state, formation and tier all take effect at the next four-step phrase; a district change at the next bar. */
   setFlightState(state: string, district: number, formation: FormationState = 'holding', tier: EncounterTier = 'street') {
     this.pendingFlightState = ['planning','flow','surge','molt','open-sky','boss-phase'].includes(state) ? state : 'planning';
     this.district = Math.max(0, Math.min(3, Math.floor(district)));
     this.formation = formation;
     this.tier = tier;
+    setSpaceDistrict(this.district);
   }
   setOverlayOpen(open: boolean) {
     if (this.overlayOpen === open) return;
     this.overlayOpen = open;
     this.plan = this.selectPlan();
     this.rampBus(0.22);
+    this.shape();
   }
   private ctx?: AudioContext;
   private bus?: GainNode;
   private duckGain?: GainNode;
+  private tilt?: BiquadFilterNode;
+  private stems: Partial<Record<MusicLayerId, GainNode>> = {};
   private hatBuffer?: AudioBuffer;
   private mood: AdaptiveMusicMood = 'menu';
   private timer?: number;
@@ -84,36 +108,56 @@ export class AdaptiveMusicSequencer {
     this.mood = mood;
     this.volume = clamp(volume, 0, 1);
     this.step = 0;
-    const profile = musicProfile(mood);
+    this.phase = 1;
+    this.score = this.pickScore();
     this.plan = this.selectPlan();
+    const now = ctx.currentTime;
     const bus = ctx.createGain();
-    bus.gain.setValueAtTime(0.0001, ctx.currentTime);
-    bus.gain.exponentialRampToValueAtTime(Math.max(0.0001, this.busLevel()), ctx.currentTime + 0.8);
-    // Ducking has its own stage so it never fights the volume and layer ramps.
+    bus.gain.setValueAtTime(0.0001, now);
+    bus.gain.exponentialRampToValueAtTime(Math.max(0.0001, this.busLevel()), now + 0.8);
+    // Stems -> brightness stage -> level bus -> duck stage (its own stage so ducks never fight the ramps) -> master.
+    const tilt = ctx.createBiquadFilter();
+    tilt.type = 'lowpass';
+    tilt.frequency.setValueAtTime(TILT_HZ * this.plan.filterScale, now);
+    tilt.connect(bus);
     const duckGain = ctx.createGain();
     bus.connect(duckGain);
     duckGain.connect(master);
+    // The district's room: the same procedural reverb the bird calls sit in.
+    const send = spaceSend(ctx, master);
+    if (send) duckGain.connect(send);
     this.bus = bus;
     this.duckGain = duckGain;
+    this.tilt = tilt;
     this.generation += 1;
-    this.schedule(profile, this.generation);
+    this.schedule(this.generation);
+    if (this.bank?.ctx !== ctx) {
+      this.bank = undefined;
+      this.instruments = 'loading';
+      void (instrumentLoad ??= import('./audio-instruments').catch(() => (instrumentLoad = undefined))).then((module) => {
+        if (!module) this.instruments = 'off';
+        else if (this.ctx === ctx) { this.bank = module.bankFor(ctx); this.instruments = 'ready'; }
+      });
+    }
   }
 
   stop() {
     if (this.timer !== undefined) window.clearTimeout(this.timer);
     this.timer = undefined;
     this.generation += 1;
-    const bus = this.bus;
-    const duckGain = this.duckGain;
-    if (bus && this.ctx) {
+    const nodes = [this.bus, this.duckGain, this.tilt, ...Object.values(this.stems)];
+    if (this.bus && this.ctx) {
+      const gain = this.bus.gain;
       const now = this.ctx.currentTime;
-      bus.gain.cancelScheduledValues(now);
-      bus.gain.setValueAtTime(Math.max(0.0001, bus.gain.value), now);
-      bus.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
-      window.setTimeout(() => { bus.disconnect(); duckGain?.disconnect(); }, 900);
+      gain.cancelScheduledValues(now);
+      gain.setValueAtTime(Math.max(0.0001, gain.value), now);
+      gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+      window.setTimeout(() => nodes.forEach((node) => node?.disconnect()), 900);
     }
     this.bus = undefined;
     this.duckGain = undefined;
+    this.tilt = undefined;
+    this.stems = {};
   }
 
   /** Step the music back under a heavy hit, finishing blow, stinger or boss entrance, then let it return. */
@@ -136,16 +180,46 @@ export class AdaptiveMusicSequencer {
     });
   }
 
+  /** Battles follow the fight's district; the route and title follow the district the bed is in. */
+  private pickScore() {
+    const fight = this.mood === 'battle' || this.mood === 'boss';
+    return scoreFor(this.mood, fight ? this.district : spaceDistrict(), this.phase);
+  }
+
   private busLevel() {
-    return musicProfile(this.mood).volume * this.volume * this.plan.gainScale;
+    return MOODS[this.mood][1] * this.volume * this.plan.gainScale;
+  }
+
+  private ramp(param: AudioParam, value: number, seconds: number) {
+    const now = this.ctx!.currentTime;
+    param.cancelScheduledValues(now);
+    param.setValueAtTime(Math.max(0.0001, param.value), now);
+    param.exponentialRampToValueAtTime(Math.max(0.0001, value), now + seconds);
   }
 
   private rampBus(seconds: number) {
-    if (!this.bus || !this.ctx) return;
-    const now = this.ctx.currentTime;
-    this.bus.gain.cancelScheduledValues(now);
-    this.bus.gain.setValueAtTime(Math.max(0.0001, this.bus.gain.value), now);
-    this.bus.gain.exponentialRampToValueAtTime(Math.max(0.0001, this.busLevel()), now + seconds);
+    if (this.bus && this.ctx) this.ramp(this.bus.gain, this.busLevel(), seconds);
+  }
+
+  /** Brightness follows the plan; stems whose layer joined fade in, and those that left fade out. */
+  private shape() {
+    if (!this.tilt || !this.ctx) return;
+    this.ramp(this.tilt.frequency, TILT_HZ * this.plan.filterScale, 0.4);
+    for (const [role, stem] of Object.entries(this.stems) as Array<[MusicLayerId, GainNode]>) {
+      const target = this.plan.layers.includes(role) ? 1 : 0.0001;
+      if (Math.abs(stem.gain.value - target) > 0.01) this.ramp(stem.gain, target, FADE_S);
+    }
+  }
+
+  private stem(role: MusicLayerId) {
+    let stem = this.stems[role];
+    if (!stem && this.ctx && this.tilt) {
+      stem = this.stems[role] = this.ctx.createGain();
+      stem.gain.setValueAtTime(0.0001, this.ctx.currentTime);
+      stem.gain.exponentialRampToValueAtTime(1, this.ctx.currentTime + FADE_S);
+      stem.connect(this.tilt);
+    }
+    return stem;
   }
 
   setVolume(volume: number) {
@@ -157,7 +231,9 @@ export class AdaptiveMusicSequencer {
     return {
       flightState: this.flightState, district: this.district,
       formation: this.formation, tier: this.tier, layers: [...this.plan.layers], ducks: this.ducks,
-      pattern: musicProfile(this.mood).id,
+      theme: this.score.id, phase: this.phase, bar: Math.floor(this.step / 8),
+      instruments: this.instruments, renders: this.bank?.renders ?? 0,
+      pattern: MOODS[this.mood][0],
       active: Boolean(this.bus && this.volume > 0.001),
       step: this.step,
       pulses: this.pulses,
@@ -175,146 +251,101 @@ export class AdaptiveMusicSequencer {
     this.lastCardVoice = { voice, usesMolt, sequence, variant: (sequence - 1) % 3, volume: clamp(voiceVolume, 0, 1) };
   }
 
-  private schedule(profile: MusicProfile, generation: number) {
+  private schedule(generation: number) {
     const pulse = () => {
       if (!this.bus || generation !== this.generation) return;
       if (this.volume > 0.001) {
-        // Orchestration changes at the start of a four-step phrase.
+        // Orchestration changes at the start of a four-step phrase; a boss's Phase II latches until the fight ends.
         if (this.step % 4 === 0) {
           this.flightState = this.pendingFlightState;
+          if (this.mood === 'boss' && this.flightState === 'boss-phase') this.phase = 2;
           const before = this.plan.gainScale;
           this.plan = this.selectPlan();
           if (this.plan.gainScale !== before) this.rampBus(0.3);
+          this.shape();
         }
-        const on = (layer: MusicLayerId) => this.plan.layers.includes(layer);
-        const filter = profile.filter * this.plan.filterScale;
-        const interval = profile.intervals[this.step % profile.intervals.length];
-        const frequency = profile.base * Math.pow(2, interval / 12);
-        const accented = this.step % profile.accentEvery === 0;
-        const pan = ((this.step % 5) - 2) * 0.1;
-        this.tone(frequency, profile.duration, profile.type, accented ? 0.36 : 0.24, filter, pan);
-        if (accented && on('harmony')) {
-          const harmony = frequency * Math.pow(2, profile.harmony / 12);
-          this.tone(harmony, profile.duration * 0.82, 'sine', 0.13, filter * 1.2, -pan, 0.035);
-        }
-        if (this.mood === 'battle' || this.mood === 'boss') {
-          const root = [110, 98, 123.47, 130.81][this.district];
-          const beat = this.step % 4 === 0;
-          const even = this.step % 2 === 0;
-          const offBeat = profile.stepMs / 2000;
-          if (beat && on('bass')) this.tone(root, .3, 'triangle', .13, 800, -.2);
-          if (on('shimmer')) this.tone(root * 2, .09, 'sine', on('lead') ? .15 : .08, 1800, pan);
-          if (even && on('lead')) this.tone(root * 3, .18, 'triangle', .1, 2200, -pan, .08);
-          if (on('hat')) this.hat(even ? .05 : .03, on('drive') ? offBeat : 0);
-          // Elites and bosses push an off-beat fifth between the main steps.
-          if (on('drive')) this.tone(root * 1.5, .08, 'sawtooth', .07, 1200, pan, offBeat);
-          if (beat && on('sub')) this.tone(root / 2, .5, 'sine', .2, 300, 0);
-          if (on('molt')) this.tone(root * 2 ** ([0,7,12,7][this.step % 4] / 12), .13, 'triangle', .18, 2100, pan);
-          if (beat && on('drone')) this.tone(root / 2, .6, 'sine', .16, 500, 0);
-          if (even && on('alarm')) this.tone(root / 2, .14, 'triangle', .2, 1000, 0);
-        }
+        // A new district, theme or phase takes over at the bar line.
+        if (this.step % 8 === 0) this.score = this.pickScore();
+        for (const note of planStep(this.score, this.step, this.plan.layers)) this.play(note, this.score.stepMs / 1000);
         this.pulses += 1;
       }
-      this.step = (this.step + 1) % profile.intervals.length;
-      this.timer = window.setTimeout(pulse, profile.stepMs);
+      this.step = (this.step + 1) % 32;
+      this.timer = window.setTimeout(pulse, this.score.stepMs);
     };
     this.timer = window.setTimeout(pulse, 140);
   }
 
-  /** A filtered-noise tick on the step, doubled on the off-beat when the drive layer is on. */
-  private hat(volume: number, echoS: number) {
+  /** A planned note through the instrument bank, or an oscillator stand-in while the bank loads. */
+  private play(note: PlannedNote, stepS: number) {
     const ctx = this.ctx;
-    const bus = this.bus;
-    if (!ctx || !bus) return;
+    const out = this.stem(note.role);
+    if (!ctx || !out) return;
+    const at = ctx.currentTime + note.delay * stepS;
+    const duration = note.steps * stepS;
+    const { voice } = note;
+    if (isOscillator(voice)) {
+      this.tone(noteHz(note.midi), duration, voice, note.gain * 0.6, note.role === 'harmony' ? this.score.padFilter : 2400, note.pan, at, out);
+    } else if (this.bank) {
+      this.bank.play(out, voice, note.midi, at, duration, note.gain, note.pan);
+    } else if (voice === 'brush' || voice === 'shaker') {
+      this.hat(note.gain * 0.5, at, out);
+    } else if (voice !== 'kick' && voice !== 'tom') {
+      const bowed = voice === 'horn' || voice === 'cello';
+      this.tone(noteHz(note.midi), Math.min(duration, 1.2), bowed ? 'sawtooth' : 'triangle', note.gain * 0.6, bowed ? 1400 : 2200, note.pan, at, out);
+    }
+  }
+
+  /** A filtered-noise tick: the stand-in for brushes and shakers before the bank arrives. */
+  private hat(volume: number, at: number, out: AudioNode) {
+    const ctx = this.ctx!;
     if (!this.hatBuffer || this.hatBuffer.sampleRate !== ctx.sampleRate) {
       const length = Math.max(1, Math.floor(ctx.sampleRate * 0.04));
       this.hatBuffer = ctx.createBuffer(1, length, ctx.sampleRate);
       const data = this.hatBuffer.getChannelData(0);
       for (let index = 0; index < length; index += 1) data[index] = (Math.random() * 2 - 1) * (1 - index / length);
     }
-    for (const delay of echoS > 0 ? [0, echoS] : [0]) {
-      const source = ctx.createBufferSource();
-      const filter = ctx.createBiquadFilter();
-      const gain = ctx.createGain();
-      source.buffer = this.hatBuffer;
-      filter.type = 'highpass';
-      filter.frequency.setValueAtTime(6200, ctx.currentTime);
-      gain.gain.setValueAtTime(delay ? volume * 0.6 : volume, ctx.currentTime);
-      source.connect(filter);
-      filter.connect(gain);
-      gain.connect(bus);
-      source.start(ctx.currentTime + delay);
-      source.onended = () => { source.disconnect(); filter.disconnect(); gain.disconnect(); };
-    }
+    const source = ctx.createBufferSource();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+    source.buffer = this.hatBuffer;
+    filter.type = 'highpass';
+    filter.frequency.setValueAtTime(6200, at);
+    gain.gain.setValueAtTime(volume, at);
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(out);
+    source.start(at);
+    source.onended = () => { source.disconnect(); filter.disconnect(); gain.disconnect(); };
   }
 
   private tone(
-    frequency: number,
-    duration: number,
-    type: OscillatorType,
-    volume: number,
-    filterFrequency: number,
-    pan: number,
-    delay = 0,
+    frequency: number, duration: number, type: OscillatorType, volume: number, filterFrequency: number, pan: number, start: number, out: AudioNode,
   ) {
-    const ctx = this.ctx;
-    const bus = this.bus;
-    if (!ctx || !bus) return;
+    const ctx = this.ctx!;
     const osc = ctx.createOscillator();
     const filter = ctx.createBiquadFilter();
     const gain = ctx.createGain();
     const panner = 'StereoPannerNode' in window ? ctx.createStereoPanner() : undefined;
-    const start = ctx.currentTime + delay;
     osc.type = type;
     osc.frequency.setValueAtTime(Math.max(1, frequency), start);
     osc.frequency.exponentialRampToValueAtTime(Math.max(1, frequency * 1.004), start + duration);
     filter.type = 'lowpass';
     filter.frequency.setValueAtTime(filterFrequency, start);
     gain.gain.setValueAtTime(0.0001, start);
-    gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, volume), start + 0.025);
+    gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, volume), start + Math.min(0.04, duration / 3));
     gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
     osc.connect(filter);
     filter.connect(gain);
     if (panner) {
       panner.pan.setValueAtTime(clamp(pan, -1, 1), start);
       gain.connect(panner);
-      panner.connect(bus);
+      panner.connect(out);
     } else {
-      gain.connect(bus);
+      gain.connect(out);
     }
     osc.start(start);
     osc.stop(start + duration + 0.03);
     osc.onended = () => { osc.disconnect(); filter.disconnect(); gain.disconnect(); panner?.disconnect(); };
-  }
-}
-
-function musicProfile(mood: AdaptiveMusicMood): MusicProfile {
-  switch (mood) {
-    case 'route': return {
-      id: 'rooftop-wayfinding', base: 147, intervals: [0, 4, 7, 11, 7, 4, 2, 7],
-      stepMs: 560, duration: 0.3, volume: 0.074, type: 'triangle', filter: 1380, accentEvery: 4, harmony: 7,
-    };
-    case 'battle': return {
-      id: 'street-beat', base: 82, intervals: [0, 0, 7, 3, 0, 10, 7, 3],
-      stepMs: 360, duration: 0.2, volume: 0.082, type: 'sawtooth', filter: 980, accentEvery: 4, harmony: 12,
-    };
-    case 'boss': return {
-      id: 'high-pressure-flight', base: 73, intervals: [0, 1, 7, 6, 0, 10, 1, 6],
-      stepMs: 420, duration: 0.27, volume: 0.092, type: 'sawtooth', filter: 820, accentEvery: 2, harmony: 6,
-    };
-    case 'victory': return {
-      id: 'roost-homecoming', base: 131, intervals: [0, 4, 7, 12, 11, 7, 12, 16],
-      stepMs: 540, duration: 0.38, volume: 0.078, type: 'sine', filter: 1720, accentEvery: 4, harmony: 7,
-    };
-    case 'defeat': return {
-      id: 'scattered-feathers', base: 98, intervals: [0, -2, -5, -7],
-      stepMs: 850, duration: 0.52, volume: 0.06, type: 'triangle', filter: 720, accentEvery: 4, harmony: -12,
-    };
-    case 'menu':
-    default: return {
-      id: 'canal-lights', base: 110, intervals: [0, 7, 12, 9, 5, 12, 7, 3],
-      stepMs: 660, duration: 0.36, volume: 0.068, type: 'triangle', filter: 1480, accentEvery: 4, harmony: 7,
-    };
   }
 }
 

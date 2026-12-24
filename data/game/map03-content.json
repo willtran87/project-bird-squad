@@ -451,6 +451,7 @@
           "id": "winded_clutch",
           "label": "Winded Clutch",
           "effects": [
+            "damage(flock, 6)",
             "applyWinded(flock, 2)"
           ]
         },
@@ -618,6 +619,7 @@
           "id": "cicada_drone",
           "label": "Static Drone",
           "effects": [
+            "damage(flock, 4)",
             "applyWinded(flock, 1)",
             "nextAttackBonusAlly(highest, 2)"
           ]
@@ -674,6 +676,7 @@
           "id": "crane_warning_call",
           "label": "Warning Call",
           "effects": [
+            "damage(flock, 5)",
             "applyOpenSky(1)",
             "nextAttackBonusAlly(highest, 3)"
           ]
@@ -735,6 +738,7 @@
           "id": "bat_bad_echo",
           "label": "Bad Echo",
           "effects": [
+            "damage(flock, 5)",
             "addSnagToDiscard(bad_directions)"
           ]
         },
@@ -859,6 +863,7 @@
           "id": "moth_dust_flutter",
           "label": "Dust Flutter",
           "effects": [
+            "damage(flock, 4)",
             "applyWinded(flock, 1)",
             "applyPoison(flock, 1)",
             "if notHitThisTurn then addSnagToDiscard(bad_directions)"

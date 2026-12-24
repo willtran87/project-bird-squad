@@ -120,7 +120,8 @@ export function dressCombatAura(scene: BattleScene) {
     const runKey = makeRelicRunKey(host.runStartedAtMs, activeSeed);
     const wasGilded = isWaymarkGilded(runKey, mark.id);
     if (wasGilded && host.flock) {
-      host.gainBlock?.(2, `${mark.name}+`);
+      // BattleScene's enemy-phase forecast repeats this bonus; keep them in step.
+      host.gainBlock?.(relicImpactModule.GILDED_TRIGGER_COVER, `${mark.name}+`);
       host.flock.flow = Math.min(host.flock.flowMax, host.flock.flow + 1);
     }
     const { newlyGilded } = recordWaymarkActivation(runKey, mark.id, routeMarkEffects(mark), scene.routeMarks?.length ?? 1);
@@ -1463,7 +1464,7 @@ export function paintSelectionTether(
   }
   const modalOpen = Boolean(
     scene.combatCardDetail?.active || scene.inspectOverlay || scene.waymarkDrawerOpen
-    || scene.supplyDrawerOpen || scene.pauseOverlayOpen,
+    || scene.supplyDrawerOpen || scene.pauseOverlayOpen || scene.returnChoice,
   );
   if (!lean && !modalOpen && scene.mode === 'waymarkReward') {
     const wg = existing?.active ? existing : (() => {
@@ -1672,15 +1673,6 @@ export function paintSelectionTether(
     const lw = logHit.width || 120, lh = logHit.height || 44, ll = logHit.x - lw / 2, lt = logHit.y - lh / 2;
     g.lineStyle(1.2, 0xc9b079, 0.48).strokeRoundedRect(ll + 2, lt + 2, lw - 4, lh - 4, 7);
     g.lineStyle(1, 0xffe6a8, 0.24).lineBetween(ll + 12, lt + 3.5, ll + lw - 12, lt + 3.5);
-  }
-
-  const retPanel = scene.root?.getByName('combat-return-choice-panel') as Phaser.GameObjects.Rectangle | null;
-  if (retPanel?.visible && scene.returnChoice) {
-    g.lineStyle(1.5, 0xffe1a3, 0.55).strokeRect(retPanel.x - 522, retPanel.y - 292, 1044, 584);
-    for (let i = 0; i < 5; i += 1) {
-      const my = retPanel.y + 180 - ((t * 0.045 + i * 74) % 340);
-      g.fillStyle(i % 2 ? 0xffe1a3 : 0x8df4ff, 0.34 * flashScale).fillCircle(retPanel.x + 480 - i * 24, my, 2.2);
-    }
   }
 
   // #5: Roost End-Turn button risk-to-safe seal & no-playable-cards pulse.

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('phaser', () => ({
   default: { Math: { Clamp: (v: number, min: number, max: number) => Math.min(max, Math.max(min, v)) } },
 }));
@@ -10,16 +10,64 @@ import {
   consumeTemperedOrCanteenSupply,
   formatWaymarkStatsSummary,
   getMvpWaymarkForRun,
+  getRelicMasteryStore,
   isSupplyPrimedInContext,
   isSupplyTempered,
   isWaymarkGilded,
   makeRelicRunKey,
+  playRelicFamilyStinger,
   prepareSupplyUsePlan,
+  recordSupplyUsedGlobal,
   recordWaymarkActivation,
+  recordWaymarkPicked,
   temperPackedSupplies,
   waymarkSalvageScrap,
 } from './relic-supply-impact';
 import { alphaRouteMarkLibrary, alphaSupplyLibrary } from './runtime-data';
+import { setMemoryStorageSession } from './safe-storage';
+
+describe('relic records and storage sessions', () => {
+  const disk = (from: Array<[string, string]> = []) => {
+    const entries = new Map(from);
+    return { entries, getItem: (key: string) => entries.get(key) ?? null,
+      setItem: (key: string, value: string) => { entries.set(key, value); }, removeItem: (key: string) => { entries.delete(key); } };
+  };
+  afterEach(() => { setMemoryStorageSession(undefined); vi.unstubAllGlobals(); });
+
+  it('keeps Waymarks and Supplies from a practice flight out of the saved record', () => {
+    const real = disk(), runKey = makeRelicRunKey(1700000009, 'practice-seed');
+    setMemoryStorageSession(real);
+    recordWaymarkPicked('quiet_landing');
+    recordWaymarkActivation(runKey, 'quiet_landing', ['gainCover(4)']);
+    const saved = [...real.entries];
+
+    setMemoryStorageSession(disk(saved));
+    recordWaymarkPicked('quiet_landing');
+    recordSupplyUsedGlobal('seed_packet');
+    for (let i = 0; i < GILD_TRIGGER_THRESHOLD; i += 1) recordWaymarkActivation(runKey, 'quiet_landing', ['gainCover(4)']);
+    expect(getRelicMasteryStore().waymarksPicked.quiet_landing).toBe(2);
+    expect(isWaymarkGilded(runKey, 'quiet_landing')).toBe(true);
+
+    setMemoryStorageSession(real);
+    expect([...real.entries]).toEqual(saved);
+    expect(isWaymarkGilded(runKey, 'quiet_landing')).toBe(false);
+    // The next real save must not carry the practice counts with it either.
+    recordWaymarkPicked('quiet_landing');
+    expect(JSON.parse(real.entries.get('birdsquad.relicMastery')!)).toMatchObject({ waymarksPicked: { quiet_landing: 2 }, suppliesUsed: {} });
+  });
+
+  it('plays no Waymark chime while the game is muted', () => {
+    const real = disk([['birdsquad.audioMuted', '1']]);
+    setMemoryStorageSession(real);
+    const context = vi.fn(function (this: { state: string }) { this.state = 'suspended'; });
+    vi.stubGlobal('window', { AudioContext: context });
+    playRelicFamilyStinger('safety');
+    expect(context).not.toHaveBeenCalled();
+    real.setItem('birdsquad.audioMuted', '0');
+    playRelicFamilyStinger('safety');
+    expect(context).toHaveBeenCalledTimes(1);
+  });
+});
 
 describe('relic-supply-impact engine', () => {
   it('tracks Waymark run contributions, formats summaries, and auto-gilds at threshold', () => {

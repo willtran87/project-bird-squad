@@ -117,15 +117,15 @@ export function installFlyway(raw: FlywaySceneHost) {
     if (menu) {
       launch.style.width = `${Math.round(192 * sx)}px`;
       launch.style.height = `${Math.max(44, Math.round(54 * sy))}px`;
-      launch.style.fontSize = `${Math.max(15, Math.round(20 * sy * 10) / 10)}px`;
+      launch.style.fontSize = `${Math.max(15, Math.round(21 * sy * 10) / 10)}px`;
     } else if (battle) {
       launch.style.width = `${Math.round((outcome ? 168 : 138) * sx)}px`;
       launch.style.height = `${Math.max(44, Math.floor((outcome ? 48 : 50) * sy))}px`;
-      launch.style.fontSize = `${Math.max(12, Math.round(15 * sy * 10) / 10)}px`;
+      launch.style.fontSize = `${Math.max(14, Math.round(18 * sy * 10) / 10)}px`;
     } else {
       launch.style.width = `${Math.round(148 * sx)}px`;
       launch.style.height = `${Math.max(44, Math.round(48 * sy))}px`;
-      launch.style.fontSize = `${Math.max(13, Math.round(16 * sy * 10) / 10)}px`;
+      launch.style.fontSize = `${Math.max(14, Math.round(19 * sy * 10) / 10)}px`;
     }
     const key = shortcutCode() === 'KeyJ' ? 'J' : 'F8';
     const shortcut = ` · ${key}`;
