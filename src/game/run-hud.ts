@@ -340,7 +340,8 @@ function renderHudMetricChip(
   const icon = iconId && addUiIconImage(scene, iconId, left + 23, cy, 18);
   if (icon) addUi(addTo, icon.setAlpha(secondary ? 0.88 : 0.98));
   const textLeft = left + (iconId && scene.textures.exists(uiIconAssets[iconId].key) ? 42 : 12);
-  addUi(addTo, scene.add.text(textLeft, cy - 23, label, {
+  // 36px above the value: some systems draw this font a pixel taller, and the two must not touch.
+  addUi(addTo, scene.add.text(textLeft, cy - 25, label, {
     fontFamily: UI_FONT, fontSize: '19px', color: secondary ? '#a4bac8' : '#bcd0dc', resolution: 2
   }).setName(`hud-label-${label}`));
   addUi(addTo, scene.add.text(textLeft, cy + 11, value, {

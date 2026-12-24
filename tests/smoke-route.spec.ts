@@ -3469,12 +3469,19 @@ test('promoted reserve enemies can surface in generated route encounters', async
       rewardEvents: [],
     });
 
-    for (const group of promotedByMap) {
-      for (let i = 0; i < 160 && group.ids.some((id) => !seen.has(id)); i += 1) {
-        await window.__birdSquadStartScene!('RouteScene', { runState: mkRunState(`promoted-enemy-${group.mapIndex}-${i}`, group.mapIndex) });
-        g.scene.stop('MenuScene');
-        await wait(5);
-        for (const node of window.__birdSquadCurrentMap!().nodes) {
+    // Drawing every map takes over a minute on a slow machine. Start one real map per
+    // district to prove it matches the generator, then ask the generator for the rest.
+    const [blueprints, generateRouteMap, hashSeed] = window.__routeAudit!;
+    const payloads = (map: { nodes: readonly { id: string; type: string; payloadId: string }[] }) => map.nodes.map((node) => `${node.id}:${node.type}:${node.payloadId}`);
+    const mismatched: number[] = [];
+    for (const { mapIndex, ids } of promotedByMap) {
+      const generated = (i: number) => generateRouteMap(blueprints[mapIndex], hashSeed(`promoted-enemy-${mapIndex}-${i}`, mapIndex));
+      await window.__birdSquadStartScene!('RouteScene', { runState: mkRunState(`promoted-enemy-${mapIndex}-0`, mapIndex) });
+      g.scene.stop('MenuScene');
+      await wait(5);
+      if (payloads(window.__birdSquadCurrentMap!()).join() !== payloads(generated(0)).join()) mismatched.push(mapIndex);
+      for (let i = 0; i < 160 && ids.some((id) => !seen.has(id)); i += 1) {
+        for (const node of generated(i).nodes) {
           if (node.type === 'street' || node.type === 'rival') seen.add(node.payloadId);
         }
       }
@@ -3482,10 +3489,12 @@ test('promoted reserve enemies can surface in generated route encounters', async
 
     const expected = promotedByMap.flatMap((group) => group.ids);
     return {
+      mismatched,
       seen: expected.filter((id) => seen.has(id)),
       missing: expected.filter((id) => !seen.has(id)),
     };
   });
+  expect(r.mismatched).toEqual([]);
   expect(r.missing).toEqual([]);
   expect(r.seen.length).toBe(31);
 });

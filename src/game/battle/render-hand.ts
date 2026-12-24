@@ -199,6 +199,18 @@ export const HAND_RULE_PANEL_HEIGHT = 110;
 export const HAND_ART_WINDOW = 90;
 export const HAND_COMPACT_ART_WINDOW = 54;
 const HAND_RULE_TOP_PAD = 5;
+/** One line of a 21px card name. */
+const CARD_TITLE_LINE = 24;
+
+/**
+ * The rules' height as drawn at normal density. A double-density screen can measure
+ * every line a pixel taller; judged by that, a full card would drop a text size there
+ * and lay out differently from the same card elsewhere.
+ */
+function handRuleHeight(label: Phaser.GameObjects.Text, size: number) {
+  const lines = label.getWrappedText().length;
+  return Math.min(label.height, lines * Math.round(size * 1.1) + (lines - 1) * label.lineSpacing);
+}
 
 /** Choose phrasing, type size and panel height so the face shows every
  * effect: full wording, then the compact dialect at shrinking sizes, then
@@ -210,7 +222,7 @@ export function fitHandFaceRules(label: Phaser.GameObjects.Text, readable: strin
     label.setFontSize(size).setText(text);
     // At roomy sizes, also refuse a stranded one-word line ("Gain" / "1 Resonance.").
     const stranded = tidy && label.getWrappedText().some(line => /^\S+$/.test(line.trim()));
-    return !stranded && label.height <= panel - HAND_RULE_TOP_PAD - 2;
+    return !stranded && handRuleHeight(label, size) <= panel - HAND_RULE_TOP_PAD - 2;
   };
   const heights = [...new Set(panelHeights)].sort((a, z) => a - z);
   const candidates: Array<[number, number, string, string]> = [[21, heights[0], full, 'full']];
@@ -421,7 +433,8 @@ function renderCard(
     wordWrap: { width: cardWidth - 48, useAdvancedWrap: true }, maxLines: 2, resolution: 2,
   }).setName('combat-card-title');
   fitCardText(title, card.name, 2);
-  const bannerHeight = Math.max(38, Math.ceil(title.height) + 8);
+  // A fixed line height, for the same reason as handRuleHeight: the banner decides how much room the rules get.
+  const bannerHeight = Math.max(38, Math.min(2, title.getWrappedText().length) * CARD_TITLE_LINE + 8);
   target.add(scene.add.rectangle(centerX, top + CARD_ART_INSET + bannerHeight / 2, cardWidth - CARD_ART_INSET * 2, bannerHeight, 0x081624, 0.94)
     .setName('combat-card-title-panel'));
   target.add(scene.add.rectangle(centerX, top + CARD_ART_INSET + bannerHeight, cardWidth - CARD_ART_INSET * 2, 2, card.accent, card.canPay ? 0.9 : 0.4)
