@@ -1,12 +1,15 @@
 name: Deploy GitHub Pages
 
-# Pull requests: the gate (Chromium, including the release smoke set) and the
-#   Pages build check, about 10-12 min.
+# Every run: the Pages build check (unit tests, validators, size budgets), at once.
+# Pull requests: the gate (Chromium, including the release smoke set).
 # Pushes to main: the full Chromium regression, the campaign journeys, and the
 #   Firefox and WebKit release smoke; Pages deploys only when all of it passes.
-# Nightly, manual runs and PRs labelled `full-ci`: everything above plus the
-#   long live-control reference flights.
+# Nightly, manual runs and PRs labelled `full-ci`: the same as main plus the
+#   long live-control reference flights. The gate is left out there: every gate
+#   test is already in the regression or the campaigns.
 # The game is built once per run and every test job serves that build.
+# tools/ci-tests.mjs splits each suite by how long its tests take. GitHub runs
+# 20 jobs at a time, so a full run is sized to 19 test jobs plus the build check.
 on:
   pull_request:
     branches:
@@ -55,9 +58,9 @@ jobs:
           retention-days: 1
 
   gate:
-    name: Gate (${{ matrix.shard }}/4)
+    name: Gate (${{ matrix.shard }}/10)
     needs: prepare
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'full-ci')
     runs-on: ubuntu-24.04
     container:
       image: mcr.microsoft.com/playwright:v1.60.0-noble@sha256:9bd26ad900bb5e0f4dee75839e957a89ae89c2b7ab1e76050e559790e946b948
@@ -66,7 +69,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -75,10 +78,9 @@ jobs:
         with:
           browser: chromium
       - name: Gate
-        run: npx playwright test --config=playwright.gate.config.ts --workers=2 --timeout=90000 --shard=${{ matrix.shard }}/4 --reporter=list,json
+        run: node tools/ci-tests.mjs run gate ${{ matrix.shard }}/10
         env:
           BIRD_SQUAD_REUSE_BUILD: '1'
-          BIRD_SQUAD_GATE_BROWSER_SMOKE: '1'
           PLAYWRIGHT_JSON_OUTPUT_NAME: .artifacts/gate-results.json
       - name: Retain evidence
         if: always()
@@ -90,10 +92,8 @@ jobs:
             test-results
           retention-days: 14
 
-  # The regression's heavy UI specs time out at two workers per job under
-  # software GL, so it keeps one worker across 16 shards.
   regression:
-    name: Production regression (${{ matrix.shard }}/16)
+    name: Production regression (${{ matrix.shard }}/10)
     needs: prepare
     if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-ci')
     runs-on: ubuntu-24.04
@@ -104,7 +104,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -113,7 +113,7 @@ jobs:
         with:
           browser: chromium
       - name: Production regression
-        run: npx playwright test --fully-parallel --workers=1 --timeout=90000 --grep-invert="reference flight|seeded run progression|strategy audit:|starter combat control journey:" --shard=${{ matrix.shard }}/16 --reporter=list,json
+        run: node tools/ci-tests.mjs run regression ${{ matrix.shard }}/10
         env:
           BIRD_SQUAD_REUSE_BUILD: '1'
           PLAYWRIGHT_JSON_OUTPUT_NAME: .artifacts/release-results.json
@@ -128,7 +128,7 @@ jobs:
           retention-days: 14
 
   campaigns:
-    name: Campaign progression (${{ matrix.shard }}/3)
+    name: Campaign progression (${{ matrix.shard }}/4)
     needs: prepare
     if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-ci')
     runs-on: ubuntu-24.04
@@ -139,7 +139,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -148,7 +148,7 @@ jobs:
         with:
           browser: chromium
       - name: Campaign progression
-        run: npx playwright test --fully-parallel --workers=2 --grep="seeded run progression|strategy audit:|starter combat control journey:" --shard=${{ matrix.shard }}/3 --reporter=list,json
+        run: node tools/ci-tests.mjs run campaigns ${{ matrix.shard }}/4
         env:
           BIRD_SQUAD_REUSE_BUILD: '1'
           PLAYWRIGHT_JSON_OUTPUT_NAME: .artifacts/campaign-results.json
@@ -163,9 +163,9 @@ jobs:
           retention-days: 14
 
   journeys:
-    name: Live-control journey (${{ matrix.shard }}/2)
+    name: Live-control journey (${{ matrix.shard }}/1)
     needs: prepare
-    # The long reference flights (up to ~17 min each) run nightly, on manual
+    # The long reference flights (10-12 min each) run nightly, on manual
     # runs and on PRs labelled full-ci, not on every push to main.
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'full-ci')
     runs-on: ubuntu-24.04
@@ -176,7 +176,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -185,7 +185,7 @@ jobs:
         with:
           browser: chromium
       - name: Live-control journey
-        run: npx playwright test --fully-parallel --workers=2 --grep="reference flight" --shard=${{ matrix.shard }}/2 --reporter=list,json
+        run: node tools/ci-tests.mjs run journeys ${{ matrix.shard }}/1
         env:
           BIRD_SQUAD_REUSE_BUILD: '1'
           PLAYWRIGHT_JSON_OUTPUT_NAME: .artifacts/reference-results.json
@@ -213,11 +213,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { browser: firefox, shard: 1, shards: 1, workers: 2 }
-          # WebKit under software rendering is too slow for two workers a job.
-          - { browser: webkit, shard: 1, shards: 3, workers: 1 }
-          - { browser: webkit, shard: 2, shards: 3, workers: 1 }
-          - { browser: webkit, shard: 3, shards: 3, workers: 1 }
+          - { browser: firefox, shard: 1, shards: 1 }
+          - { browser: webkit, shard: 1, shards: 3 }
+          - { browser: webkit, shard: 2, shards: 3 }
+          - { browser: webkit, shard: 3, shards: 3 }
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -226,7 +225,7 @@ jobs:
         with:
           browser: ${{ matrix.browser }}
       - name: Browser qualification
-        run: node tools/run-cross-browser-smoke.mjs --project=${{ matrix.browser }} --workers=${{ matrix.workers }} --timeout=90000 --shard=${{ matrix.shard }}/${{ matrix.shards }} --reporter=list,json
+        run: node tools/ci-tests.mjs run ${{ matrix.browser }} ${{ matrix.shard }}/${{ matrix.shards }}
         env:
           BIRD_SQUAD_REUSE_BUILD: '1'
           PLAYWRIGHT_JSON_OUTPUT_NAME: .artifacts/browser-results.json
@@ -240,13 +239,8 @@ jobs:
             test-results
           retention-days: 14
 
+  # Runs beside the tests, so a size budget or validator failure shows in minutes.
   build:
-    needs: [prepare, gate, regression, campaigns, journeys, browsers]
-    if: >-
-      always() && !cancelled()
-      && needs.prepare.result == 'success'
-      && !contains(needs.*.result, 'failure')
-      && (github.event_name == 'pull_request' || (needs.regression.result == 'success' && needs.campaigns.result == 'success' && needs.browsers.result == 'success'))
     runs-on: ubuntu-24.04
     container:
       image: mcr.microsoft.com/playwright:v1.60.0-noble@sha256:9bd26ad900bb5e0f4dee75839e957a89ae89c2b7ab1e76050e559790e946b948
@@ -279,6 +273,7 @@ jobs:
           npm run validate:enemy-variety-contracts
           npm run validate:minor-overlays
           npm run validate:release-evidence
+          npm run validate:ci-tests
 
       - name: Build Pages artifact
         run: npm run build -- --base=/project-bird-squad/
@@ -315,9 +310,9 @@ jobs:
           path: .artifacts/build
 
   deploy:
-    # always() is needed: without a status check GitHub skips this job whenever
-    # any upstream job was skipped, and the PR-only gate always is on main.
-    if: always() && needs.build.result == 'success' && github.ref == 'refs/heads/main' && github.event_name == 'push'
+    # Every suite that runs on main must pass first.
+    needs: [build, regression, campaigns, browsers]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     permissions:
       pages: write
       id-token: write
@@ -325,7 +320,6 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-24.04
-    needs: build
     steps:
       - name: Deploy to GitHub Pages
         id: deployment

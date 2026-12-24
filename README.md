@@ -96,14 +96,22 @@ Each run builds first. Set `BIRD_SQUAD_REUSE_BUILD=1` to serve the existing
 `BIRD_SQUAD_WORKERS=<n>` to change the default of 3 workers. Files are split
 across workers, so tests must not depend on each other's state.
 
-In CI the game is built once per run and every test job serves that build,
-with two workers per job:
+In CI the game is built once per run and every test job serves that build. The
+Pages build check (unit tests, validators and size budgets) runs beside the
+tests, so those failures show within minutes:
 
-| When | What runs |
+| When | What else runs |
 | --- | --- |
-| Pull request | The gate (4 shards), including the release smoke set in Chromium, and the Pages build check: about 10-12 min |
-| Push to `main` | The full Chromium regression (16 single-worker shards), campaign journeys (3), and the release smoke set in Firefox and WebKit; GitHub Pages deploys only when all of it passes |
-| Nightly, manual runs, PRs labelled `full-ci` | Everything above plus the long live-control reference flights |
+| Pull request | The gate, including the release smoke set in Chromium (10 jobs) |
+| Push to `main` | The full Chromium regression (10 jobs), campaign journeys (4), and the release smoke set in Firefox (1) and WebKit (3); GitHub Pages deploys only when all of it passes |
+| Nightly, manual runs, PRs labelled `full-ci` | The same as `main` plus the long live-control reference flights (1). The gate is left out because the regression and campaigns already contain every gate test |
+
+`tools/ci-tests.mjs` gives each job an equal share of test time, using the
+durations in `tools/ci-test-times.json`, and fails a job if any of its tests has
+no result. A test without a recorded time still runs. When jobs drift apart,
+refresh the times from a finished `full-ci` or gate run:
+`node tools/ci-tests.mjs times <run id>`. GitHub runs 20 jobs at once, so adding
+jobs beyond that makes a run slower.
 
 The release smoke set lives in `tools/browser-smoke-set.mjs`;
 `npm run test:cross-browser` runs it locally in every browser.

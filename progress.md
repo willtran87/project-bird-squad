@@ -25,6 +25,9 @@ Original prompt: make it happen, can you wire the found artifacts in an appropri
 - With a controller or keyboard, a finished flight now opens on Replay. The focus
   used to stay on the last card's hand position, so confirming could trigger
   Practice, Main Menu or Copy instead.
+- CI jobs are split by measured test time (`tools/ci-tests.mjs`), the gate no
+  longer repeats tests on `full-ci` runs, and the Pages build check runs beside
+  the tests instead of after them.
 - Firefox hung on GitHub because it has no WebGL there. The canvas renderer throws
   on a negative arc radius, which ends the game loop; the Cover dome drew one if
   the clock paused as it opened. `tests/canvas-renderer.spec.ts` covers a fight

@@ -3,7 +3,7 @@ import base from './playwright.config';
 import pkg from './package.json' with { type: 'json' };
 import { browserSmokeGlobs, browserSmokeGrep } from './tools/browser-smoke-set.mjs';
 
-// Fast gate (about 15 min at 3 workers): the ordered-sequence smoke set plus
+// Fast gate (about 15 min at 3 workers; CI splits it over 10 jobs): the ordered-sequence smoke set plus
 // the feature and save/resume specs and the 1000x560 geometry sweep most
 // likely to catch a regression. Run the full suite (test:e2e) nightly or
 // before a release.
