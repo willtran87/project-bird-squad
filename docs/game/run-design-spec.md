@@ -588,7 +588,7 @@ At the route journal, choose one keepsake Waymark for the flight:
 - **Woven Roost:** carry up to 8 Cover between turns; each Cover gain loses 2.
 - **Storm Pin:** entering Molt grants 1 Wingbeat; leaving it causes two turns of
   Open Sky.
-- **Light Travel:** attacks gain 2 damage for a turn begun with at most four
+- **Light Travel:** attacks gain 2 damage for a turn begun with at most five
   cards; draw one fewer card at turn start.
 
 These three strategic keepsakes use a separate single-choice slot, alongside

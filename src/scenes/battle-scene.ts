@@ -4,7 +4,7 @@ import { type CardContribution, type ContributionKey, recordContribution } from 
 import Phaser from 'phaser';
 import { loadFlyway } from '../game/flyway-loader';
 import { persistFlywayEnding } from '../game/flyway-storage';
-import { newFlywayState, newFlightCombat, normalizeFlyway, flywayCoverGain, rivalChapter, playCombination, bossDisruption, chargeCall, type PreenBranch } from '../game/flyway-rules';
+import { LIGHT_TRAVEL_MAX_HAND, newFlywayState, newFlightCombat, normalizeFlyway, flywayCoverGain, rivalChapter, playCombination, bossDisruption, chargeCall, type PreenBranch } from '../game/flyway-rules';
 import { consumeSaveRecoveryGamepad, showSaveRecovery } from '../game/save-recovery-dialog';
 import { type RewardCheckpoint, cloneRewardCheckpoint } from '../game/reward-checkpoint';
 import { observeChoiceInput, bindChoiceHint } from '../game/choice-input-hints';
@@ -7245,7 +7245,7 @@ private playBattleIntro(onComplete?: () => void) {
 
   private drawToHandSize() {
     this.drawCards(Math.max(0, this.handTargetSize() - this.hand.length));
-    this.flightCombat.lightTravelReady = this.hand.length <= 4;
+    this.flightCombat.lightTravelReady = this.hand.length <= LIGHT_TRAVEL_MAX_HAND;
     this.nextTurnDrawBonus = 0;
   }
 
