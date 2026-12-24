@@ -2989,13 +2989,15 @@ test('boss prep footer fits every district boss name and complete pressure set',
       route.renderAll();
       const bossNode = window.__birdSquadCurrentMap!().nodes.find((node: any) => node.id === window.__birdSquadCurrentMap!().bossNodeId);
       const bossPosition = route.nodePosition(bossNode);
-      const tooltip: any = route.showNodeTooltip(bossNode, bossPosition.x, bossPosition.y - 78);
+      let tooltip: any = route.showNodeTooltip(bossNode, bossPosition.x, bossPosition.y - 78);
       // Observe the current district after the live-region poll/direct-speech hold.
       const expectedAnnouncement = `Boss prep for ${route.children.getByName('boss-prep-name').text}`;
       for (let attempt = 0; attempt < 100; attempt += 1) {
         if (document.getElementById('game-status')?.textContent?.includes(expectedAnnouncement)) break;
         await wait(50);
       }
+      // A redraw while waiting (late art, a finished load) takes the tooltip with it.
+      if (!tooltip.active) tooltip = route.showNodeTooltip(bossNode, bossPosition.x, bossPosition.y - 78);
       const name: any = route.children.getByName('boss-prep-name');
       const pressure: any = route.children.getByName('boss-prep-pressure');
       const backplate: any = route.children.getByName('boss-prep-dossier-backplate');

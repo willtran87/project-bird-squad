@@ -1550,6 +1550,7 @@ test('new supplies and build-around Waymarks execute their scaling hooks', async
     s.spark = 0;
     enemy.hp = 20;
     s.pendingNestCoverBonus = 0;
+    s.flock.flow = 0; // The Molt set's Flow would complete a Surge and add 2 to this damage.
     s.checkSuitPlayedMarks('plumes');
     s.checkSuitPlayedMarks('quills');
     s.checkSuitPlayedMarks('nests');
@@ -1604,7 +1605,7 @@ test('new supplies and build-around Waymarks execute their scaling hooks', async
   expect(r.afterBell.hand).toBeGreaterThanOrEqual(r.handBeforeBell + 1);
   expect(r.afterBell.repeats).toBe(1);
   expect(r.afterMoltMarks.hand).toBeGreaterThanOrEqual(r.handBeforeMolt + 1);
-  expect(r.afterMoltMarks.block).toBe(6);
+  expect(r.afterMoltMarks.block).toBe(9); // Eave Bloom 6, plus 3 for owning two Molt Waymarks
   expect(r.afterSuitMarks.spark).toBe(1);
   expect(r.afterSuitMarks.hp).toBe(18);
   expect(r.afterSuitMarks.pendingNest).toBe(4);
