@@ -2925,7 +2925,7 @@ test('route map exposes boss prep readiness before the final crossing', async ({
   expect(new Set(r.usefulNodes).size).toBe(r.usefulNodes.length);
   expect(r.visiblePressure).toBe('Phase II at 50% · Review before crossing');
   expect(r.openTarget).toBe(58);
-  expect(r.dossierBounds).toEqual({ left: 92, top: 642, right: 880, bottom: 700 });
+  expect(r.dossierBounds).toEqual({ left: 232, top: 642, right: 880, bottom: 700 });
   expect(r.hasBossPrepState).toBe(true);
   expect(r.flourishLoaded).toBe(true);
   expect(r.bossPrepDossier.loaded).toBe(true);

@@ -179,7 +179,7 @@ test('Boss preparation keeps save failure recovery separate from its name and op
     const r = (window as any).__birdSquadGame.scene.getScene('RouteScene');
     return { outcome: r.routeCheckpointState.outcome, nameX: r.children.getByName('boss-prep-name').x,
       feedback: !!r.children.getByName('route-checkpoint-feedback') };
-  })).toEqual({ outcome: 'saved', nameX: 110, feedback: false });
+  })).toEqual({ outcome: 'saved', nameX: 250, feedback: false });
 });
 
 test('Boss preparation recommends only future reachable stops, not abandoned branches', async ({ page }) => {

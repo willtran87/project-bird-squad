@@ -115,9 +115,9 @@ export function renderOutcomeScene(raw: BattleScene) {
     const crestKey = uiIconAssets['run-outcome-crest'].key;
     let crestImg: Phaser.GameObjects.Image | undefined;
     if (scene.textures.exists(crestKey)) {
-      const halo = scene.add.circle(panelLeft + 126, 342, 74, win ? 0xffd27a : 0xff7a6e, win ? 0.16 : 0.1)
+      const halo = scene.add.circle(panelLeft + 147, 342, 74, win ? 0xffd27a : 0xff7a6e, win ? 0.16 : 0.1)
         .setBlendMode(Phaser.BlendModes.ADD).setName('run-outcome-crest-halo');
-      crestImg = scene.add.image(panelLeft + 126, 342, crestKey)
+      crestImg = scene.add.image(panelLeft + 147, 342, crestKey)
         .setDisplaySize(144, 144)
         .setAlpha(win ? 0.98 : 0.78);
       if (!win) crestImg.setTint(0xffb2a4);
@@ -125,7 +125,8 @@ export function renderOutcomeScene(raw: BattleScene) {
     }
 
     scene.bossDossierModule?.renderOutcomeFlightSummary(scene, scene.root, {
-      x: panelLeft + 126,
+      // Centred over Replay Flight, so Copy Flight Link shares its edges.
+      x: panelLeft + 147,
       win,
       review: defeatReview,
       seed: activeSeed,

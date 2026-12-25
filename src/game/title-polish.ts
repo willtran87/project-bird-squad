@@ -151,20 +151,14 @@ export function dressScenePolish(scene: Phaser.Scene) {
       const visitSys = (obj: Phaser.GameObjects.GameObject, depth: number) => {
         if (!obj.active) return;
         const nm = obj.name;
-        if (nm === 'pause-actions' && (obj as Phaser.GameObjects.Rectangle).visible) {
-          const dIdx = (scene as unknown as { runState?: { mapIndex?: number } }).runState?.mapIndex ?? 0;
-          const dc = ([0x8abed8, 0xf0b865, 0x8df4ff, 0xffe094] as const)[dIdx] ?? 0xd8bc77;
-          armLayer.fillStyle(dc, 0.72).fillRect(450, 92, 380, 2);
-          armLayer.fillStyle(dc, 0.92).fillTriangle(640, 86, 647, 93, 640, 100).fillTriangle(640, 86, 633, 93, 640, 100);
-          armLayer.lineStyle(1.4, 0xffe1a3, 0.24 + 0.22 * pulse).strokeRoundedRect(488, 414, 304, 48, 7);
-        } else if (nm.startsWith('system-settings-') && nm.endsWith('-slider-hit')) {
+        if (nm.startsWith('system-settings-') && nm.endsWith('-slider-hit')) {
           const sRect = obj as Phaser.GameObjects.Rectangle;
           if (!sRect.visible) return;
           const b = sRect.getBounds(), tx = b.centerX - 94, ty = b.centerY;
           armLayer.lineStyle(1.2, 0x9ec0d1, 0.45);
           for (const f of [0.25, 0.5, 0.75]) armLayer.lineBetween(tx + 176 * f, ty + 6, tx + 176 * f, ty + 11);
           if (ptr && b.contains(ptr.worldX, ptr.worldY)) {
-            armLayer.lineStyle(1.6, 0x8df4ff, 0.45 + 0.3 * pulse).strokeRoundedRect(b.left + 8, ty - 16, b.width - 16, 32, 8);
+            armLayer.lineStyle(1.6, 0x8df4ff, 0.45 + 0.3 * pulse).strokeRoundedRect(tx - 14, ty - 16, 204, 32, 8);
           }
         } else if (nm.startsWith('system-controls-binding-') && nm.endsWith('-hit')) {
           const kRect = obj as Phaser.GameObjects.Rectangle;
@@ -1021,13 +1015,13 @@ export function dressTitlePolish(scene: MenuScene) {
       ornament.lineStyle(1.4, 0xd8bc77, 0.56).strokeRoundedRect(46, 92, 1188, 608, 14);
       drawBrackets(ornament, 54, 100, 1172, 592, 16, 0xffe1a3, 0.76);
       drawDiamond(ornament, 640, 92, 5.5, 5.5, 0xffe1a3, 0.92);
-      drawDiamond(ornament, 640, 149, 5, 5, 0xd8bc77, 0.85);
+      drawDiamond(ornament, 640, 146, 5, 5, 0xd8bc77, 0.85);
       drawDiamond(ornament, 640, 600, 5, 5, 0xd8bc77, 0.85);
-      ornament.fillStyle(0xd8bc77, 0.78).fillRect(88, 434, 524, 2.5);
-      ornament.lineStyle(1.3, 0xc9b079, 0.56).strokeRoundedRect(80, 432, 540, 128, 8);
-      drawBrackets(ornament, 84, 436, 532, 120, 9, 0xd8bc77, 0.72);
+      ornament.fillStyle(0xd8bc77, 0.78).fillRect(88, 438, 524, 2.5);
+      ornament.lineStyle(1.3, 0xc9b079, 0.56).strokeRoundedRect(80, 436, 540, 124, 8);
+      drawBrackets(ornament, 84, 440, 532, 116, 9, 0xd8bc77, 0.72);
       // Engraved Ascension compass arc & tier gems
-      ornament.lineStyle(1.1, 0xd8bc77, 0.34).beginPath().arc(350, 514, 72, Math.PI * 1.15, Math.PI * 1.85, false).strokePath();
+      ornament.lineStyle(1.1, 0xd8bc77, 0.34).beginPath().arc(350, 532, 86, Math.PI * 1.17, Math.PI * 1.83, false).strokePath();
       for (let t = 0; t <= 5; t += 1) {
         const active = t <= scene.selectedDifficulty;
         drawDiamond(ornament, 350 + (t - 2.5) * 16, 499, active ? 4.6 : 3.2, active ? 4.6 : 3.2, active ? 0xffe29a : 0x5d7e92, active ? 0.95 : 0.38);
@@ -1055,7 +1049,7 @@ export function dressTitlePolish(scene: MenuScene) {
         const c = LEADER_RAILS[idx] ?? 0xf2c97d, sel = p.id === scene.selectedLeaderId;
         const l = p.rect.x - p.rect.width / 2, t = p.rect.y - p.rect.height / 2, w = p.rect.width, h = p.rect.height;
         // Arched tarot portrait niche & suit halo behind the Leader portrait
-        const archX = p.rect.x - 72, archY = 272;
+        const archX = p.rect.x - 72, archY = 268;
         homeUnderlay.fillStyle(c, p.unlocked ? (sel ? 0.18 : 0.1) : 0.04).fillCircle(archX, archY, 32);
         ornament.lineStyle(1.1, c, p.unlocked ? (sel ? 0.72 : 0.42) : 0.18)
           .beginPath().arc(archX, archY - 8, 28, Math.PI, 0, false).strokePath();

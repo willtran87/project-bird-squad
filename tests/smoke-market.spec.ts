@@ -140,7 +140,7 @@ test('Market card detail keeps live deck-fit guidance in the focused dossier', a
     await expect.poll(() => page.locator('#game-status').textContent()).toContain(observation);
   }
   expect(result.panel.left).toBe(84);
-  expect(result.panel.top).toBe(118);
+  expect(result.panel.top).toBe(87);
   expect(result.panel.bottom).toBeLessThan(657);
   expect(result.badgeCost).toBe(result.cardCost);
   expect(result.persistentShelfReads).toBe(0);
@@ -529,7 +529,7 @@ test('market purchases require intentional input and block route commitment acro
   });
   const browsingHelp = await marketInputHelp();
   expect(browsingHelp).toHaveLength(2);
-  expect(browsingHelp.find((item: any) => item.type === 'Rectangle')).toMatchObject({ width: 1120, height: 64 });
+  expect(browsingHelp.find((item: any) => item.type === 'Rectangle')).toMatchObject({ width: 1116, height: 70 });
   expect(browsingHelp.find((item: any) => item.type === 'Text')).toMatchObject({
     text: expect.stringMatching(/^\d+ Scrap · Have 999 · After purchase \d+$/),
     fontSize: 19,
@@ -719,7 +719,7 @@ test('market purchases require intentional input and block route commitment acro
   expect(armedDecision.commands).not.toContain('Close');
   const confirmationHelp = await marketInputHelp();
   expect(confirmationHelp).toHaveLength(2);
-  expect(confirmationHelp.find((item: any) => item.type === 'Rectangle')).toMatchObject({ width: 1120, height: 64 });
+  expect(confirmationHelp.find((item: any) => item.type === 'Rectangle')).toMatchObject({ width: 1116, height: 70 });
   expect(confirmationHelp.find((item: any) => item.type === 'Text')).toEqual(expect.objectContaining({
     text: expect.stringMatching(/^\d+ Scrap · Have \d+ · After purchase \d+$/),
     fontSize: 19,
@@ -1327,8 +1327,8 @@ test('market shelves stock multiple finite offers and paid refreshes', async ({ 
   expect(result.soldSlatFramesAfterBuy).toEqual(expect.arrayContaining([
     expect.objectContaining({
       name: 'market-sold-slat-frame',
-      width: 194,
-      height: 58,
+      width: 180,
+      height: 54,
       angle: -16,
       visible: true
     })

@@ -392,7 +392,8 @@ test('settings overlay opens from menu and paused run surfaces', async ({ page }
     const menuTextPaceAfterFast = JSON.parse(window.render_game_to_text!()).textPacing;
     const menuMusicHit = findSliderHit(menu.children.list, 'music');
     if (!menuMusicHit) throw new Error('Missing menu Music slider hit target');
-    menuMusicHit.emit('pointerdown', { x: menuMusicHit.x - 50, y: menuMusicHit.y, isDown: true });
+    // The track is centred 24 units right of each touch area, which stops short of the percentage.
+    menuMusicHit.emit('pointerdown', { x: menuMusicHit.x - 20, y: menuMusicHit.y, isDown: true });
     await wait(80);
     const menuAudioAfterMusic = JSON.parse(window.render_game_to_text!()).audio;
     let menuSfxHit = findSliderHit(menu.children.list, 'sfx');
@@ -401,7 +402,7 @@ test('settings overlay opens from menu and paused run surfaces', async ({ page }
       menuSfxHit = findSliderHit(menu.children.list, 'sfx');
     }
     if (!menuSfxHit) throw new Error('Missing menu SFX slider hit target');
-    menuSfxHit.emit('pointerdown', { x: menuSfxHit.x + 20, y: menuSfxHit.y, isDown: true });
+    menuSfxHit.emit('pointerdown', { x: menuSfxHit.x + 50, y: menuSfxHit.y, isDown: true });
     await wait(80);
     const menuAudioAfterSfx = JSON.parse(window.render_game_to_text!()).audio;
     let menuVoicesHit = findSliderHit(menu.children.list, 'voices');
@@ -410,7 +411,7 @@ test('settings overlay opens from menu and paused run surfaces', async ({ page }
       menuVoicesHit = findSliderHit(menu.children.list, 'voices');
     }
     if (!menuVoicesHit) throw new Error('Missing menu Card Voices slider hit target');
-    menuVoicesHit.emit('pointerdown', { x: menuVoicesHit.x - 15, y: menuVoicesHit.y, isDown: true });
+    menuVoicesHit.emit('pointerdown', { x: menuVoicesHit.x + 15, y: menuVoicesHit.y, isDown: true });
     await wait(80);
     const menuAudioAfterVoices = JSON.parse(window.render_game_to_text!()).audio;
     let menuAmbienceHit = findSliderHit(menu.children.list, 'ambience');
@@ -419,7 +420,7 @@ test('settings overlay opens from menu and paused run surfaces', async ({ page }
       menuAmbienceHit = findSliderHit(menu.children.list, 'ambience');
     }
     if (!menuAmbienceHit) throw new Error('Missing menu Ambience slider hit target');
-    menuAmbienceHit.emit('pointerdown', { x: menuAmbienceHit.x - 15, y: menuAmbienceHit.y, isDown: true });
+    menuAmbienceHit.emit('pointerdown', { x: menuAmbienceHit.x + 15, y: menuAmbienceHit.y, isDown: true });
     await wait(80);
     const menuAudioAfterAmbience = JSON.parse(window.render_game_to_text!()).audio;
     menu.input.keyboard.emit('keydown-ESC');

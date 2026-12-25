@@ -103,7 +103,10 @@ export function installMenuEngagement(raw: Phaser.Scene) {
 
   add('daily', 776, 'Daily Flight', () => menu.scene.start('DailyFlightScene'));
   const caption = best ? `Today: ${leader.name} · Best ${thousands(best.score)}` : `Today: ${leader.name}`;
-  made.push(label(menu, 776, 612, caption, 20, C.soft).setOrigin(0.5).setName('title-daily-caption'));
+  const captionText = label(menu, 776, 612, caption, 20, C.soft).setOrigin(0.5).setName('title-daily-caption');
+  // Without a flight to recap the dock starts at 676, so a wide caption moves right to stay inside it.
+  if (!latest) captionText.setX(Math.max(776, 712 + captionText.width / 2));
+  made.push(captionText);
   if (latest) {
     add('recap', 588, 'Flight Recap', () => menu.scene.start('RecapScene', {}));
     if (recapNew) made.push(menu.add.circle(588 + 74, 660 - 18, 5, 0xe8b830).setName('title-recap-new'));

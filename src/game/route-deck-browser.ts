@@ -159,7 +159,7 @@ function renderCardColumn(scene: Phaser.Scene, view: RouteDeckBrowserView) {
   const spines = scene.add.graphics().setName('deck-review-row-spines');
   visible.forEach((card, index) => {
     const x = 140;
-    const y = 199 + index * ROW_HEIGHT;
+    const y = 190 + index * ROW_HEIGHT;
     const suitColor = suitPalette[card.id.split('_')[0]] ?? 0xc9a6ff;
     const frame = scene.add.rectangle(264, y + 15, 262, 58, card.selected ? 0x1d2933 : index % 2 === 0 ? 0x0d1722 : 0x0a121b, card.selected ? 0.96 : 0.62)
       .setStrokeStyle(card.selected ? 1.5 : 1, card.selected ? 0xd8a840 : 0x263a49, card.selected ? 0.95 : 0.45);
@@ -201,12 +201,12 @@ function renderCardColumn(scene: Phaser.Scene, view: RouteDeckBrowserView) {
   });
 
   scene.children.bringToTop(spines);
-  if (scroll > 0) spines.fillStyle(0x040910, 0.65).fillRect(133, 174, 263, 10);
-  if (scroll < scrollMax) spines.fillStyle(0x040910, 0.65).fillRect(133, 576, 263, 10);
-  renderScrollButton(scene, 178, 610, 'Up', scroll > 0 && !view.searchActive, () => view.onScroll(-1));
-  renderScrollButton(scene, 448, 610, 'Down', scroll < scrollMax && !view.searchActive, () => view.onScroll(1));
+  if (scroll > 0) spines.fillStyle(0x040910, 0.65).fillRect(133, 165, 263, 10);
+  if (scroll < scrollMax) spines.fillStyle(0x040910, 0.65).fillRect(133, 567, 263, 10);
+  renderScrollButton(scene, 178, 602, 'Up', scroll > 0 && !view.searchActive, () => view.onScroll(-1));
+  renderScrollButton(scene, 448, 602, 'Down', scroll < scrollMax && !view.searchActive, () => view.onScroll(1));
   const pageLabel = view.cards.length === 0 ? '0 / 0' : `${scroll + 1}-${scroll + visible.length} / ${view.cards.length}`;
-  scene.add.text(313, 610, pageLabel, {
+  scene.add.text(313, 602, pageLabel, {
     fontFamily: UI_FONT,
     fontSize: `${UI_TYPE.secondary}px`,
     resolution: UI_TYPE.resolution,
@@ -233,29 +233,30 @@ export function renderRouteDeckBrowser(scene: Phaser.Scene, view: RouteDeckBrows
   overlayAmbience(scene.add.rectangle(640, 360, 1280, 720, 0x07101a, 1)
     .setName('deck-review-curtain')
     .setInteractive({ useHandCursor: false }), 'deck-browser');
-  panel(scene, { name: 'deck-review-panel', x: HUD_MENU_PANEL.cx, y: HUD_MENU_PANEL.cy, width: HUD_MENU_PANEL.w, height: HUD_MENU_PANEL.h,
-    accent: UI_FIELD.gold });
+  // Below the run HUD (ends at y 78) and above the two-line input guide.
+  panel(scene, { name: 'deck-review-panel', x: HUD_MENU_PANEL.cx, y: 366, width: HUD_MENU_PANEL.w, height: 560,
+    accent: UI_FIELD.gold, corners: false });
   const shownCount = view.cards.length === view.totalCards ? `${view.totalCards}` : `${view.cards.length}/${view.totalCards}`;
-  scene.add.text(146, 100, `Deck Review (${shownCount})`, {
+  scene.add.text(136, 105, `Deck Review (${shownCount})`, {
     fontFamily: UI_DISPLAY_FONT, fontSize: '30px', color: UI_FIELD.warm, resolution: 2,
   });
-  scene.add.text(146, 141, `Flock deck / Cohesion ${view.currentHp}/${view.maxHp}`, {
+  scene.add.text(136, 143, `Flock deck / Cohesion ${view.currentHp}/${view.maxHp}`, {
     fontFamily: UI_FONT,
     fontSize: `${UI_TYPE.secondary}px`,
     resolution: UI_TYPE.resolution,
     color: UI_SOFT,
     wordWrap: { width: 330 },
   });
-  quietButton(scene, { x: 1122, y: 126, width: 80, label: 'Close', name: 'deck-review-close-hit', onActivate: view.onClose });
+  quietButton(scene, { x: 1096, y: 131, width: 80, label: 'Close', name: 'deck-review-close-hit', onActivate: view.onClose });
 
-  renderModeControl(scene, 549, 126, 134, `Filter ${view.filterLabel}`, 'deck-review-filter-hit', view.onCycleFilter, false, !view.searchActive);
-  renderModeControl(scene, 691, 126, 134, `Sort ${view.sortLabel}`, 'deck-review-sort-hit', view.onCycleSort, false, !view.searchActive);
+  renderModeControl(scene, 523, 131, 134, `Filter ${view.filterLabel}`, 'deck-review-filter-hit', view.onCycleFilter, false, !view.searchActive);
+  renderModeControl(scene, 665, 131, 134, `Sort ${view.sortLabel}`, 'deck-review-sort-hit', view.onCycleSort, false, !view.searchActive);
   const searchLabel = view.query
     ? `Find ${view.query}${view.searchActive ? '_' : ''}`
     : view.searchActive ? 'Find: type…' : 'Find /';
-  renderModeControl(scene, 841, 126, 150, searchLabel, 'deck-review-search-hit', view.onToggleSearch, view.searchActive);
+  renderModeControl(scene, 815, 131, 150, searchLabel, 'deck-review-search-hit', view.onToggleSearch, view.searchActive);
   if (view.searchActive) {
-    const glow = scene.add.rectangle(841, 126, 156, MIN_SUPPORTED_TOUCH_TARGET + 6).setStrokeStyle(1.8, 0x8df4ff, 0.85);
+    const glow = scene.add.rectangle(815, 131, 156, MIN_SUPPORTED_TOUCH_TARGET + 6).setStrokeStyle(1.8, 0x8df4ff, 0.85);
     scene.tweens.add({ targets: glow, alpha: 0.3, duration: 540, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
   }
   const { count, capacity, status } = view.savedDecks;
@@ -268,8 +269,8 @@ export function renderRouteDeckBrowser(scene: Phaser.Scene, view: RouteDeckBrows
     : `Save flight ${cap}`;
   const save = renderModeControl(
     scene,
-    999,
-    126,
+    973,
+    131,
     150,
     saveLabel,
     'deck-review-save-folio-hit',

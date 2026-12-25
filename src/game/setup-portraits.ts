@@ -14,8 +14,8 @@ export function renderSetupPortraits(scene: MenuScene) {
       const asset = codexLeaderArtAssets[panel.id];
       const name = `title-leader-portrait-${panel.id}`;
       if (!asset || !scene.textures.exists(asset.key) || scene.children.getByName(name)) continue;
-      const image = scene.add.image(panel.rect.x - 72, 310, asset.key).setOrigin(0.5, 1).setName(name);
-      image.setScale(Math.min(58 / image.width, 74 / image.height));
+      const image = scene.add.image(panel.rect.x - 72, 306, asset.key).setOrigin(0.5, 1).setName(name);
+      image.setScale(Math.min(58 / image.width, 70 / image.height));
       image.setAlpha(panel.unlocked ? 1 : 0.48).setVisible(scene.setupOpen);
       scene.setupObjects.push(image);
     }

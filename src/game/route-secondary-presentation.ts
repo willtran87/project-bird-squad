@@ -41,8 +41,8 @@ export function renderCardPickerOverlay(this: RouteScene) {
     } else {
       this.renderRouteEventBackdrop(node, 0.82);
     }
-    const { frame: box } = panel(this, { name: 'card-picker-panel', x: GAME_WIDTH / 2, y: GAME_HEIGHT / 2 + 8, width: 1040, height: 558,
-      accent, fill: mode === 'preen' ? 0x071824 : 0x1b1114 });
+    const { frame: box } = panel(this, { name: 'card-picker-panel', x: GAME_WIDTH / 2, y: 376, width: 1040, height: 574,
+      accent, fill: mode === 'preen' ? 0x071824 : 0x1b1114, corners: false });
     const frame = { ...box, w: box.width, h: box.height };
     // Leave the shared eight-pixel gap below the 19px input hint.
     this.add.text(frame.left + 28, frame.top + 20, mode === 'preen'
@@ -65,12 +65,14 @@ export function renderCardPickerOverlay(this: RouteScene) {
       fontSize: '19px',
       color: '#a9cbd8',
     }).setResolution(2).setOrigin(0, 0.5).setName('card-picker-input-hint');
+    // Without the scroll column the five columns spread to the panel's own margins.
+    const columnGap = eligible.length > visibleCount ? 177 : 205;
     let armedConfirmation: { name: string; cost: number; delta: string } | undefined;
     visible.forEach((entry, i) => {
       // Market tiles carry a price above the art, so the art gives up a little height.
       const cardW = isMarketPicker ? 58 : 66;
       const cardH = Math.round(cardW * 1.5);
-      const x = frame.left + 108 + (i % columns) * 177;
+      const x = frame.left + 108 + (i % columns) * columnGap;
       const y = frame.top + 178 + Math.floor(i / columns) * rowGap;
       const artY = isMarketPicker ? y + 5 : y;
       const affordable = !isMarketPicker || this.runState.scrap >= entry.cost;
@@ -157,10 +159,10 @@ export function renderCardPickerOverlay(this: RouteScene) {
         strokeThickness: 2
       }).setOrigin(0.5);
     }
-    const back = quietButton(this, { x: 238, y: 610, width: 196,
+    const back = quietButton(this, { x: 243, y: 610, width: 190,
       label: isMarketPicker ? 'Back to Market' : isDistrictPreen ? (remainingPicks > 1 ? 'Skip Remaining' : 'Skip Preen') : 'Cancel',
       name: 'route-event-cancel-hit', onActivate: () => isMarketPicker ? this.cancelMarketCardPicker() : this.cancelRouteCardPicker() })
-      .setDisplaySize(196, 64);
+      .setDisplaySize(190, 64);
     back.getData('labelObject').setName('card-picker-back-label');
     this.renderRouteCardArtRetry(1060, 118);
     this.cardHoverDetailModule?.renderCardPickerInspection(
@@ -188,10 +190,10 @@ export function renderMarketOverlay(this: RouteScene) {
     if (this.marketCategory !== 'catalog') {
       const servicesFocused = this.marketCategory === 'services';
       this.add.rectangle(
-        servicesFocused ? 830 : 820,
-        432,
-        servicesFocused ? 600 : 770,
-        servicesFocused ? 400 : 470,
+        servicesFocused ? 830 : 828,
+        servicesFocused ? 432 : 428,
+        servicesFocused ? 600 : 744,
+        servicesFocused ? 400 : 424,
         0x020409,
         servicesFocused ? 0.58 : 0.34,
       )
@@ -212,16 +214,16 @@ export function renderMarketOverlay(this: RouteScene) {
       this.renderMarketWaymarkOffers(frame.left + 458, goodsRowY);
       this.renderMarketUtilityOffers(frame.left + 810, frame.top + 292, goodsRowY);
     } else if (this.marketCategory === 'cards') {
-      this.renderMarketSectionHeader(852, frame.top + 132, 640, 'Crew Cards', 'Permanent deck options', UI_FIELD.gold);
+      this.renderMarketSectionHeader(858, frame.top + 132, 660, 'Crew Cards', 'Permanent deck options', UI_FIELD.gold);
       this.renderMarketCardOffers(640, frame.top + 356);
     } else if (this.marketCategory === 'waymarks') {
-      this.renderMarketSectionHeader(820, frame.top + 132, 540, 'Waymarks', 'Run modifiers', UI_FIELD.violet);
+      this.renderMarketSectionHeader(830, frame.top + 132, 572, 'Waymarks', 'Run modifiers', UI_FIELD.violet);
       this.renderMarketWaymarkOffers(760, frame.top + 354);
     } else if (this.marketCategory === 'supplies') {
-      this.renderMarketSectionHeader(820, frame.top + 132, 540, 'Supplies', 'One-use tools', UI_FIELD.green);
+      this.renderMarketSectionHeader(830, frame.top + 132, 572, 'Supplies', 'One-use tools', UI_FIELD.green);
       this.renderMarketUtilityOffers(760, frame.top + 250, frame.top + 354, 'supplies');
     } else {
-      this.renderMarketSectionHeader(820, frame.top + 132, 540, 'Services', 'Deck tuning and route preparation', UI_FIELD.cyan);
+      this.renderMarketSectionHeader(830, frame.top + 132, 540, 'Services', 'Deck tuning and route preparation', UI_FIELD.cyan);
       this.renderMarketUtilityOffers(480, frame.top + 254, undefined, 'services');
     }
 
@@ -247,7 +249,7 @@ export function renderMarketSectionHeader(this: RouteScene, x: number, y: number
 
 export function renderMarketVendorTitle(this: RouteScene, frame: { cx: number; top: number }) {
     const catalog = this.marketCategory === 'catalog';
-    const x = catalog ? frame.cx : 882;
+    const x = catalog ? frame.cx : 879;
     const y = catalog ? frame.top + 38 : 123;
     const w = 408;
     const h = 48;
@@ -261,11 +263,11 @@ export function renderMarketVendorTitle(this: RouteScene, frame: { cx: number; t
         .setName('market-vendor-title-plaque');
       this.add.rectangle(x, y + 1, w - 48, h - 14, 0x020409, 0.14);
     } else {
-      this.add.rectangle(x, y, catalog ? 642 : 648, 64, 0x0b151f, 0.98)
+      this.add.rectangle(x, y, 642, catalog ? 64 : 72, 0x0b151f, 0.98)
         .setStrokeStyle(1.2, 0xc9b079, 0.62)
         .setName('market-vendor-title-surface');
     }
-    const textX = catalog ? x : 836;
+    const textX = catalog ? x : 812;
     this.add.text(textX, y - (catalog ? 16 : 24), 'Veyra Tallybright', {
       fontFamily: UI_FONT,
       fontSize: '24px',
@@ -305,7 +307,8 @@ export function renderMarketSceneBackdrop(this: RouteScene, frame: { left: numbe
         glow.fillGradientStyle(0xffcb7d, 0xffcb7d, 0xffcb7d, 0xffcb7d, 0.085, 0.085, 0, 0)
           .fillRect(0, frame.top - 12, GAME_WIDTH, 190);
       }
-    } else {
+    } else if (this.marketCategory === 'catalog') {
+      // Stand-in stall. The focused shelves cover it, leaving only stray line ends.
       this.add.rectangle(frame.cx, frame.top + 360, frame.w - 86, 460, 0x080604, 0.28)
         .setStrokeStyle(1, UI_FIELD.gold, 0.14);
       for (let i = 0; i < 17; i += 1) {
@@ -329,7 +332,7 @@ export function renderMarketSceneBackdrop(this: RouteScene, frame: { left: numbe
         .setOrigin(0.5, 1)
         .setDisplaySize(982, 524)
         .setAlpha(this.marketCategory === 'catalog' ? 0.38 : 0.26);
-    } else {
+    } else if (this.marketCategory === 'catalog') {
       this.add.rectangle(frame.cx + 26, frame.bottom - 108, frame.w - 164, 128, 0x130c06, 0.96)
         .setStrokeStyle(2, 0x7b4f18, 0.88);
       this.add.rectangle(frame.cx + 26, frame.bottom - 166, frame.w - 138, 18, 0x321f0d, 0.98)
@@ -837,7 +840,7 @@ export function renderMarketEnamelButton(this: RouteScene, x: number, y: number,
 
 export function renderMarketSoldSlat(this: RouteScene, x: number, y: number, w: number, _h: number) {
     const slatKey = uiIconAssets['market-sold-slat-frame'].key;
-    const slatWidth = Math.max(150, w + 38);
+    const slatWidth = Math.max(140, w + 24);
     const slatHeight = slatWidth * 192 / 640;
     if (this.textures.exists(slatKey)) {
       setTextureFilter(this.textures.get(slatKey), Phaser.Textures.FilterMode.LINEAR);

@@ -188,21 +188,23 @@ function renderDeckNeeds(context: RewardCeremonyRenderContext) {
   if (!deckNeeds) return;
   const { scene, target, width, fontFamily, boldFontStyle } = context;
   const y = 158;
-  const labels = deckNeeds.entries.map(({ label, rank }) => `${label}: ${rank}`);
-  const widths = labels.map((label) => label.length * 11 + 30);
-  let x = width / 2 - widths.reduce((sum, value) => sum + value, 0) / 2;
-  deckNeeds.entries.forEach(({ label, rank, icon }, index) => {
-    const chipWidth = widths[index] - 10;
+  const gap = 10;
+  const labels = deckNeeds.entries.map(({ label, rank }) => scene.add.text(0, y, `${label}: ${rank}`, {
+    fontFamily,
+    fontSize: UI_TYPE.secondary, resolution: 2,
+    fontStyle: boldFontStyle,
+    color: rank === 'low' ? '#ff9d4d' : rank === 'strong' ? '#8fd6a0' : '#dce8f2'
+  }).setOrigin(0.5));
+  // Chips take their width from the drawn words, so both sides pad alike.
+  const widths = labels.map((label) => Math.ceil(label.width) + 28);
+  let x = width / 2 - (widths.reduce((sum, value) => sum + value, 0) + gap * (widths.length - 1)) / 2;
+  deckNeeds.entries.forEach(({ rank }, index) => {
+    const chipWidth = widths[index];
     target.add(scene.add.rectangle(x + chipWidth / 2, y, chipWidth, 32, 0x07101c, 0.92)
       .setStrokeStyle(1, rank === 'low' ? 0xff9d4d : 0x8df4ff, 0.35)
       .setName('reward-deck-need-chip-frame-fallback'));
-    target.add(scene.add.text(x + 10, y, `${label}: ${rank}`, {
-      fontFamily,
-      fontSize: UI_TYPE.secondary, resolution: 2,
-      fontStyle: boldFontStyle,
-      color: rank === 'low' ? '#ff9d4d' : rank === 'strong' ? '#8fd6a0' : '#dce8f2'
-    }).setOrigin(0, 0.5));
-    x += widths[index];
+    target.add(labels[index].setX(x + chipWidth / 2));
+    x += chipWidth + gap;
   });
 }
 

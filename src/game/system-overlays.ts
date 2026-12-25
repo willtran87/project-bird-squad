@@ -411,9 +411,8 @@ function addSystemSettingsMotionSwitchFrame(
   options: FrameOptions,
   _dependencies: SystemOverlayDependencies,
 ) {
-  return addUi(addTo, scene.add.rectangle(cx, cy, width, height, 0x112433, 0.62)
-    .setRounded(7)
-    .setStrokeStyle(1, options.tint ?? 0x5c7f92, 0.42)
+  // Every settings row marks its value the same way: text and arrow, no box behind some of them.
+  return addUi(addTo, scene.add.rectangle(cx, cy, width, height, 0x152b39, 0)
     .setName('system-settings-value-surface'));
 }
 
@@ -560,7 +559,8 @@ function renderSettingsVolumeSlider(
     { alpha: 0.78, tint: accent },
     dependencies,
   );
-  const hit = addUi(addTo, scene.add.rectangle(cx, cy, width + 28, MIN_SUPPORTED_TOUCH_TARGET, 0x0b1723, 0.02)
+  // Ends just past the knob's travel, clear of the percentage beside it.
+  const hit = addUi(addTo, scene.add.rectangle(cx - 30, cy, width + 22, MIN_SUPPORTED_TOUCH_TARGET, 0x0b1723, 0.02)
     .setName(controlName)
     .setInteractive({ useHandCursor: true }));
   const trackWidth = width - 78;
@@ -712,7 +712,7 @@ export function renderPauseMenuOverlay(
   addTo = overlayEntrance(scene, 'pause', addTo);
   const lifecycle = addUi(addTo, scene.add.rectangle(640, 360, 1280, 720, SCRIM, SCRIM_ALPHA)
     .setName('pause-actions').setInteractive());
-  const frame = renderQuietMenuPanel(scene, addTo, 620, 580);
+  const frame = renderQuietMenuPanel(scene, addTo, 620, options.onAbandon ? 580 : 508);
   dependencies.renderAudioToggleControl(scene, addTo, frame.right - 58, frame.top + 50, options.onToggleAudio);
   addUi(addTo, scene.add.text(640, frame.top + 48, memoryStorageSessionActive() ? 'Practice Paused' : options.title, {
     fontFamily: TOKEN_DISPLAY_FONT, fontSize: '38px', color: UI_FIELD.text,
@@ -727,7 +727,7 @@ export function renderPauseMenuOverlay(
     const y = frame.top + 176 + index * 36;
     addUi(addTo, scene.add.text(frame.left + 100, y, label, {
       fontFamily: UI_FONT, fontSize: UI_TYPE.secondary, color: UI_SOFT,
-    }).setResolution(2).setOrigin(0, 0.5));
+    }).setResolution(2).setOrigin(0, 0.5).setName('pause-detail-label'));
     addUi(addTo, scene.add.text(frame.right - 100, y, value, {
       fontFamily: UI_FONT, fontSize: UI_TYPE.secondary, color: UI_FIELD.text,
     }).setResolution(2).setOrigin(1, 0.5));
@@ -840,7 +840,7 @@ export function renderSettingsMenuOverlay(
     fontSize: '40px',
     color: UI_FIELD.text,
   }));
-  renderQuietMenuButton(scene, addTo, frame.right - 92, frame.top + 66, 128, 'Close', () => { birdAudio.play('ui.cancel'); dismissSettingsOverlay(); });
+  renderQuietMenuButton(scene, addTo, frame.right - 106, frame.top + 74, 128, 'Close', () => { birdAudio.play('ui.cancel'); dismissSettingsOverlay(); });
 
   const applyHint = addUi(addTo, scene.add.text(frame.left + 108, frame.top + 120, '', {
     fontFamily: UI_FONT, fontSize: UI_TYPE.secondary, color: UI_SOFT,
@@ -1185,7 +1185,7 @@ export function renderSettingsMenuOverlay(
       renderSettingsVolumeSlider(
         scene,
         addTo,
-        right - 186,
+        right - 214,
         y,
         254,
         slider.value,
@@ -1336,12 +1336,12 @@ export function renderSettingsMenuOverlay(
     fontFamily: UI_FONT, fontSize: UI_TYPE.secondary, color: UI_SOFT,
     wordWrap: { width: 340 },
   }).setName('system-settings-section-description'));
-  addUi(addTo, scene.add.text(frame.cx, frame.bottom - 26, '↑ / ↓ / Tab: move  ·  ← / →: adjust  ·  PgUp / PgDn or LB / RB: section', {
+  addUi(addTo, scene.add.text(frame.cx, frame.bottom - 32, '↑ / ↓ / Tab: move  ·  ← / →: adjust  ·  PgUp / PgDn or LB / RB: section', {
     fontFamily: UI_FONT, fontSize: UI_TYPE.secondary, color: UI_CYAN,
     align: 'center', fixedWidth: 1040,
   }).setOrigin(0.5).setName('system-settings-navigation-hint'));
   setFocus(focusIndex);
-  renderQuietMenuButton(scene, addTo, frame.left + 226, frame.bottom - 72, 280, scene.scale.isFullscreen ? 'Windowed' : 'Full Screen', () => {
+  renderQuietMenuButton(scene, addTo, frame.left + 226, frame.bottom - 82, 280, scene.scale.isFullscreen ? 'Windowed' : 'Full Screen', () => {
     dependencies.playUiSound('confirm');
     options.onToggleFullscreen();
   });
@@ -1458,19 +1458,19 @@ export function renderSettingsMenuOverlay(
       .setName('system-controls-modal-backdrop'));
     const controlFrame = renderQuietMenuPanel(scene, addPanel, 760, 660);
     panel.setData('frame', controlFrame);
-    addUi(addPanel, scene.add.text(controlFrame.left + 190, controlFrame.top + 38, 'Controls', {
+    addUi(addPanel, scene.add.text(controlFrame.left + 97, controlFrame.top + 42, 'Controls', {
       fontFamily: UI_FONT,
       fontSize: '32px',
       fontStyle: UI_BOLD,
       color: UI_FIELD.text,
     }));
-    addUi(addPanel, scene.add.text(controlFrame.left + 96, controlFrame.top + 86, 'Keyboard bindings  /  Controller: Standard', {
+    addUi(addPanel, scene.add.text(controlFrame.left + 97, controlFrame.top + 84, 'Keyboard bindings  /  Controller: Standard', {
       fontFamily: UI_FONT,
       fontSize: '14px',
       fontStyle: UI_BOLD,
       color: UI_CYAN,
     }));
-    renderQuietMenuButton(scene, addPanel, controlFrame.right - 64, controlFrame.top + 52, 104, 'Close', () => closeControlsPanel());
+    renderQuietMenuButton(scene, addPanel, controlFrame.right - 149, controlFrame.top + 70, 104, 'Close', () => closeControlsPanel());
 
     (['play', 'utility'] as const).forEach((page, index) => {
       const x = controlFrame.cx - 96 + index * 192;
@@ -1514,11 +1514,11 @@ export function renderSettingsMenuOverlay(
         fontStyle: UI_BOLD,
         color: UI_FIELD.text,
       }).setOrigin(0, 0.5));
-      addSystemSettingsToggleFrame(scene, addPanel, controlFrame.right - 164, y, 196, 40, {
+      addSystemSettingsToggleFrame(scene, addPanel, controlFrame.cx + 173, y, 196, 40, {
         alpha: captureAction === definition.action ? 0.9 : 0.68,
         tint: captureAction === definition.action ? 0xffefc4 : 0x0b1723,
       }, dependencies);
-      addUi(addPanel, scene.add.text(controlFrame.right - 164, y, captureAction === definition.action ? 'Press a key' : controlBindingLabel(definition.action), {
+      addUi(addPanel, scene.add.text(controlFrame.cx + 173, y, captureAction === definition.action ? 'Press a key' : controlBindingLabel(definition.action), {
         fontFamily: UI_FONT,
         fontSize: UI_TYPE.primary,
         fontStyle: UI_BOLD,

@@ -655,7 +655,7 @@ export function renderOutcomeStats(
 ) {
   // A defeat with unlocks also carries the Flight Review below: keep all three rows clear of it.
   const crowded = options.hasUnlocks && !options.win;
-  const startY = crowded ? 304 : options.hasUnlocks ? 312 : 266;
+  const startY = crowded ? 308 : options.hasUnlocks ? 322 : 266;
   const gap = crowded ? 32 : 36;
   const fontSize = '21px';
   const centerX = (options.labelX + options.valueX) / 2;

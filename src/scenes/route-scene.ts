@@ -891,8 +891,8 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
     if (this.shouldShowBossPrepDossier()) {
       const name = this.children.getByName('boss-prep-name') as Phaser.GameObjects.Text | undefined;
       const phase = this.children.getByName('boss-prep-pressure') as Phaser.GameObjects.Text | undefined;
-      name?.setX(saved ? 110 : 370);
-      phase?.setX(saved ? 110 : 370).setText(saved
+      name?.setX(saved ? 250 : 370);
+      phase?.setX(saved ? 250 : 370).setText(saved
         ? 'Phase II at 50% · Review before crossing' : 'Phase II at 50%');
       if (saved) return;
     }
@@ -1449,11 +1449,12 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
       const hasContract = Boolean(this.children.getByName('district-contract'));
       renderCollectionGoalStrip(
         this,
-        hasContract ? 620 : 870,
-        hasContract ? 656 : 111,
-        300,
+        hasContract ? 620 : 865,
+        hasContract ? 656 : 113,
+        hasContract ? 300 : 290,
         'route-collection-goal-hit',
         (cardId) => this.openRouteCollectionGoals(cardId),
+        this.children.getByName('route-map-inspect') ?? undefined,
       );
     }
     this.relicImpact?.renderRouteRelicAndSupplyHud(this, currentMap().nodes);
@@ -1647,12 +1648,13 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
   private renderBossPrepDossier() {
     const prep = this.bossPrepReadiness();
     const cy = this.routeLayout().map.y + this.routeLayout().map.h - 31;
-    this.add.rectangle(486, cy, 788, 58, UI_FIELD.ink, 0.96)
+    // Starts clear of the Flyway page button at the frame's lower left.
+    this.add.rectangle(556, cy, 648, 58, UI_FIELD.ink, 0.96)
       .setStrokeStyle(1, UI_FIELD.brass, 0.42).setName('boss-prep-dossier-backplate');
-    this.add.text(110, cy - 24, prep.bossName, {
+    this.add.text(250, cy - 24, prep.bossName, {
       fontFamily: UI_FONT, fontSize: '21px', color: UI_GOLD, resolution: 2,
     }).setName('boss-prep-name');
-    this.add.text(110, cy + 3, 'Phase II at 50% · Review before crossing', {
+    this.add.text(250, cy + 3, 'Phase II at 50% · Review before crossing', {
       fontFamily: UI_FONT, fontSize: '19px', color: UI_SOFT, resolution: 2,
     }).setName('boss-prep-pressure');
     const hit = quietButton(this, { x: 778, y: cy, width: 184, label: 'Boss prep', name: 'boss-prep-open',
@@ -1724,17 +1726,23 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
   private renderRouteSupplyFeedbackStrip() {
     const latest = this.supplyFeedback[0];
     if (!latest) return;
-    const x = 1139;
-    const y = 110;
-    this.add.rectangle(x, y, 222, 58, 0x07101a, 0.96)
+    // Under Inspect map, so using a Supply never moves that button.
+    const x = 1125;
+    const y = this.mapHeaderActionY() + 64;
+    this.add.rectangle(x, y, 210, 58, 0x07101a, 0.96)
       .setStrokeStyle(1, 0xffb86b, 0.5).setName('route-supply-feedback-frame');
-    fitTextExcerpt(this.add.text(x - 99, y - 24, '', {
+    fitTextExcerpt(this.add.text(x - 95, y - 24, '', {
       fontFamily: UI_FONT, fontSize: '21px', fontStyle: UI_BOLD, color: UI_GOLD,
-      wordWrap: { width: 198, useAdvancedWrap: true }, resolution: 2,
+      wordWrap: { width: 190, useAdvancedWrap: true }, resolution: 2,
     }).setName('route-supply-feedback-name'), latest.name, 1);
-    this.add.text(x - 99, y + 3, 'Used · Read in Supplies', {
+    this.add.text(x - 95, y + 3, 'Used · Read in Supplies', {
       fontFamily: UI_FONT, fontSize: '19px', color: UI_BODY, resolution: 2,
     }).setName('route-supply-feedback-hint');
+  }
+
+  /** The contract plate spans the header's right half, so Inspect map drops below it. */
+  private mapHeaderActionY() {
+    return this.showsDistrictContract() ? 168 : 113;
   }
 
   /** Longer districts pack more columns: shrink the medallions, not the paths between them. */
@@ -1747,8 +1755,7 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
   private renderRouteMap() {
     if (!this.pauseOverlayOpen && !this.settingsOverlayOpen && !this.confirmExitOpen
       && !this.deckOverlayOpen && !this.flockOverlayOpen && !this.waymarkDrawerOpen && !this.supplyDrawerOpen) {
-      const inspectY = this.supplyFeedback.length ? 174 : 111;
-      const inspect = quietButton(this, { x: 1136, y: inspectY, width: 196, label: 'Inspect map',
+      const inspect = quietButton(this, { x: 1132, y: this.mapHeaderActionY(), width: 196, label: 'Inspect map',
         name: 'route-map-inspect', kind: 'secondary', onActivate: () => this.openMapInspection() });
       bindChoiceHint(this, inspect.getData('labelObject'), mode => mode === 'controller' ? 'Inspect · LB'
         : mode === 'keyboard' ? `Inspect · ${controlActionForCode('KeyI') ? 'F2' : 'I'}` : 'Inspect map');
@@ -2012,24 +2019,30 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
     return { ...definition, current: Math.min(current, definition.target), completed: Boolean(contract.completed) };
   }
 
+  private showsDistrictContract() {
+    if (activeMapIndex === 0 && (this.runState.combatResults?.length ?? 0) === 0) return false;
+    const contract = this.activeDistrictContract();
+    return Boolean(contract && contract.confirmed !== false);
+  }
+
   private renderDistrictContract() {
-    if (activeMapIndex === 0 && (this.runState.combatResults?.length ?? 0) === 0) return;
+    if (!this.showsDistrictContract()) return;
     const progress = this.districtContractProgress();
     if (!progress) return;
     const x = 975;
-    const y = 104;
+    const y = 108;
     const accent = progress.completed ? UI_FIELD.green : UI_FIELD.gold;
-    this.add.rectangle(x, y, 510, 48, 0x06111a, 0.96)
+    this.add.rectangle(x, y, 510, 50, 0x06111a, 0.96)
       .setRounded(8)
       .setStrokeStyle(1.2, accent, 0.72)
       .setName('district-contract');
     const ratio = Phaser.Math.Clamp(progress.current / Math.max(1, progress.target), 0, 1);
     this.add.rectangle(x, y + 21, 486, 3, 0x102230, 0.9);
     if (ratio > 0) this.add.rectangle(x - 243 + (486 * ratio) / 2, y + 21, Math.max(4, 486 * ratio), 3, accent, 0.92);
-    this.add.text(x - 239, y - 21, `${progress.completed ? 'COMPLETE' : 'CONTRACT'}  ${progress.name}  ${progress.current}/${progress.target}`, {
+    this.add.text(x - 239, y - 23, `${progress.completed ? 'COMPLETE' : 'CONTRACT'}  ${progress.name}  ${progress.current}/${progress.target}`, {
       fontFamily: UI_FONT, fontSize: '18px', fontStyle: UI_BOLD, color: progress.completed ? '#bff4d0' : '#ffe7a8'
     }).setResolution(2).setName('district-contract-title');
-    this.add.text(x - 239, y + 1, `${progress.goal}  /  +${progress.rewardScrap} Scrap`, {
+    this.add.text(x - 239, y - 1, `${progress.goal}  /  +${progress.rewardScrap} Scrap`, {
       fontFamily: UI_FONT, fontSize: '16px', color: '#d2dce5'
     }).setResolution(2).setName('district-contract-goal');
   }

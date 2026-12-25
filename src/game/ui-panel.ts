@@ -29,6 +29,8 @@ export interface PanelSpec {
   eyebrow?: string; title?: string; subtitle?: string;
   /** Corner brackets and rails; off for small tags such as a legend. */
   ornate?: boolean;
+  /** Corner brackets alone; off where controls fill the frame to its corners. */
+  corners?: boolean;
   actions?: PanelAction[];
 }
 
@@ -94,7 +96,7 @@ export function panel(scene: Phaser.Scene, spec: PanelSpec, addTo?: (object: Pha
     };
     dia(0, 6, 0xffe6a8, 0.92); dia(-13, 2.5, accent, 0.8); dia(13, 2.5, accent, 0.8);
     ink.fillStyle(0xffffff, 0.09).fillRect(L + 17, B - 14, FW - 34, 1);
-    for (const [x, y, sx, sy] of [[L + 15, T + 15, 1, 1], [R - 15, T + 15, -1, 1], [L + 15, B - 15, 1, -1], [R - 15, B - 15, -1, -1]] as const) {
+    if (spec.corners !== false) for (const [x, y, sx, sy] of [[L + 15, T + 15, 1, 1], [R - 15, T + 15, -1, 1], [L + 15, B - 15, 1, -1], [R - 15, B - 15, -1, -1]] as const) {
       ink.fillStyle(accent, 0.76).fillRect(sx > 0 ? x : x - 28, sy > 0 ? y : y - 2, 28, 2).fillRect(sx > 0 ? x : x - 2, sy > 0 ? y : y - 28, 2, 28);
     }
   }

@@ -354,7 +354,7 @@ export function renderSceneCardDetail(scene: Phaser.Scene, view: SceneCardDetail
   const state = detailReading.get(scene)?.key === key ? detailReading.get(scene)! : { key, page: 0 };
   detailReading.set(scene, state);
   const pageLabel = text(826, 568, '', 19, 150).setOrigin(0.5);
-  text(826, 610, 'Read only · PgUp / PgDn · LB / RB', 19, 570).setOrigin(0.5).setColor('#a9c6d5');
+  text(826, 607, 'Read only · PgUp / PgDn · LB / RB', 19, 570).setOrigin(0.5).setColor('#a9c6d5');
   const buttons: Phaser.GameObjects.Rectangle[] = [];
   const show = (delta: number) => {
     const host = scene as Phaser.Scene & { pauseOverlayOpen?: boolean; settingsOverlayOpen?: boolean; deckReviewSearchActive?: boolean };

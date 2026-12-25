@@ -68,7 +68,7 @@ export function renderSceneWaymarkReview(scene: WaymarkSceneHost, view: SceneWay
   const names = [...new Set(entrySections.flatMap(s => s.map(x => x.title)))];
   const cols = entries.map((e, idx) => {
     const left = comparing ? 156 + idx * 490 : 268, w = comparing ? 444 : 844, nx = comparing ? left + 62 : left;
-    art(scene, e, comparing ? left + 25 : 198, comparing ? 419 : 510, comparing ? 50 : 100);
+    art(scene, e, comparing ? left + 25 : 201, comparing ? 419 : 510, comparing ? 50 : 88);
     decisionExcerpt(text(scene, nx, comparing ? 414 : 402, e.name, comparing ? w - 62 : w, comparing ? 20 : 24, '#ffe1a3').setFontStyle('bold'), 30);
     if (comparing) text(scene, nx, 391, idx ? 'SELECTED' : 'PINNED', w - 62, 16, idx ? '#8df4ff' : '#ffc9f5');
     headings.push(text(scene, left, 449, '', w, 16, '#abc4d4'));
