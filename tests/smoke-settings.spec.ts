@@ -1383,7 +1383,7 @@ test('grouped Settings isolate hidden controls and preserve focus and values acr
       await clickNamedGameObject(page, sceneKey, `system-settings-section-${index}-hit`);
       await expect.poll(async () => (await snapshot()).focus?.section).toBe(section.label);
       const current = await snapshot();
-      // The title alone also offers the Cold Open replay.
+      // The title alone also offers the Opening Film replay.
       const rows = sceneKey === 'MenuScene' && section.label === 'Presentation' ? [...section.rows, 18] : section.rows;
       expect(current.visible.sort((a, b) => a - b)).toEqual([...rows].sort((a, b) => a - b));
       expect(current.enabled.sort((a, b) => a - b)).toEqual(current.visible);
@@ -1617,7 +1617,7 @@ test('keyboard bindings persist, swap conflicts, and apply live across scenes', 
 
   await page.keyboard.press('s');
   await expect.poll(async () => (await controlsSnapshot()).state.settingsOpen).toBe(true);
-  // 19 rows on the title: the Cold Open replay (Presentation) is offered only there.
+  // 19 rows on the title: the Opening Film replay (Presentation) is offered only there.
   await expect.poll(async () => {
     const snapshot = await controlsSnapshot();
     return snapshot.settingsFocusRings === 1 && snapshot.settingsRows === 19;

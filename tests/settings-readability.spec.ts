@@ -78,9 +78,9 @@ test('Settings reports session-only changes and recovers persistence for every p
     for (let index = 0; index < 19; index++) {
       const before = await inspect();
       // An action, not a preference: there is nothing to save, and arrows must not start it.
-      if (before.focus.label === 'Cold Open') {
+      if (before.focus.label === 'Opening Film') {
         await page.keyboard.press('ArrowRight'); await settleCanvas(page);
-        expect((await inspect()).focus.label).toBe('Cold Open');
+        expect((await inspect()).focus.label).toBe('Opening Film');
         await page.keyboard.press('ArrowDown'); await settleCanvas(page);
         continue;
       }
