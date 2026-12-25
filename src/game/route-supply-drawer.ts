@@ -56,7 +56,7 @@ export function renderRouteSupplyDrawer(scene: Phaser.Scene, view: RouteSupplyDr
   text(empty ? 312 : 142, empty ? 226 : 104, 'Packed Supplies', 656, 34, '#ffe1a3').setFontFamily(UI_DISPLAY_FONT);
   const none = (x: number, y: number, w: number) => {
     text(x, y, 'No Supplies packed', w, 22);
-    text(x, y + 44, 'Find tools at Caches, Basins and Markets.', w, 21, '#abc4d4');
+    text(x, y + 44, 'Find tools at Caches, Roosts and Markets.', w, 21, '#abc4d4');
   };
   if (empty) {
     none(312, 310, 656);

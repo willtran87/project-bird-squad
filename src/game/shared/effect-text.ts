@@ -1,5 +1,8 @@
 import { parseEffect, parseEffectValue } from '../effects/effect-parser';
 
+/** Stops as the map's legend names them; the data says basin where players see Roost. */
+const MAP_STOPS: Record<string, string> = { street: 'Street Encounter', rival: 'Rival', signal: 'Signal', basin: 'Roost', nest: 'Nest', cache: 'Cache', market: 'Market' };
+
 function formatConditionCompact(condition: string) {
   return formatCondition(condition)
     .replace('first played', 'first use/fight')
@@ -172,7 +175,7 @@ function formatCondition(condition: string) {
     .replace('cohesionBelowHalf', 'low Cohesion')
     .replace('defeatsEnemy', 'defeats enemy')
     .replace('fullyBlocksNextAttack', 'fully blocks next attack')
-    .replace(/^visitedNodeType\(([^)]+)\)$/, 'visited $1')
+    .replace(/^visitedNodeType\(([^)]+)\)$/, (_, type: string) => `you visited a ${MAP_STOPS[type] ?? type}`)
     .replace(/^playedSuitThisTurn\(([^)]+)\)$/, 'played $1');
 }
 
@@ -293,7 +296,7 @@ function formatEffect(effect: string) {
     case 'gainSupplyChoice':
       return `Pack ${value || 1} random Supply${value === '1' ? '' : 's'}.`;
     case 'addHeal':
-      return `Basin Stops heal +${value} Cohesion.`;
+      return `Roost stops heal +${value} Cohesion.`;
     case 'reducePreenPrice':
       return `Market Preen costs ${value} less Scrap.`;
     case 'gainCoverPerWaymark':

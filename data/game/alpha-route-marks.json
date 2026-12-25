@@ -105,7 +105,7 @@
         "gainOpenSkyGuard(1)",
         "reduceNextOpenSky(1)"
       ],
-      "description": "Basin Stops heal 4 more Cohesion, carry 1 Open Sky Guard into the next fight, and soften the next Open Sky increase by 1.",
+      "description": "Roost stops heal 4 more Cohesion, carry 1 Open Sky Guard into the next fight, and soften the next Open Sky increase by 1.",
       "flavorText": "A bright strip of gutter metal bent into a perch sign. It points toward clean water after hard crossings."
     },
     {
@@ -477,7 +477,7 @@
         "gainOpenSkyGuard(1)",
         "gainSupplyChoice(1)"
       ],
-      "description": "Basin Stops heal 5 more Cohesion, pack a random Supply if there is room, and carry 1 Open Sky Guard into the next fight.",
+      "description": "Roost stops heal 5 more Cohesion, pack a random Supply if there is room, and carry 1 Open Sky Guard into the next fight.",
       "flavorText": "A chipped measuring cup from a canal stall, kept because someone once filled it exactly when needed."
     },
     {

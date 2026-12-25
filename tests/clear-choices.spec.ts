@@ -24,6 +24,10 @@ test('Clear choices advice preserves order, form and once-per-turn combination l
   const nest = bird('Nest', ['gainCover(4)'], 1, 'nests'), quill = bird('Quill', ['damage(target, 4)'], 1, 'quills');
   expect(decisionBrief(quill, [nest]).pairing).toBe('After Nest: Brace & Cut');
   expect(decisionBrief(nest, [quill]).pairing).toBe('Before Quill: Brace & Cut');
+  // A long partner name would be cut off on the reward face, so the reason moves to the details.
+  const long = decisionBrief(nest, [{ ...quill, name: 'Quill Outrider' }]);
+  expect(long.pairing).toBe('Combo before Quill Outrider');
+  expect(long.details).toContain('Before Quill Outrider: Brace & Cut');
   expect(decisionBrief(quill, [nest]).details).toContain('unused this turn. Roost resets the sequence.');
   expect(decisionBrief(quill, [{ ...nest, runtime: { ...nest.runtime, effects: ['enterMolt()'] } }]).pairing).toBe('No verified owned pairing.');
   const winded = bird('Answer', ['if targetWinded then draw(1)']);
