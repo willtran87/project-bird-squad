@@ -248,9 +248,9 @@ export function renderMarketItemDetail(scene: Phaser.Scene, view: MarketItemDeta
     wordWrap: { width, useAdvancedWrap: true }, lineSpacing: 3,
   }));
   // Reserve a footer row below the paging controls, not underneath their hit areas.
-  add(scene.add.rectangle(264, 386, 360, 536, 0x0b151f, 1).setStrokeStyle(1, view.accent, 0.58)
+  add(scene.add.rectangle(264, 361.5, 360, 549, 0x0b151f, 1).setStrokeStyle(1, view.accent, 0.58)
     .setInteractive({ useHandCursor: false }).setName('market-item-reader-frame'));
-  const title = text(102, 134, view.title, 24).setColor(UI_GOLD).setFontStyle(UI_BOLD).setName('market-item-reader-title');
+  const title = text(102, 116, view.title, 24).setColor(UI_GOLD).setFontStyle(UI_BOLD).setName('market-item-reader-title');
   const wrapped = title.getWrappedText();
   let excerpt = wrapped.slice(0, 2).join('\n');
   title.setText(excerpt + (wrapped.length > 2 ? '…' : ''));
@@ -258,14 +258,14 @@ export function renderMarketItemDetail(scene: Phaser.Scene, view: MarketItemDeta
   // These exact blocking rows come from marketPreview/marketRefreshDecisionPreview.
   // Keep them visible on every page, not only inside Purchase Preview.
   const blocker = view.decisionPreview.find(row => /^(NEED \d+ MORE SCRAP|SUPPLY POUCH FULL|NO ELIGIBLE CARD)$/.test(row));
-  text(102, 205, view.price === undefined ? 'Item details' : `Cost ${view.price} Scrap`, 19)
+  text(102, 187, view.price === undefined ? 'Item details' : `Cost ${view.price} Scrap`, 19)
     .setColor(view.enabled && !blocker ? UI_CYAN : '#ffc7a4').setName('market-item-reader-cost');
-  if (options) text(426, 205, options.resourceLabel, 19, 140).setOrigin(1, 0).setColor('#abc4d4').setName('market-card-wingbeats');
+  if (options) text(426, 187, options.resourceLabel, 19, 140).setOrigin(1, 0).setColor('#abc4d4').setName('market-card-wingbeats');
   // The transaction rail owns blockers in Market, leaving the target visible.
-  if (blocker && !inMarket) text(102, 233, blocker, 19).setColor('#ffc7a4').setName('market-item-reader-blocker');
-  else if (options) text(102, 233, options.contextLabel, 19).setColor('#abc4d4').setName('market-card-context');
-  const heading = text(102, 337, '', 19).setColor(UI_GOLD).setFontStyle(UI_BOLD);
-  const body = text(102, 365, '').setName('market-item-reader-body');
+  if (blocker && !inMarket) text(102, 215, blocker, 19).setColor('#ffc7a4').setName('market-item-reader-blocker');
+  else if (options) text(102, 215, options.contextLabel, 19).setColor('#abc4d4').setName('market-card-context');
+  const heading = text(102, 319, '', 19).setColor(UI_GOLD).setFontStyle(UI_BOLD);
+  const body = text(102, 347, '').setName('market-item-reader-body');
   const sections = options?.sections ?? [
     { title: 'EFFECT', text: view.body },
     { title: 'RULES', text: view.meta },
@@ -279,7 +279,7 @@ export function renderMarketItemDetail(scene: Phaser.Scene, view: MarketItemDeta
     let lines: string[] = [];
     for (const line of body.getWrappedText(section.text || 'No additional rules.')) {
       body.setText([...lines, line].join('\n'));
-      if (body.getBounds().bottom > 530 && lines.length) { pages.push({ title: section.title, text: lines.join('\n') }); lines = []; }
+      if (body.getBounds().bottom > 512 && lines.length) { pages.push({ title: section.title, text: lines.join('\n') }); lines = []; }
       lines.push(line);
     }
     if (lines.length) pages.push({ title: section.title, text: lines.join('\n') });
@@ -287,12 +287,12 @@ export function renderMarketItemDetail(scene: Phaser.Scene, view: MarketItemDeta
   const key = JSON.stringify([view.price, view.enabled, sections]);
   const state = marketItemReading.get(scene)?.key === key ? marketItemReading.get(scene)! : { key, page: 0 };
   marketItemReading.set(scene, state);
-  const pageLabel = text(264, 546, '', 19, 220).setOrigin(0.5);
+  const pageLabel = text(264, 528, '', 19, 220).setOrigin(0.5);
   const categoryFor = (title: string) => /^(NOW|EFFECT|RULES)/.test(title) ? 0
     : /^(PREEN|BASE|MOLT)/.test(title) ? 1 : 2;
   const categories = ['Effect', 'Upgrades', 'Details'];
   const categoryButtons: Phaser.GameObjects.Rectangle[] = [];
-  bindChoiceHint(scene, text(264, 634, '', 19, 324).setOrigin(0.5).setColor('#abc4d4')
+  bindChoiceHint(scene, text(264, 616, '', 19, 324).setOrigin(0.5).setColor('#abc4d4')
     .setName('market-reader-input-hint'), mode =>
     mode === 'pointer' || !inMarket ? 'Read only · No Scrap spent'
       : mode === 'controller' ? 'LT/RT: section · Y: page'
@@ -311,7 +311,7 @@ export function renderMarketItemDetail(scene: Phaser.Scene, view: MarketItemDeta
     options?.onPage(panel.getData('reading'));
     if (delta) owner.updateTextState?.();
   };
-  add(scene.add.rectangle(264, 258, 324, 1, view.accent, 0.34));
+  add(scene.add.rectangle(264, 240, 324, 1, view.accent, 0.34));
   const present = categories.flatMap((label, index) => {
     const first = pages.findIndex(page => categoryFor(page.title) === index);
     return first < 0 ? [] : [{ label, index, first }];
@@ -321,15 +321,15 @@ export function renderMarketItemDetail(scene: Phaser.Scene, view: MarketItemDeta
   const totalTabW = present.length * tabWidth + Math.max(0, present.length - 1) * tabGap;
   present.forEach(({ label, index, first }, slot) => {
     const x = 264 - totalTabW / 2 + tabWidth / 2 + slot * (tabWidth + tabGap);
-    const button = add(quietButton(scene, { x, y: 296, width: tabWidth, label,
+    const button = add(quietButton(scene, { x, y: 278, width: tabWidth, label,
       name: `market-reader-category-${index}`, onActivate: () => show(first - state.page) }));
     categoryButtons[index] = button;
     add(button.getData('labelObject'));
   });
-  add(scene.add.rectangle(264, 330, 324, 1, 0x49606d, 0.32));
+  add(scene.add.rectangle(264, 312, 324, 1, 0x49606d, 0.32));
   [-1, 1].forEach((delta, i) => {
     const x = i ? 357 : 171;
-    const button = add(quietButton(scene, { x, y: 591, width: 140, label: i ? 'Next →' : '← Previous',
+    const button = add(quietButton(scene, { x, y: 573, width: 140, label: i ? 'Next →' : '← Previous',
       name: `market-item-reader-${i ? 'next' : 'previous'}`, onActivate: () => show(delta) }));
     add(button.getData('labelObject'));
   });
@@ -760,12 +760,12 @@ export function renderRouteRewardInspection(scene: RouteScene) {
     scene.routeRewardInspectionCardId = undefined;
     return;
   }
-  const scrim = scene.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x020409, 0.86)
+  const scrim = scene.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x020409, 0.96)
     .setInteractive({ useHandCursor: true })
     .setDepth(23010)
     .setName('route-reward-inspection-scrim');
   scrim.on('pointerdown', () => scene.closeRouteRewardInspection());
-  scene.add.text(GAME_WIDTH / 2, 38, 'Full card', {
+  scene.add.text(GAME_WIDTH / 2, 48, 'Full card', {
     fontFamily: TOKEN_DISPLAY_FONT,
     fontSize: '26px', resolution: 2,
     color: '#ffe1a3',
@@ -889,8 +889,8 @@ export function renderCardPickerConfirmationRail(
   frame: { left: number; bottom: number },
   view: { mode: 'preen' | 'release'; name: string; cost: number; delta: string; isMarketPicker: boolean },
 ) {
-  const railX = frame.left + 720;
-  const railY = frame.bottom - 37;
+  const railX = frame.left + 732;
+  const railY = frame.bottom - 53;
   scene.add.rectangle(railX, railY, 560, 58, 0x06111a, 0.97)
     .setStrokeStyle(1, UI_FIELD.gold, 0.88)
     .setName('card-picker-confirmation-rail');
@@ -1215,7 +1215,7 @@ export function cycleMarketCategory(scene: RouteScene, direction: -1 | 1) {
 
 export function renderMarketInputHelp(scene: RouteScene, _x: number, y: number) {
   const owner = scene;
-  scene.add.rectangle(640, y, 1120, 64, 0x020409, 0.98)
+  scene.add.rectangle(642, y, 1116, 70, 0x020409, 0.98)
     .setStrokeStyle(1, 0x49606d, 0.8)
     .setDepth(23050)
     .setName('market-input-help');
@@ -1261,7 +1261,7 @@ export function renderMarketInputHelp(scene: RouteScene, _x: number, y: number) 
   bindChoiceHint(scene, hint, format);
   hint.on('refreshHint', () => hint.setText(format(hint.getData('inputMode') as 'pointer' | 'keyboard' | 'controller')));
   const closeLabel = owner.marketFocusArmedId ? 'Clear' : 'Close';
-  quietButton(scene, { x: 1142, y: 124, width: 120, label: closeLabel,
+  quietButton(scene, { x: 1132, y: 123, width: 120, label: closeLabel,
     name: 'market-enamel-button-hit', onActivate: () => {
       if (!owner.pauseOverlayOpen && !owner.settingsOverlayOpen && !owner.cardPickerMode) owner.leaveMarket();
     } }).setData('label', closeLabel);
@@ -1280,7 +1280,7 @@ export function renderMarketCategoryTabs(
     ['services', 'Services'],
   ];
   tabs.forEach(([id, label], index) => {
-    const x = 550 + index * 188;
+    const x = 550 + index * 189;
     const selected = scene.marketCategory === id;
     const accent = accents[index];
     const visual = scene.add.rectangle(x, top + 90, 164, 38, selected ? 0x162b3e : 0x08131f, 0.96)
@@ -1409,7 +1409,7 @@ export function renderCardPickerInput(
   });
   if (focused) showFocus();
   if (focusIndex === owner.cardPickerScroll * 5) {
-    renderCardPickerInspectControl(scene, 456, 610, 216, accent);
+    renderCardPickerInspectControl(scene, 454, 610, 216, accent);
   }
 }
 
@@ -1463,13 +1463,13 @@ export function renderCardPickerInspection(
     width,
     height,
     0x020409,
-    0.88,
+    0.96,
   )
     .setDepth(23010)
     .setInteractive({ useHandCursor: true })
     .setName('card-picker-inspection-scrim');
   scrim.on('pointerdown', () => closeCardPickerInspection(scene));
-  scene.add.text(74, 38, scene.cardPickerMode === 'preen' ? 'Full card before you Preen' : 'Full card before you remove it', {
+  scene.add.text(184, 48, scene.cardPickerMode === 'preen' ? 'Full card before you Preen' : 'Full card before you remove it', {
     fontFamily: TOKEN_DISPLAY_FONT,
     fontSize: '26px', resolution: 2,
     color: '#ffe1a3',
@@ -1493,8 +1493,8 @@ export function renderCardPickerInspection(
   );
   const impact = cardPickerDeckImpact(scene, entry.index);
   if (impact) {
-    const panel = scene.add.container(650, 120).setDepth(23012).setName('card-picker-deck-impact');
-    panel.add(scene.add.rectangle(0, 0, 430, 480, 0x071522, 0.99).setOrigin(0)
+    const panel = scene.add.container(650, 80).setDepth(23012).setName('card-picker-deck-impact');
+    panel.add(scene.add.rectangle(0, 0, 430, 570, 0x071522, 0.99).setOrigin(0)
       .setStrokeStyle(1, UI_FIELD.cyan, 0.7).setInteractive());
     let y = 20;
     [...impact.lines.slice(0,3),impact.lines[5], 'Read full impact on the card reader’s pages.'].forEach((line: string, index: number) => {
@@ -2048,12 +2048,12 @@ export function renderRewardInspectionChrome(context: {
 }) {
   const { scene, target, width, height, fontFamily, boldFontStyle } = context;
   const layer = scene.add.container(0, 0).setDepth(900).setName('reward-card-inspection');
-  const scrim = scene.add.rectangle(width / 2, height / 2, width, height, 0x020409, 0.86)
+  const scrim = scene.add.rectangle(width / 2, height / 2, width, height, 0x020409, 0.96)
     .setInteractive({ useHandCursor: true })
     .setName('reward-card-inspection-scrim');
   scrim.on('pointerdown', context.onClose);
   layer.add(scrim);
-  layer.add(scene.add.text(74, 38, 'Full card', {
+  layer.add(scene.add.text(184, 48, 'Full card', {
     fontFamily: TOKEN_DISPLAY_FONT,
     fontSize: '26px', resolution: 2,
     color: '#ffe1a3',
@@ -2090,8 +2090,8 @@ export function syncRewardCardInspection(scene: BattleScene, chrome: {
   scene.hideCardPreview();
   scene.rewardInspectionLayer = renderRewardInspectionChrome({ scene, ...chrome });
   const impact = rewardDeckImpact(scene, card);
-  const panel = scene.add.container(650, 120).setName('reward-deck-impact');
-  panel.add(scene.add.rectangle(0, 0, 430, 480, 0x071522, 1).setOrigin(0)
+  const panel = scene.add.container(650, 80).setName('reward-deck-impact');
+  panel.add(scene.add.rectangle(0, 0, 430, 570, 0x071522, 1).setOrigin(0)
     .setStrokeStyle(1, UI_FIELD.cyan, 0.6).setInteractive());
   const row = (y: number, text: string, size: number, color: string) => panel.add(boundedRewardText(scene.add.text(18, y, text, {
     fontFamily: UI_FONT, fontSize: `${size}px`, resolution: 2, color, wordWrap: { width: 394 }, lineSpacing: 3,

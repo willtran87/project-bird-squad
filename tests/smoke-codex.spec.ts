@@ -2950,7 +2950,7 @@ test('codex: active filter chips remove search and lens individually or together
     const state = JSON.parse(window.render_game_to_text?.() ?? '{}');
     return state.activeCardFilters?.visible === true
       && state.activeCardFilters?.count === 2
-      && state.activeCardFilters?.gridTop === 258;
+      && state.activeCardFilters?.gridTop === 262;
   });
 
   let state = JSON.parse(await page.evaluate(() => window.render_game_to_text?.() ?? '{}'));
@@ -2959,7 +2959,7 @@ test('codex: active filter chips remove search and lens individually or together
     count: 2,
     individualRemoval: true,
     clearAllRendered: true,
-    gridTop: 258,
+    gridTop: 262,
     clearsSet: false,
     clearsSort: false,
     affectsOwnership: false,
@@ -3087,7 +3087,7 @@ test('codex: active filter chips remove search and lens individually or together
     const state = JSON.parse(window.render_game_to_text?.() ?? '{}');
     return state.activeCardFilters?.visible === false
       && state.activeCardFilters?.count === 0
-      && state.activeCardFilters?.gridTop === 194;
+      && state.activeCardFilters?.gridTop === 198;
   });
   state = JSON.parse(await page.evaluate(() => window.render_game_to_text?.() ?? '{}'));
   expect(state.cardSearch.query).toBe('');
@@ -3273,7 +3273,7 @@ test('codex: Collection Atlas reports permanent set, rarity, and acquisition pro
       bottom: panel.getBounds().bottom,
     };
   });
-  expect(panelBounds).toEqual({ left: 40, top: 14, right: 1240, bottom: 698 });
+  expect(panelBounds).toEqual({ left: 40, top: 14, right: 1240, bottom: 690 });
 });
 
 test('codex: acquisition paths explain permanent missing-card sources without leaking concealed identities', async ({ page }) => {
@@ -3839,8 +3839,8 @@ test('collection path surfaces the next optional goal from title and route and r
       interactive: hit.input?.enabled === true,
     };
   });
-  expect(routeStrip.bounds).toEqual({ left: 720, top: 82, right: 1020, bottom: 140 });
-  expect(routeStrip.plateBounds).toEqual({ left: 720, top: 82, right: 1020, bottom: 140 });
+  expect(routeStrip.bounds).toEqual({ left: 720, top: 84, right: 1010, bottom: 142 });
+  expect(routeStrip.plateBounds).toEqual({ left: 720, top: 84, right: 1010, bottom: 142 });
   expect(routeStrip.contentInsidePlate).toBe(true);
   expect(routeStrip.interactive).toBe(true);
   await page.screenshot({ path: '.artifacts/test-results/collection-path-route.png', fullPage: true });
@@ -4924,9 +4924,9 @@ for (const mapIndex of [0, 1]) test(`new card shortcut opens the exact dossier a
   expect(strip).toMatchObject({
     newCardId: newestId,
     destination: 'Newest card dossier',
-    width: 300,
-    x: mapIndex === 0 ? 870 : 620,
-    y: mapIndex === 0 ? 111 : 656,
+    width: mapIndex === 0 ? 290 : 300,
+    x: mapIndex === 0 ? 865 : 620,
+    y: mapIndex === 0 ? 113 : 656,
   });
   expect(strip.height).toBeGreaterThanOrEqual(44);
   expect(strip.label).toBe('View new card');

@@ -157,17 +157,17 @@ export class MenuScene extends Phaser.Scene implements FlywaySceneHost {
     this.add.text(80, 102, 'Flight setup', {
       fontFamily: TOKEN_DISPLAY_FONT, fontSize: '34px', color: '#eee8d8',
     }).setResolution(2);
-    this.add.rectangle(640, 149, 1120, 1, 0x334954);
+    this.add.rectangle(640, 146, 1120, 1, 0x334954);
     this.add.rectangle(640, 600, 1120, 1, 0x334954);
     this.add.text(640, 580, '', {
       fontFamily: UI_FONT, fontSize: '21px', color: '#edf2f5',
     }).setResolution(2).setOrigin(0.5).setName('title-launch-summary');
     this.selectedDifficulty = Math.min(this.selectedDifficulty, getMaxUnlockedTier());
-    const difficultyPanel = this.add.rectangle(350, 496, 540, 128, 0x0b1723, 1)
+    const difficultyPanel = this.add.rectangle(350, 498, 540, 124, 0x0b1723, 1)
       .setName('title-ascension-backplate');
     this.menuFocusTargets.set('difficulty', difficultyPanel);
 
-    this.add.text(350, 420, 'Ascension', {
+    this.add.text(350, 419, 'Ascension', {
       fontFamily: UI_FONT,
       fontSize: '21px',
       fontStyle: UI_BOLD,
@@ -199,7 +199,7 @@ export class MenuScene extends Phaser.Scene implements FlywaySceneHost {
     if (!isLeaderUnlocked(this.menuAccount, this.selectedLeaderId)) this.selectedLeaderId = defaultLeaderId;
     this.inspectedLeaderId = this.selectedLeaderId;
 
-    this.add.text(80, 170, 'Choose your leader', {
+    this.add.text(80, 166, 'Choose your leader', {
       fontFamily: UI_FONT,
       fontSize: '21px',
       fontStyle: UI_BOLD,
@@ -209,9 +209,9 @@ export class MenuScene extends Phaser.Scene implements FlywaySceneHost {
     this.leaderPanels = [];
     flockLeaders.forEach((leader, index) => {
       const px = 188 + index * 226;
-      const py = 254;
+      const py = 248;
       const unlocked = isLeaderUnlocked(this.menuAccount, leader.id);
-      const rect = this.add.rectangle(px, py, 216, 124, 0x0b1723, unlocked ? 0.88 : 0.68)
+      const rect = this.add.rectangle(px, py, 216, 120, 0x0b1723, unlocked ? 0.88 : 0.68)
         .setStrokeStyle(0)
         .setInteractive({ useHandCursor: unlocked })
         .setName('title-leader-choice-backplate')
@@ -679,7 +679,7 @@ export class MenuScene extends Phaser.Scene implements FlywaySceneHost {
 
   private renderRunModeSelector() {
     const y = 490;
-    this.add.text(920, 420, 'Flight length', {
+    this.add.text(920, 419, 'Flight length', {
       fontFamily: UI_FONT, fontSize: '21px', fontStyle: UI_BOLD, color: '#eee8d8',
 
     }).setResolution(2).setOrigin(0.5);

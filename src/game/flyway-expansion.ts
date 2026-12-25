@@ -108,7 +108,7 @@ export function installFlyway(raw: FlywaySceneHost) {
     const outcome = battle && (scene.mode === 'runComplete' || scene.mode === 'defeat');
     const menu = scene.scene.key === 'MenuScene';
     const sx = rect.width / 1280, sy = rect.height / 720;
-    const left = `${rect.left + (outcome ? 24 : battle ? 14 : menu ? 92 : 16) * sx}px`;
+    const left = `${rect.left + (outcome ? 24 : battle ? 14 : menu ? 92 : 72) * sx}px`;
     const top = `${rect.top + (outcome ? 20 : battle ? 255 : menu ? 15 : 640) * sy}px`;
     if (launch.style.left !== left) launch.style.left = left;
     if (launch.style.top !== top) launch.style.top = top;

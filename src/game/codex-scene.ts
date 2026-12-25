@@ -104,11 +104,13 @@ const CARD_SEARCH_KEY = 'birdsquad.codexCardSearch';
 const CARD_SORT_KEY = 'birdsquad.codexCardSort';
 const CARD_SEARCH_MAX_LENGTH = 40;
 const CODEX_DIAGNOSTIC_ID_LIMIT = 256;
-const CODEX_NAV_Y = 30;
+const CODEX_NAV_Y = 34;
+/** Back's right edge meets the 1240 edge shared by the tools, the rule and the grid. */
+const CODEX_BACK_X = 1174;
 const CODEX_SECTION_X = 244;
 const CODEX_SECTION_STEP = 174;
 const CARD_SEARCH_X = 230;
-const CARD_SEARCH_Y = 96;
+const CARD_SEARCH_Y = 100;
 const CARD_SEARCH_WIDTH = 380;
 const CARD_SEARCH_HEIGHT = 52;
 const CARD_SORT_WIDTH = 136;
@@ -123,10 +125,10 @@ const CARD_ATLAS_X = 882;
 const CARD_ATLAS_WIDTH = 196;
 const CARD_NEW_X = 1052;
 const CARD_NEW_WIDTH = 128;
-const CARD_TAB_Y = 162;
-const CARD_GRID_TOP = 194;
-const CARD_FILTER_CHIP_Y = 228;
-const CARD_FILTER_GRID_TOP = 258;
+const CARD_TAB_Y = 166;
+const CARD_GRID_TOP = 198;
+const CARD_FILTER_CHIP_Y = 232;
+const CARD_FILTER_GRID_TOP = 262;
 // A complete card row fits between the filtered toolbar and the fixed footer.
 const CARD_TILE_HEIGHT = 390;
 const CARD_ROW_HEIGHT = 400;
@@ -134,10 +136,10 @@ const SAVED_VIEW_ROW_Y = 262;
 const SAVED_VIEW_ROW_STEP = 86;
 const SAVED_VIEW_ROW_WIDTH = 1104;
 const SAVED_VIEW_ROW_HEIGHT = 78;
-const SAVED_VIEW_SAVE_X = 1084;
+const SAVED_VIEW_SAVE_X = 1087;
 const SAVED_VIEW_SAVE_Y = 171;
 const ATLAS_ROW_X = 340;
-const ATLAS_ROW_Y = 218;
+const ATLAS_ROW_Y = 212;
 const ATLAS_ROW_WIDTH = 552;
 const ATLAS_ROW_STEP = 66;
 const codexShortcutBound = (code: string) => ['confirm', 'previous', 'next', 'back', 'mute', 'fullscreen']
@@ -3061,7 +3063,7 @@ export class CodexScene extends Phaser.Scene {
     const { cols, cellW, cellH } = this.codexGridShape();
     const gridLeft = (GAME_WIDTH - cols * cellW) / 2;
     const rows = Math.ceil((cardMode ? cards.length : itemMode ? items.length : leaderMode ? leaders.length : glossaryMode ? glossaryTerms.length : enemies.length) / cols);
-    this.gridMaxScroll = Math.max(0, rows * cellH - (bottom - top) + (cardMode ? 0 : 12));
+    this.gridMaxScroll = Math.max(0, rows * cellH - (bottom - top) + (cardMode ? -4 : 12));
     this.gridScrollTarget = clamp(this.gridScrollTarget, 0, this.gridMaxScroll);
     this.gridScroll = clamp(this.gridScroll, 0, this.gridMaxScroll);
 
@@ -3198,7 +3200,7 @@ export class CodexScene extends Phaser.Scene {
           : leaderMode
             ? `${flockLeaders.filter((leader) => isLeaderUnlocked(loadAccount(), leader.id)).length} / ${flockLeaders.length} Flock Leaders rallied`
             : this.codexDataPending()
-            ? `${encounterEnemyCount} enemies (loading reserves)`
+            ? `${encounterEnemyCount} enemies`
             : `${enemyAll.length} enemies · ${encounterEnemyCount} appear in flights`;
     if (!cardMode && !itemMode) {
       const summary = this.add.text(42, 66, subtitle,
@@ -3217,12 +3219,12 @@ export class CodexScene extends Phaser.Scene {
         this.codexDataFailed ? '#ff9b6a' : '#8df4ff', 'codex-section-status');
     }
 
-    const backX = GAME_WIDTH - 76;
+    const backX = CODEX_BACK_X;
     const backHit = quietButton(this, { x: backX, y: CODEX_NAV_Y, width: 132,
       label: this.returnScene === 'RouteScene' ? 'Route' : 'Back', name: 'codex-back-hit',
       focused: this.focusZone === 'back', onActivate: () => { playUiSound('close'); this.returnToOrigin(); } });
     this.root.add([backHit, backHit.getData('labelObject')]);
-    renderAudioToggleControl(this, (obj) => this.root.add(obj), GAME_WIDTH - 179, CODEX_NAV_Y);
+    renderAudioToggleControl(this, (obj) => this.root.add(obj), CODEX_BACK_X - 103, CODEX_NAV_Y);
     if (cardMode) {
       this.renderCardSearchControl();
       this.renderCollectionTool(1184, 112, 'Collection', this.collectionToolsOpen ? 'Less −' : 'Tools +',
@@ -3453,14 +3455,14 @@ export class CodexScene extends Phaser.Scene {
       .setInteractive().setName('codex-collection-atlas-scrim');
     scrim.on('pointerdown', () => this.closeCollectionAtlas());
     this.root.add(scrim);
-    this.root.add(this.add.rectangle(640, 356, 1200, 684, 0x09131f, 1)
+    this.root.add(this.add.rectangle(640, 352, 1200, 676, 0x09131f, 1)
       .setRounded(10).setStrokeStyle(1.4, 0xc9b079, 0.68).setInteractive().setName('codex-collection-atlas-panel'));
     const atlasTrim = this.add.graphics().setName('codex-collection-atlas-trim');
     if ('fillGradientStyle' in atlasTrim) {
       atlasTrim.fillGradientStyle(0x1a3247, 0x1a3247, 0x09131f, 0x09131f, 0.38, 0.38, 0, 0).fillRect(42, 16, 1196, 108);
     }
     atlasTrim.fillStyle(0xd8bc77, 0.78).fillRect(64, 22, 1152, 2);
-    for (const [cx0, cy0, sx, sy] of [[52, 26, 1, 1], [1228, 26, -1, 1], [52, 686, 1, -1], [1228, 686, -1, -1]] as const) {
+    for (const [cx0, cy0, sx, sy] of [[52, 26, 1, 1], [1228, 26, -1, 1], [52, 678, 1, -1], [1228, 678, -1, -1]] as const) {
       atlasTrim.lineStyle(1.6, 0xffe29a, 0.75).lineBetween(cx0, cy0, cx0 + sx * 16, cy0).lineBetween(cx0, cy0, cx0, cy0 + sy * 16);
     }
     this.root.add(atlasTrim);
@@ -3469,17 +3471,17 @@ export class CodexScene extends Phaser.Scene {
     text(atlas.overall.owned + ' collected  ·  ' + atlas.overall.discovered + ' encountered  ·  ' + atlas.overall.total + ' total',
       64, 123, 850, 22, 'totals', '#dffbff');
     text(atlas.overall.stage, 1216, 125, 280, 18, 'stage', UI_GOLD).setOrigin(1, 0);
-    this.root.add(this.add.rectangle(64, 160, 1152, 5, 0x1d2e3d, 1).setOrigin(0, 0.5));
-    if (atlas.overall.discovered > atlas.overall.owned) this.root.add(this.add.rectangle(64, 160,
+    this.root.add(this.add.rectangle(64, 157, 1152, 5, 0x1d2e3d, 1).setOrigin(0, 0.5));
+    if (atlas.overall.discovered > atlas.overall.owned) this.root.add(this.add.rectangle(64, 157,
       1152 * atlas.overall.discovered / Math.max(1, atlas.overall.total), 5, 0x5ca8c2, 0.5).setOrigin(0, 0.5));
-    if (atlas.overall.owned > 0) this.root.add(this.add.rectangle(64, 160,
+    if (atlas.overall.owned > 0) this.root.add(this.add.rectangle(64, 157,
       1152 * atlas.overall.owned / Math.max(1, atlas.overall.total), 5, UI_FIELD.gold, 1).setOrigin(0, 0.5));
-    this.renderCodexCloseControl(1190, 60, () => this.closeCollectionAtlas());
+    this.renderCodexCloseControl(1176, 66, () => this.closeCollectionAtlas());
 
     const famColors: Record<string, number> = {
       major: 0xe8b830, aviary: 0xe8c24a, plumes: 0xff9d4d, quills: 0xc9a6ff, basins: 0x6fd0e6, nests: 0x8fd6a0, snags: 0xff7a6e,
     };
-    text('Sets · collected / total', 64, 163, 552, 18, 'sets-heading', UI_CYAN);
+    text('Sets · collected / total', 64, 160, 552, 18, 'sets-heading', UI_CYAN);
     atlas.families.forEach((family, index) => {
       const y = ATLAS_ROW_Y + index * ATLAS_ROW_STEP;
       const selected = index === atlas.selectedIndex;
@@ -3513,7 +3515,7 @@ export class CodexScene extends Phaser.Scene {
       text(family.owned + '/' + family.total, 598, y - 24, 100, 22, 'family-count', family.complete ? UI_GOLD : '#b8e8f4').setOrigin(1, 0);
     });
     text('Permanent cards. No rotation, season, or store gate.\nMilestones grant badges, never power.',
-      64, 651, 552, 18, 'availability', UI_SOFT);
+      88, 641, 528, 18, 'availability', UI_SOFT);
 
     const rarColors = [0xaebec9, 0x6fd0e6, 0xf2c97d, 0xdf9eff] as const;
     text('Rarity · collected / total', 672, 183, 544, 18, 'rarity-heading', UI_CYAN);
@@ -3602,7 +3604,7 @@ export class CodexScene extends Phaser.Scene {
       };
     }
     if (this.focusZone === 'entries') return this.entryFocusGeometry();
-    if (this.focusZone === 'back') return { x: GAME_WIDTH - 76, y: CODEX_NAV_Y, width: 140, height: MIN_SUPPORTED_TOUCH_TARGET };
+    if (this.focusZone === 'back') return { x: CODEX_BACK_X, y: CODEX_NAV_Y, width: 140, height: MIN_SUPPORTED_TOUCH_TARGET };
     if (this.focusZone === 'detail') {
       const point = this.detailClosePoint ?? { x: GAME_WIDTH - 206, y: 74 };
       return { x: point.x, y: point.y, width: MIN_SUPPORTED_TOUCH_TARGET, height: MIN_SUPPORTED_TOUCH_TARGET };
@@ -3717,14 +3719,6 @@ export class CodexScene extends Phaser.Scene {
       fontSize: '18px',
       color: '#9fb6c4',
     }).setResolution(2).setOrigin(0.5).setName('codex-input-hint'));
-  }
-
-  private renderCodexScrollCue(x: number, y: number, atTop: boolean) {
-    this.root.add(this.add.rectangle(x, y, 104, 30, 0x07101c, 0.96)
-      .setName('codex-scroll-cue-frame'));
-    this.root.add(this.add.text(x, y, atTop ? 'Top ↑' : 'More ↓', {
-      fontFamily: UI_FONT, fontSize: '19px', color: atTop ? '#f5d38a' : UI_SOFT, resolution: 2,
-    }).setOrigin(0.5));
   }
 
   private renderCodexGridScrollCue(x: number, y: number, atEnd: boolean) {
@@ -3844,16 +3838,16 @@ export class CodexScene extends Phaser.Scene {
     this.root.add(this.add.rectangle(left, viewBottom, right - left, bottom - viewBottom, 0x0c1420, 1).setOrigin(0).setInteractive());
     this.root.add(this.add.rectangle(640, 360, right - left, bottom - top, 0x0c1420, 0).setStrokeStyle(1, 0x8df4ff, 0.6));
     if (this.detailMaxScroll > 0) {
-      for (const [x, delta, label, name] of [[right - 264, -1, 'Earlier ↑', 'back'], [right - 100, 1, 'More ↓', 'more']] as const) {
+      for (const [x, delta, label, name] of [[right - 256, -1, 'Earlier ↑', 'back'], [right - 100, 1, 'More ↓', 'more']] as const) {
         const enabled = delta < 0 ? this.detailScrollTarget > 0 : this.detailScrollTarget < this.detailMaxScroll;
-        const hit = quietButton(this, { x, y: bottom - 41, width: 144, label, enabled,
+        const hit = quietButton(this, { x, y: bottom - 45, width: 144, label, enabled,
           name: `codex-glossary-scroll-${name}`, onActivate: () => {
           this.detailScrollTarget = clamp(this.detailScrollTarget + delta * (viewBottom - viewTop) * 0.7, 0, this.detailMaxScroll);
         } });
         this.root.add([hit, hit.getData('labelObject')]);
       }
     }
-    this.renderCodexCloseControl(right - 48, top + 38, close);
+    this.renderCodexCloseControl(right - 68, top + 46, close);
   }
 
   private cardAccent(card: Card) {
@@ -4277,7 +4271,7 @@ export class CodexScene extends Phaser.Scene {
       .setStrokeStyle(1, UI_FIELD.cyan, 0.6).setInteractive().setName('codex-saved-views-panel'));
     text('Saved Collection Views', 88, 54, 980, 30, 'title', UI_GOLD).setFontFamily(TOKEN_DISPLAY_FONT).setFontStyle(UI_BOLD);
     text('Keep up to four combinations of set, lens, search, and sorting.', 88, 96, 1020, 18, 'intro', UI_SOFT);
-    this.renderCodexCloseControl(1190, 66, () => this.closeSavedCollectionViews());
+    this.renderCodexCloseControl(1152, 74, () => this.closeSavedCollectionViews());
     text('Current: ' + criteriaLabel(current), 88, 134, 890, 18, 'current-criteria', UI_CYAN);
     text(searchLabel(current), 88, 163, 870, 20, 'current-query', '#dffbff');
     this.renderSavedCollectionViewButton(SAVED_VIEW_SAVE_X, SAVED_VIEW_SAVE_Y, 210,
@@ -4315,12 +4309,12 @@ export class CodexScene extends Phaser.Scene {
       });
     }
     const hasSelection = this.savedCollectionViews.length > 0;
-    this.renderSavedCollectionViewButton(268, 596, 320, hasSelection ? 'Apply selected' : 'Save first view',
+    this.renderSavedCollectionViewButton(248, 596, 320, hasSelection ? 'Apply selected' : 'Save first view',
       hasSelection ? controlBindingLabel('confirm') + ' / A' : 'Ctrl+S / X',
       () => hasSelection ? this.applySelectedCollectionView() : this.saveCurrentCollectionView(), 'codex-saved-view-apply-hit', false);
     this.renderSavedCollectionViewButton(640, 596, 320, this.savedViewRemoval ? 'Confirm removal' : 'Remove selected', 'Delete / Y',
       () => this.deleteSelectedCollectionView(), 'codex-saved-view-delete-hit', !hasSelection);
-    this.renderSavedCollectionViewButton(1012, 596, 320, this.savedViewRemoval ? 'Cancel removal' : 'Close', controlBindingLabel('back') + ' / B / Select',
+    this.renderSavedCollectionViewButton(1032, 596, 320, this.savedViewRemoval ? 'Cancel removal' : 'Close', controlBindingLabel('back') + ' / B / Select',
       () => this.handleCodexBack(), 'codex-saved-view-close-hit', false);
     const status: Record<typeof this.savedCollectionViewStatus, string> = {
       idle: this.savedCollectionViews.length + '/' + CODEX_SAVED_VIEW_LIMIT + ' saved · Included in complete save backups · Never affects power',
@@ -4592,16 +4586,16 @@ export class CodexScene extends Phaser.Scene {
         this.detailScroll >= this.detailMaxScroll - 1 ? 'End of entry' : 'Scroll · ↑ / ↓', {
           fontFamily: UI_FONT, fontSize: '19px', color: UI_MUTED,
         }).setResolution(2).setName('codex-item-scroll-hint'));
-      for (const [x, delta, label, name] of [[856, -1, 'Earlier ↑', 'back'], [1012, 1, 'More ↓', 'more']] as const) {
+      for (const [x, delta, label, name] of [[right - 256, -1, 'Earlier ↑', 'back'], [right - 100, 1, 'More ↓', 'more']] as const) {
         const enabled = delta < 0 ? this.detailScrollTarget > 0 : this.detailScrollTarget < this.detailMaxScroll;
-        const hit = quietButton(this, { x, y: bottom - 41, width: 144, label, enabled,
+        const hit = quietButton(this, { x, y: bottom - 45, width: 144, label, enabled,
           name: `codex-item-scroll-${name}`, onActivate: () => {
           this.detailScrollTarget = clamp(this.detailScrollTarget + delta * (viewBottom - viewTop) * 0.7, 0, this.detailMaxScroll);
         } });
         this.root.add([hit, hit.getData('labelObject')]);
       }
     }
-    this.renderCodexCloseControl(right - 48, top + 38, close);
+    this.renderCodexCloseControl(right - 68, top + 46, close);
   }
 
   private renderWaymarkThumb(layer: Phaser.GameObjects.Container, mark: RuntimeRouteMark, cx: number, cy: number) {
@@ -4752,16 +4746,16 @@ export class CodexScene extends Phaser.Scene {
       fontFamily: UI_FONT, fontSize: '19px', color: accentText,
     }).setResolution(2));
     if (this.detailMaxScroll > 0) {
-      for (const [x, delta, label, name] of [[856, -1, 'Earlier ↑', 'back'], [1012, 1, 'More ↓', 'more']] as const) {
+      for (const [x, delta, label, name] of [[right - 256, -1, 'Earlier ↑', 'back'], [right - 100, 1, 'More ↓', 'more']] as const) {
         const enabled = delta < 0 ? this.detailScrollTarget > 0 : this.detailScrollTarget < this.detailMaxScroll;
-        const hit = quietButton(this, { x, y: bottom - 41, width: 144, label, enabled,
+        const hit = quietButton(this, { x, y: bottom - 45, width: 144, label, enabled,
           name: `codex-leader-scroll-${name}`, onActivate: () => {
           this.detailScrollTarget = clamp(this.detailScrollTarget + delta * (viewBottom - viewTop) * 0.7, 0, this.detailMaxScroll);
         } });
         this.root.add([hit, hit.getData('labelObject')]);
       }
     }
-    this.renderCodexCloseControl(right - 48, top + 38, close);
+    this.renderCodexCloseControl(right - 68, top + 46, close);
   }
 
   private fittedTextureSize(key: string, maxW: number, maxH: number) {
@@ -5252,7 +5246,7 @@ export class CodexScene extends Phaser.Scene {
     const wrap = right - tx - 32;
     const flightDeckAction = this.canOpenCurrentCardInFlightDeck(card.id);
     const viewTop = 104;
-    const viewBottom = 560;
+    const viewBottom = 554;
     const viewH = viewBottom - viewTop;
     const flav = this.codexData?.getCardFlavor(card.id);
     const meaning = this.codexData?.getCardMeaning(card.id);
@@ -5555,7 +5549,7 @@ export class CodexScene extends Phaser.Scene {
       fontFamily: UI_FONT, fontSize: '19px', fontStyle: UI_BOLD, color: UI_MUTED,
     }).setResolution(2).setOrigin(0, 0.5).setName('codex-card-detail-kicker'));
     if (this.detailMaxScroll > 0) {
-      this.root.add(this.add.text(tx, 598, this.detailScroll >= this.detailMaxScroll - 1
+      this.root.add(this.add.text(tx, 586, this.detailScroll >= this.detailMaxScroll - 1
         ? 'End of entry' : 'Read more · Scroll / ↑ ↓', {
         fontFamily: UI_FONT, fontSize: '18px', color: UI_SOFT,
       }).setResolution(2).setOrigin(0, 0.5).setName('codex-card-detail-reading-status'));
@@ -5563,7 +5557,7 @@ export class CodexScene extends Phaser.Scene {
         ['back', 'Earlier', right - 200, -1], ['more', '↓ More', right - 80, 1],
       ] as const) {
         const enabled = delta < 0 ? this.detailScrollTarget > 0 : this.detailScrollTarget < this.detailMaxScroll;
-        const hit = quietButton(this, { x, y: 598, width: 112, label, enabled,
+        const hit = quietButton(this, { x, y: 586, width: 112, label, enabled,
           name: `codex-card-scroll-${name}`, onActivate: () => {
           this.detailScrollTarget = clamp(this.detailScrollTarget + delta * viewH * 0.7, 0, this.detailMaxScroll);
         } });
@@ -5571,12 +5565,12 @@ export class CodexScene extends Phaser.Scene {
         this.root.add(hit.getData('labelObject'));
       }
     }
-    this.renderCardFavoriteControl(208, 664, card);
-    this.renderCardTargetControl(496, 664, card);
-    this.renderCardTagControl(784, 664, card);
-    this.renderCardShowcaseControl(1072, 664, card);
-    if (flightDeckAction) this.renderCardFlightDeckControl(right - 232, 64, card);
-    this.renderCodexCloseControl(right - 52, 66, closeDetail);
+    this.renderCardFavoriteControl(196, 652, card);
+    this.renderCardTargetControl(492, 652, card);
+    this.renderCardTagControl(788, 652, card);
+    this.renderCardShowcaseControl(1084, 652, card);
+    if (flightDeckAction) this.renderCardFlightDeckControl(right - 252, 68, card);
+    this.renderCodexCloseControl(right - 64, 68, closeDetail);
     if (this.cardJournalInput && this.cardJournalEditingId === card.id) {
       this.renderCardJournalPrompt();
     }
@@ -5619,8 +5613,8 @@ export class CodexScene extends Phaser.Scene {
 
     const tx = left + 430;
     const wrap = right - tx - 32;
-    const viewTop = mTop + 48;
-    const viewBottom = mBottom - 64;
+    const viewTop = mTop + 80;
+    const viewBottom = mBottom - 82;
     const viewH = viewBottom - viewTop;
     let yy = viewTop - this.detailScroll;
     const heading = (t: string, color: string) => {
@@ -5716,9 +5710,16 @@ export class CodexScene extends Phaser.Scene {
     }).setResolution(2));
 
     if (this.detailMaxScroll > 0) {
-      this.renderCodexScrollCue(right - 64, mBottom - 18, this.detailScroll >= this.detailMaxScroll);
+      for (const [x, delta, label, name] of [[right - 256, -1, 'Earlier ↑', 'back'], [right - 100, 1, 'More ↓', 'more']] as const) {
+        const enabled = delta < 0 ? this.detailScrollTarget > 0 : this.detailScrollTarget < this.detailMaxScroll;
+        const hit = quietButton(this, { x, y: mBottom - 45, width: 144, label, enabled,
+          name: `codex-enemy-scroll-${name}`, onActivate: () => {
+          this.detailScrollTarget = clamp(this.detailScrollTarget + delta * viewH * 0.7, 0, this.detailMaxScroll);
+        } });
+        this.root.add([hit, hit.getData('labelObject')]);
+      }
     }
 
-    this.renderCodexCloseControl(right - 48, mTop + 38, closeDetail);
+    this.renderCodexCloseControl(right - 68, mTop + 46, closeDetail);
   }
 }

@@ -765,6 +765,7 @@ export const battleCoreUiIconIds: UiIconId[] = [
   'combat-tooltip-frame',
   'combat-waymark-feedback-frame',
   'enemy-intent-ring',
+  'pause-medallion',
   'roost-nest',
   'route-pin',
   'scrap-gear',
@@ -794,7 +795,7 @@ export const battleSystemUiIconIds = uiIconIdsFor(
 
 export const routeUiIconIds = uiIconIdsFor(
   ['boss-prep-', 'card-picker-', 'deck-review-', 'district-advance-', 'flock-stats-', 'market-', 'reward-', 'route-', 'run-kit-', 'system-'],
-  ['audio-toggle-pulse-ring', 'cache-lockbox-medallion', 'card-hover-dossier-frame', 'card-hover-stat-chip-frame', 'close-medallion', 'confirm-exit-command-frame', 'confirm-exit-frame', 'deck-stack', 'flock-heart', 'locked-padlock', 'open-sky-medallion', 'overlay-close-command-frame', 'overlay-panel-flourish', 'scrap-gear', 'sky-guard-medallion', 'supply-pouch', 'waymark-compass']
+  ['audio-toggle-pulse-ring', 'cache-lockbox-medallion', 'card-hover-dossier-frame', 'card-hover-stat-chip-frame', 'close-medallion', 'confirm-exit-command-frame', 'confirm-exit-frame', 'deck-stack', 'flock-heart', 'locked-padlock', 'open-sky-medallion', 'overlay-close-command-frame', 'overlay-panel-flourish', 'pause-medallion', 'scrap-gear', 'sky-guard-medallion', 'supply-pouch', 'waymark-compass']
 );
 
 export const routeEssentialUiIconIds: UiIconId[] = [
