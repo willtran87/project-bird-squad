@@ -79,11 +79,16 @@ const budgets = [
   { label: 'platform rendering lazy module', pattern: /^platform-rendering-.*\.js$/, maxKb: 7, hard: true },
   // Phone landscape lens, framing and rails; the platform gate requests it only below 1000x560 (8.9 KB).
   { label: 'compact lens lazy module', pattern: /^compact-lens-.*\.js$/, maxKb: 10, hard: true },
-  // Opening film: scene, shot list and score, requested only on a first launch or from Settings (28.8 KB).
-  { label: 'cold open lazy module', pattern: /^cold-open-scene-.*\.js$/, maxKb: 31, hard: true },
+  // Opening film, requested on every launch, after the title's own code: scene, shot list and score
+  // (22.7 KB), and the worker that draws every picture from code (89.2 KB; it replaced 1.85 MB of
+  // WebP). The same drawing code is a second chunk, fetched only where workers cannot run.
+  { label: 'cold open lazy module', pattern: /^cold-open-scene-.*\.js$/, maxKb: 24, hard: true },
+  { label: 'cold open drawing worker', pattern: /^film-worker-.*\.js$/, maxKb: 92, hard: true },
+  { label: 'cold open drawing fallback', pattern: /^film-frame-.*\.js$/, maxKb: 85, hard: true },
   // Daily Flight, run recap/photo card and Collection ceremony scenes; the title
   // requests this after its first frame. Narrative copy rides with the arrival card.
-  { label: 'engagement scenes lazy module', pattern: /^engagement-.*\.js$/, maxKb: 30, hard: true },
+  // +0.5 KB: the title's Replay Opening button.
+  { label: 'engagement scenes lazy module', pattern: /^engagement-.*\.js$/, maxKb: 30.5, hard: true },
   { label: 'leader portrait manifest', pattern: /^leader-portraits-.*\.js$/, maxKb: 2, hard: true },
   { label: 'narrative threads lazy module', pattern: /^narrative-threads-.*\.js$/, maxKb: 14, hard: true },
   { label: 'spectacle stage lazy module', pattern: /^spectacle-.*\.js$/, maxKb: 24, hard: true },

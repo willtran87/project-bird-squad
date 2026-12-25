@@ -13,9 +13,10 @@ run. Rotating or returning to a supported display resumes the same game state.
 
 ## Opening Film
 
-A first launch plays the 13-shot cold open before the title. Skip it with
-Escape or the Skip button; replay it from **Settings → Cold Open**, or add
-`?coldOpen=1` to the address.
+Every time the game loads, it plays the 15-shot cold open, animated pixel art
+drawn entirely from code, before the title. Skip it with the Skip button,
+Escape, or a controller's B button. Watch it again with **Replay Opening** on
+the title, or **Settings → Opening Film**.
 
 ## Safe Practice
 

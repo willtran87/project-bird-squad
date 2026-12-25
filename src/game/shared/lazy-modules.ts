@@ -1,8 +1,7 @@
 import type Phaser from 'phaser';
 import type { RuntimeRouteMark } from '../types';
 import { lazyModule } from '../lazy-module';
-import { safeStorageGet } from '../safe-storage';
-import { LAZY_LOAD_FAILED, SHARED_ROUTE_SEED } from './session-config';
+import { LAZY_LOAD_FAILED } from './session-config';
 import { waymarkCompactArtAssets } from '../../art-assets';
 import { formatEffects } from './effect-text';
 import { formatWaymarkTrigger, routeMarkAccent, routeMarkEffects, routeMarkFamilyLabel, waymarkGlyph, waymarkSynergyTags } from './route-text';
@@ -166,13 +165,9 @@ export function registerCodexScene(game: Phaser.Game, module: CodexSceneModule) 
 
 const loadColdOpenModule = lazyModule(() => import('../cold-open/cold-open-scene'));
 
-/** The cold open plays once, for someone who has never flown. Shared-route links
- * go straight to their route. Automated browsers always look new, so they skip
- * it too; `?coldOpen=1` plays it anywhere, for tests and review. */
-export function coldOpenDue() {
-  return /[?&]coldOpen=1\b/.test(location.search) || (!navigator.webdriver && !SHARED_ROUTE_SEED
-    && !['coldOpen', 'account', 'run.active', 'run.finished', 'runs'].some((key) => safeStorageGet(`birdsquad.${key}`)));
-}
+/** The opening film plays every time the game loads. Automated browsers go
+ * straight to the title; `?coldOpen=1` plays it there too, for tests and review. */
+export const coldOpenDue = () => !navigator.webdriver || /[?&]coldOpen=1\b/.test(location.search);
 
 /** Resolves false when the film could not be shown and the caller should carry on. */
 export const openColdOpen = (scene: Phaser.Scene, replay?: boolean) =>

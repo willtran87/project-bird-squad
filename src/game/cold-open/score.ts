@@ -1,6 +1,6 @@
 import { leaderCall, type LeaderCallId } from '../audio-events';
 import { birdCall, noise, tone, type SynthContext } from '../audio-voices';
-import { SHOTS } from './film';
+import { BLOWS, FINAL_BLOW, FIRST_BLOW, SHOTS } from './film';
 
 export interface ScoreLevels { muted: boolean; music: number; sfx: number; voice: number; ambience: number }
 type Lane = 'music' | 'sfx' | 'voice' | 'ambience';
@@ -119,13 +119,36 @@ export class FilmScore {
     midis.forEach((midi, index) => this.horn(midi, seconds, volume, (index - 1.5) * 0.25, index * 0.05));
   }
 
+  /** A soft bed under the horns: slow in, slow out. */
+  pad(midis: number[], seconds: number, volume: number) {
+    const { ctx } = this, now = ctx.currentTime, filter = ctx.createBiquadFilter(), gain = ctx.createGain();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(420, now);
+    filter.frequency.linearRampToValueAtTime(1100, now + seconds * 0.5);
+    filter.frequency.linearRampToValueAtTime(420, now + seconds);
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(volume, now + seconds * 0.4);
+    gain.gain.linearRampToValueAtTime(0, now + seconds);
+    filter.connect(gain);
+    gain.connect(this.lanes.music);
+    for (const midi of midis) for (const detune of [-6, 6]) {
+      const voice = ctx.createOscillator();
+      voice.type = 'triangle';
+      voice.frequency.value = 440 * 2 ** ((midi - 69) / 12);
+      voice.detune.value = detune;
+      voice.connect(filter);
+      voice.start(now);
+      voice.stop(now + seconds);
+    }
+  }
+
   call(leader: LeaderCallId, pan: number, volume: number) {
-    birdCall({ ...this.lane('voice', volume * 9), defaultPan: pan }, leaderCall(leader));
+    birdCall({ ...this.lane('voice', volume * 16), defaultPan: pan }, leaderCall(leader));
   }
 
   slam(frequency: number, pan: number) {
-    tone(this.lane('sfx'), frequency, frequency * 0.45, 0.5, 'sine', 0.5, pan);
-    noise(this.lane('sfx'), 0.28, frequency * 6, 0.5, 0, 0.8, 'lowpass', pan);
+    tone(this.lane('sfx'), frequency, frequency * 0.45, 0.5, 'sine', 0.36, pan);
+    noise(this.lane('sfx'), 0.28, frequency * 6, 0.36, 0, 0.8, 'lowpass', pan);
   }
 
   bell() {
@@ -142,6 +165,25 @@ export class FilmScore {
     tone(this.lane('sfx'), 180, 60, 0.5, 'triangle', 0.2, 0.2);
   }
 
+  /** A war drum: deep, short, and off the walls. */
+  drum(volume: number, frequency = 74) {
+    tone(this.lane('sfx'), frequency, frequency * 0.5, 0.26, 'sine', volume);
+    noise(this.lane('sfx'), 0.05, 420, volume * 0.5, 0, 0.9);
+  }
+
+  /** Wings folded, coming fast. */
+  dash(volume: number, pan: number) { noise(this.lane('sfx'), 0.3, 1500, volume, 0, 0.8, 'bandpass', pan); }
+
+  /** A blow lands: crack, body, and the air going out. */
+  blow(weight: number, pan: number) {
+    noise(this.lane('sfx'), 0.05, 3200, 0.2 * weight, 0, 0.8, 'bandpass', pan);
+    noise(this.lane('sfx'), 0.3, 700, 0.42 * weight, 0, 0.7, 'lowpass', pan);
+    tone(this.lane('sfx'), 150, 46, 0.32, 'sine', 0.34 * weight, pan);
+    tone(this.lane('sfx'), 330, 110, 0.12, 'square', 0.03 * weight, pan);
+  }
+
+  /** The last lamp falters. */
+  wane(volume: number) { tone(this.lane('sfx'), 210, 140, 0.35, 'triangle', volume, -0.5); }
   breath() { noise(this.lane('voice'), 0.7, 1500, 0.05, 0, 1); }
   wingbeat() { noise(this.lane('sfx'), 0.5, 500, 0.5, 0, 0.7); }
 
@@ -162,21 +204,33 @@ export class FilmScore {
 
 type Cue = readonly [at: number, play: (score: FilmScore) => void];
 
+/** Who lands each blow, how loud they call, and the chord it adds to. */
+const STRIKERS = [['talon', 0.5, 50], ['tidewarden', 0.9, 53], ['spark_caller', 0.6, 57], ['roostkeeper', 0.65, 60]] as const;
+const inOrder = (cues: Cue[]) => cues.sort((a, b) => a[0] - b[0]);
+
 /** One list per shot. The leap and title carry the menu theme's ii-V-I in D. */
 export const CUES: readonly (readonly Cue[])[] = [
-  [[0.9, (s) => s.horn(48, 2.6)], [2.3, (s) => s.horn(55, 3)]],
-  [[0.3, (s) => s.horn(57, 2.6, 0.09, -0.2)], [1.7, (s) => s.ticks()]],
-  [[0.3, (s) => s.horn(59, 2.6, 0.09)], [1.7, (s) => s.bell()]],
-  [[0.2, (s) => s.horn(60, 0.95, 0.12, -0.3)], [1.1, (s) => s.choke()]],
+  [[0, (s) => s.pad([48, 55, 64], 7, 0.014)], [0.9, (s) => s.horn(48, 2.6, 0.14)], [2.3, (s) => s.horn(55, 3, 0.15)]],
+  [[0, (s) => s.pad([45, 52, 60], 5, 0.015)], [0.3, (s) => s.horn(57, 2.6, 0.13, -0.2)], [1.7, (s) => s.ticks()]],
+  [[0, (s) => s.pad([43, 50, 59], 4.4, 0.017)], [0.3, (s) => s.horn(59, 2.6, 0.14)], [1.7, (s) => s.bell()]],
+  [[0.2, (s) => s.horn(60, 0.95, 0.2, -0.3)], [1.1, (s) => s.choke()]],
   [[0, (s) => s.slam(92, 0.7)], [0.65, (s) => s.slam(78, 0.25)], [1.3, (s) => s.slam(66, -0.25)], [1.95, (s) => s.slam(52, -0.7)]],
-  [],
+  [[3.25, (s) => s.wane(0.05)], [3.8, (s) => s.wane(0.09)]],
   [[0.8, (s) => s.breath()]],
-  [[0, (s) => s.call('fledgling', 0, 1.1)]],
+  [[0, (s) => { s.call('fledgling', 0, 1.3); s.pad([50, 57, 62], 3.4, 0.032); }]],
   [[0.3, (s) => s.call('fledgling', -0.4, 0.16)], [0.9, (s) => s.call('fledgling', -0.8, 0.05)]],
-  [[0, (s) => s.call('spark_caller', 0.6, 1)], [1.15, (s) => s.call('talon', 0.2, 0.75)],
-    [2.3, (s) => s.call('tidewarden', -0.3, 1.3)], [3.45, (s) => s.call('roostkeeper', -0.7, 1)]],
-  [[0.2, (s) => s.call('fledgling', 0.5, 0.5)], [0.5, (s) => s.call('spark_caller', 0.3, 0.5)], [0.8, (s) => s.call('talon', -0.1, 0.35)],
+  // Each answer adds a note to the chord the film ends on.
+  [[0, (s) => { s.call('spark_caller', 0.6, 1); s.horn(50, 5, 0.12, 0.5); }], [1.15, (s) => { s.call('talon', 0.2, 0.75); s.horn(57, 4, 0.12, 0.2); }],
+    [2.3, (s) => { s.call('tidewarden', -0.3, 1.3); s.horn(62, 3, 0.11, -0.2); }], [3.45, (s) => { s.call('roostkeeper', -0.7, 1); s.horn(66, 2.4, 0.11, -0.5); }]],
+  [[0, (s) => s.pad([50, 57, 62, 66], 4.4, 0.013)], [0.2, (s) => s.call('fledgling', 0.5, 0.5)], [0.5, (s) => s.call('spark_caller', 0.3, 0.5)], [0.8, (s) => s.call('talon', -0.1, 0.35)],
     [1.1, (s) => s.call('tidewarden', -0.4, 0.8)], [1.4, (s) => s.call('roostkeeper', -0.7, 0.5)], [2.2, (s) => s.horn(38, 2.6, 0.2, 0.6)]],
-  [[0, (s) => { s.wingbeat(); s.chord([52, 55, 59, 62], 2.2, 0.055); }], [1.6, (s) => s.chord([57, 61, 64, 67], 3, 0.06)]],
-  [[1.2, (s) => { s.chord([50, 54, 57, 61], 3.8, 0.075); s.horn(38, 3.7, 0.14); }]],
+  // The fight: drums from the first wing, and every blow on its picture.
+  inOrder([[0, (s) => { s.horn(38, 2.8, 0.2, 0.5); s.horn(39, 2.6, 0.11, 0.6); }], ...[0.7, 0.95, 1.2, 1.9, 2.1, 2.3, 2.5].map((at, i): Cue => [at, (s) => s.drum(0.2 + i * 0.03)]),
+    ...[0.72, 1.15, 1.5].map((at, i): Cue => [at, (s) => s.dash(0.16, 0.5 - i * 0.4)]), [FIRST_BLOW[0], (s) => { s.blow(1.1, -0.2); s.call('fledgling', -0.3, 0.4); }]]),
+  inOrder([[0, (s) => { s.horn(38, 2.6, 0.2); s.horn(45, 2.6, 0.13); }], ...Array.from({ length: 13 }, (_, i): Cue => [0.02 + i * 0.27, (s) => s.drum(i % 4 ? 0.17 : 0.3, i % 4 ? 86 : 70)]),
+    ...BLOWS.flatMap(([at, x], i): Cue[] => { const pan = x / 320 - 1, [name, loud, midi] = STRIKERS[i]; return [[at - 0.2, (s) => s.dash(0.13, pan - 0.5)], [at, (s) => { s.blow(0.8, pan); s.call(name, pan, loud); s.horn(midi, 1.5, 0.17, pan); }]]; }),
+    [2.45, (s) => { s.horn(34, 1.5, 0.26, 0.5); s.horn(40, 1.4, 0.14, 0.6); }], [3.25, (s) => { s.dash(0.24, 0); s.call('fledgling', -0.3, 1); }],
+    [FINAL_BLOW[0], (s) => { s.blow(1.7, 0); s.slam(58, 0); s.chord([45, 52, 57, 61], 1.6, 0.13); }]]),
+  [[0, (s) => { s.wingbeat(); s.chord([52, 55, 59, 62], 2.2, 0.12); }], [1.6, (s) => s.chord([57, 61, 64, 67], 3, 0.125)]],
+  [[1.2, (s) => { s.chord([50, 54, 57, 61], 3.8, 0.13); s.pad([62, 66, 69], 4.6, 0.018); s.horn(38, 3.7, 0.15); }]],
 ];

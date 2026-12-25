@@ -1,89 +1,88 @@
 import Phaser from 'phaser';
 import { prefersLeanEffects } from '../graphics-quality';
 import { bindControlActions, controlActionForCode } from '../input-bindings';
-import { safeStorageSet } from '../safe-storage';
 import { advanceGameTime } from '../scene-runtime';
 import { announceScreenReader } from '../screen-reader-accessibility';
 import { birdAudio } from '../shared/bird-audio-director';
 import { GAME_HEIGHT as H, GAME_WIDTH as W } from '../shared/layout-constants';
 import { currentFlashEffectsState, prefersReducedMotion } from '../shared/preferences';
-import { UI_BOLD, UI_DISPLAY_FONT, UI_FONT } from '../theme';
-import { BAR, barsAt, captionAlpha, FilmClock, SHOTS, shotStart, TITLE_SHOT } from './film';
+import { UI_DISPLAY_FONT, UI_FONT } from '../theme';
+import { BAR, barsAt, FilmClock, LOGO, SHOTS, TITLE_SHOT } from './film';
+import { Painter } from './painter';
+import { PH, PW } from './pixel/frame';
 import { CUES, FilmScore } from './score';
-import { drawRing, FEATHER, freeTextures, noise, paintTextures, PICTURES, ShotView, VIGNETTE } from './stage';
 
-const KEY = 'ColdOpenScene';
-const LOAD_TIMEOUT_MS = 10_000;
+const KEY = 'ColdOpenScene', SHEET = 'cold-open-sheet';
 
-/** Loads the film, then plays it over `from`. Resolves false, changing nothing,
- * when the pictures cannot be fetched or the player has already moved on. */
+/** The picture for one moment, and how the player likes to see it. */
+const order = (shot: number, seconds: number, mix: number, live: number) => ({
+  shot, mix, moment: { t: seconds, live, lean: prefersLeanEffects(), flash: !currentFlashEffectsState().reduced, calm: prefersReducedMotion() },
+});
+
+/** Draws the first picture, then plays the film over `from`. Resolves false,
+ * changing nothing, when it cannot be drawn or the player has already moved on. */
 export async function playColdOpen(from: Phaser.Scene, replay = false): Promise<boolean> {
-  const missing = PICTURES.filter(({ key }) => !from.textures.exists(key));
-  if (missing.length) {
-    await new Promise<void>((resolve) => {
-      const timeout = window.setTimeout(resolve, LOAD_TIMEOUT_MS);
-      from.load.once(Phaser.Loader.Events.COMPLETE, () => { window.clearTimeout(timeout); resolve(); });
-      missing.forEach(({ key, url }) => from.load.image(key, url));
-      from.load.start();
-    });
+  const painter = await Painter.open(order(0, 0, replay ? 0 : 1, 0), replay);
+  if (!from.scene.isActive()) {
+    painter.close();
+    return false;
   }
-  if (!from.scene.isActive() || PICTURES.some(({ key }) => !from.textures.exists(key))) return false;
   if (!from.scene.get(KEY)) from.scene.add(KEY, ColdOpenScene, false);
-  from.scene.start(KEY, { replay });
+  from.scene.start(KEY, { replay, painter });
   return true;
 }
 
 export class ColdOpenScene extends Phaser.Scene {
   private clock = new FilmClock();
   private phase: 'gate' | 'playing' | 'leaving' = 'gate';
-  private views: ShotView[] = [];
-  private drops: number[][] = [];
+  private painter!: Painter;
+  private replay = false;
+  private live = 0;
+  private after = 0;
+  private asked = { at: 0, what: '' };
+  private drawn = -1;
   private fired = new Set<string>();
   private score?: FilmScore;
   private calm = false;
-  private lean = false;
   private lastNow = 0;
-  private announced = '';
   private backing!: Phaser.GameObjects.Rectangle;
-  private stage!: Phaser.GameObjects.Container;
-  private rain!: Phaser.GameObjects.Graphics;
-  private feathers: Phaser.GameObjects.Image[] = [];
-  private vignette!: Phaser.GameObjects.Image;
+  private sheet!: Phaser.Textures.CanvasTexture;
+  private splash!: Phaser.GameObjects.Image;
+  private logo!: Phaser.GameObjects.Container;
   private bars: Phaser.GameObjects.Rectangle[] = [];
-  private caption!: Phaser.GameObjects.Text;
   private gate!: Phaser.GameObjects.Container;
-  private gateRing!: Phaser.GameObjects.Graphics;
-  private callButton!: Phaser.GameObjects.Container;
-  private skipButton!: Phaser.GameObjects.Text;
+  private skipButton!: Phaser.GameObjects.Container;
 
   constructor() { super(KEY); }
 
-  create({ replay = false }: { replay?: boolean } = {}) {
+  create({ replay = false, painter }: { replay?: boolean; painter: Painter }) {
     this.clock = new FilmClock();
     this.phase = 'gate';
-    this.views = [];
+    this.painter = painter;
+    this.replay = replay;
+    this.live = this.after = 0;
+    this.asked = { at: 0, what: '' };
+    this.drawn = -1;
     this.fired.clear();
-    this.announced = '';
     this.score = undefined;
     this.lastNow = this.time.now;
     this.calm = prefersReducedMotion();
-    this.lean = prefersLeanEffects();
-    // Far rain is thin and slow, near rain long and fast.
-    this.drops = this.calm || this.lean ? [] : Array.from({ length: 150 }, (_, i) => [Math.random() * W * 1.15, Math.random() * H, i % 5 ? 0.45 + Math.random() * 0.35 : 1.3 + Math.random() * 0.5]);
-    paintTextures(this.textures);
     birdAudio.setFilm(true);
 
     this.backing = this.add.rectangle(W / 2, H / 2, W, H, 0x04070d);
-    this.stage = this.add.container(0, 0);
-    this.rain = this.add.graphics();
-    this.feathers = this.calm || this.lean ? [] : Array.from({ length: 18 }, (_, i) => this.add.image(0, 0, FEATHER).setTint(i % 3 ? 0xf6e2c4 : 0xb98a62).setAlpha(0));
-    this.vignette = this.add.image(W / 2, H / 2, VIGNETTE).setDisplaySize(W, H).setAlpha(0);
+    // The title's own painting waits under the last picture, which breaks up over it.
+    this.splash = this.add.image(W / 2, H / 2, 'splash').setDisplaySize(W, H).setVisible(false);
+    this.sheet = this.textures.createCanvas(SHEET, PW, PH)!;
+    this.sheet.setFilter(Phaser.Textures.FilterMode.NEAREST);
+    this.painter.show(this.sheet.context);
+    this.sheet.refresh();
+    this.add.image(W / 2, H / 2, SHEET).setDisplaySize(W, H).setName('cold-open-picture');
+    this.logo = this.add.container(W / 2, 200, [
+      this.add.image(-10, -51, 'title-bird').setDisplaySize(284, 136),
+      this.add.image(6, 38, 'title-squad').setDisplaySize(315, 125),
+    ]).setAlpha(0);
     this.bars = [0, 1].map((edge) => this.add.rectangle(W / 2, edge * H, W, BAR, 0x04070d).setOrigin(0.5, edge).setScale(1, 0));
-    this.caption = this.add.text(W / 2, H - BAR / 2, '', {
-      fontFamily: UI_DISPLAY_FONT, fontSize: '36px', color: '#fff3d6', stroke: '#04070d', strokeThickness: 6,
-    }).setOrigin(0.5).setAlpha(0).setName('cold-open-caption');
     this.buildGate();
-    this.buildCallButton();
     this.buildSkip();
 
     this.input.on('pointerdown', () => this.press());
@@ -99,8 +98,9 @@ export class ColdOpenScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.shutdown, this);
     window.advanceTime = (ms: number) => advanceGameTime(this.game, ms);
     window.render_game_to_text = () => JSON.stringify({
-      mode: 'coldOpen', scene: KEY, phase: this.phase, shot: SHOTS[this.clock.shot].id, waiting: this.clock.waiting,
-      time: Number(this.clock.time.toFixed(2)), caption: this.caption.alpha > 0 ? this.caption.text : '', reducedMotion: this.calm,
+      mode: 'coldOpen', scene: KEY, phase: this.phase, shot: SHOTS[this.clock.shot].id,
+      time: Number(this.clock.time.toFixed(2)), reducedMotion: this.calm,
+      picture: SHOTS[this.drawn]?.id,
     });
 
     const shell = document.getElementById('boot-shell');
@@ -111,33 +111,28 @@ export class ColdOpenScene extends Phaser.Scene {
     else announceScreenReader('Bird Squad opening film. Press Enter to play, or Escape to skip.');
   }
 
-  update() { this.step(); }
-
-  private buildGate() {
-    this.gateRing = this.add.graphics();
-    const label = this.add.text(W / 2, H / 2, birdAudio.isMuted() ? 'Press to begin' : 'Press to listen', {
-      fontFamily: UI_DISPLAY_FONT, fontSize: '40px', color: '#fff3d6',
-    }).setOrigin(0.5).setName('cold-open-gate');
-    // The sleeping city, far out of focus, until someone wants to hear it.
-    const city = this.add.image(W / 2, H / 2, 'cold-open-shot-07-base').setDisplaySize(W, H).setAlpha(0.6);
-    this.gate = this.add.container(0, 0, [city, this.gateRing, label]);
+  update() {
+    // The film plays on every visit, so a fault in it must never keep anyone from the game.
+    try { this.step(); } catch (error) { console.error(error); this.leave(); }
   }
 
-  private buildCallButton() {
-    const plate = this.add.graphics();
-    plate.fillStyle(0xf0c36f, 0.25).fillRoundedRect(-88, -40, 176, 80, 40);
-    plate.fillStyle(0xf0c36f, 1).fillRoundedRect(-80, -32, 160, 64, 32);
-    const label = this.add.text(0, 0, 'Call', { fontFamily: UI_FONT, fontSize: '26px', fontStyle: UI_BOLD, color: '#14100a' }).setOrigin(0.5);
-    this.callButton = this.add.container(310, 360, [plate, label]).setSize(220, 110).setVisible(false).setName('cold-open-call');
-    this.callButton.setInteractive({ useHandCursor: true });
+  private buildGate() {
+    const label = this.add.text(W / 2, H / 2 + 6, birdAudio.isMuted() ? 'Press to begin' : 'Press to listen', {
+      fontFamily: UI_DISPLAY_FONT, fontSize: '44px', color: '#fff3d6', stroke: '#04070d', strokeThickness: 8,
+    }).setOrigin(0.5).setName('cold-open-gate');
+    if (!this.calm) this.tweens.add({ targets: label, alpha: 0.6, duration: 1500, ease: 'Sine.easeInOut', yoyo: true, repeat: -1 });
+    // The film's first picture is already there, waiting in the dark.
+    this.gate = this.add.container(0, 0, [this.add.rectangle(W / 2, H / 2, W, H, 0x04070d, 0.42), label]);
   }
 
   private buildSkip() {
-    // Padding makes the target thumb-sized on a phone without a visible box.
-    this.skipButton = this.add.text(W - 12, H + 11, 'Skip', {
-      fontFamily: UI_FONT, fontSize: '24px', color: '#eee8d8', stroke: '#04070d', strokeThickness: 5, padding: { x: 52, y: 34 },
-    }).setOrigin(1).setAlpha(0.8).setName('cold-open-skip').setInteractive({ useHandCursor: true });
-    this.skipButton.on('pointerover', () => this.skipButton.setAlpha(1)).on('pointerout', () => this.skipButton.setAlpha(0.8));
+    const plate = this.add.graphics().fillStyle(0x0b1524, 0.82).fillRoundedRect(-60, -23, 120, 46, 8)
+      .lineStyle(2, 0xc9b079, 0.8).strokeRoundedRect(-60, -23, 120, 46, 8);
+    const label = this.add.text(0, 0, 'Skip', { fontFamily: UI_FONT, fontSize: '24px', color: '#fff3d6' }).setOrigin(0.5);
+    // The target is thumb-sized on a phone; the button drawn inside it is not.
+    this.skipButton = this.add.container(W - 92, H - BAR / 2, [plate, label]).setSize(176, 96).setAlpha(0.85).setName('cold-open-skip')
+      .setInteractive({ useHandCursor: true });
+    this.skipButton.on('pointerover', () => this.skipButton.setAlpha(1)).on('pointerout', () => this.skipButton.setAlpha(0.85));
     this.skipButton.on('pointerdown', (_p: unknown, _x: number, _y: number, event: Phaser.Types.Input.EventData) => {
       event.stopPropagation();
       this.leave();
@@ -157,17 +152,14 @@ export class ColdOpenScene extends Phaser.Scene {
     else this.press();
   }
 
-  /** One press does the only thing there is to do: start the film, or call. */
+  /** The first press starts the film; browsers allow no sound before it. */
   private press() {
     if (this.phase === 'gate') this.begin();
-    else if (this.phase === 'playing') this.clock.call();
   }
 
   private begin() {
     this.phase = 'playing';
     this.tweens.add({ targets: this.gate, alpha: 0, duration: this.calm ? 1 : 900, onComplete: () => this.gate.destroy() });
-    // Remember it now, so nothing that goes wrong later can trap a new player here.
-    safeStorageSet('birdsquad.coldOpen', '1');
     const audio = birdAudio.filmOutput();
     if (audio) this.score = new FilmScore(audio.context, audio.output);
   }
@@ -176,75 +168,38 @@ export class ColdOpenScene extends Phaser.Scene {
     const now = this.time.now;
     const dt = Phaser.Math.Clamp((now - this.lastNow) / 1000, 0, 0.1);
     this.lastNow = now;
-    if (this.phase === 'gate') this.drawGate(now / 1000);
+    if (this.phase === 'playing') this.clock.advance(dt);
+    this.paint(dt);
     // This menu button is HTML, so it sits above the canvas and needs its own fade.
     if (this.phase === 'leaving') document.getElementById('flyway-launch')?.style.setProperty('opacity', String(1 - this.cameras.main.alpha));
     if (this.phase !== 'playing') return;
-    this.clock.advance(dt);
     const { shot, seconds } = this.clock;
-    this.drawShots(shot, seconds);
-    this.drawRain(shot, dt);
-    this.drawFeathers();
     const bars = barsAt(this.clock.time);
     this.bars.forEach((bar) => bar.setScale(1, bars));
-    this.vignette.setAlpha(shot < TITLE_SHOT - 1 ? bars : 0);
+    if (shot === TITLE_SHOT) {
+      const p = Phaser.Math.Clamp((seconds - LOGO.at) / LOGO.seconds, 0, 1);
+      this.splash.setVisible(true);
+      this.logo.setAlpha(p).setScale(this.calm ? 1 : 1 + 0.14 * (1 - p) ** 3);
+    }
     this.playCues(shot, seconds);
-    const entry = SHOTS[shot];
-    this.caption.setText(entry.caption?.text ?? '').setAlpha(captionAlpha(entry, seconds));
-    this.callButton.setVisible(this.clock.waiting);
-    this.announce(this.clock.waiting ? 'The sparrow waits. Press Enter to call.' : this.caption.alpha > 0 ? this.caption.text : '');
     if (this.clock.done) this.leave(true);
   }
 
-  private drawGate(seconds: number) {
-    if (this.calm) return;
-    this.gateRing.clear();
-    for (const offset of [0, 1.6]) drawRing(this.gateRing, [offset, W / 2, H / 2, 0xffce78, 0.5], 420, (seconds % 3.2 + 3.2 - offset) % 3.2 + offset, 0.5);
-  }
-
-  private view(index: number) {
-    let view = this.views.find((entry) => entry.index === index);
-    if (!view) this.views.push(view = new ShotView(this, this.stage, index, this.calm, this.lean));
-    return view;
-  }
-
-  private drawShots(shot: number, seconds: number) {
+  /** Shows the picture that is ready and asks for the next one. */
+  private paint(dt: number) {
+    const drawn = this.painter.show(this.sheet.context);
+    if (drawn !== undefined) { this.sheet.refresh(); this.drawn = drawn; }
+    if (!this.calm) this.live += dt;
+    if (this.phase === 'leaving') this.after += dt;
+    if (this.painter.busy || this.lastNow - this.asked.at < (prefersLeanEffects() ? 48 : 30)) return;
+    const { shot } = this.clock, seconds = this.clock.seconds + this.after;
     const softest = shot === TITLE_SHOT - 1 && currentFlashEffectsState().reduced ? 1 : this.calm ? 0.6 : 0;
-    const dissolve = Math.max(SHOTS[shot].dissolve, softest);
-    const mix = dissolve ? Math.min(1, seconds / dissolve) : 1;
-    this.views = this.views.filter((view) => {
-      if (view.index === shot || (view.index === shot - 1 && mix < 1)) return true;
-      view.destroy();
-      return false;
-    });
-    if (mix < 1 && this.views.some((view) => view.index === shot - 1)) this.view(shot - 1).draw(SHOTS[shot - 1].seconds + seconds, 1);
-    this.view(shot).draw(seconds, mix);
-  }
-
-  private drawRain(shot: number, dt: number) {
-    if (!this.drops.length) return;
-    this.rain.clear();
-    if (!SHOTS[shot].rain || SHOTS[shot].panels) return;
-    const strength = SHOTS[shot].waitAt === undefined ? 1 : 0.5;
-    for (const drop of this.drops) {
-      const speed = drop[2], near = speed > 1;
-      drop[0] -= dt * 190 * speed;
-      drop[1] += dt * 1080 * speed;
-      if (drop[1] > H + 20) { drop[0] = Math.random() * W * 1.2; drop[1] = -60; }
-      this.rain.lineStyle(near ? 2.4 : 1.2, 0xb8d2f6, (near ? 0.13 : 0.2) * strength);
-      this.rain.lineBetween(drop[0], drop[1], drop[0] - 7 * speed, drop[1] + 40 * speed);
-    }
-  }
-
-  /** Shaken loose by the leap, still falling when the title arrives. */
-  private drawFeathers() {
-    const since = this.clock.time - shotStart(TITLE_SHOT - 1);
-    this.feathers.forEach((feather, i) => {
-      const t = since - noise(i, 4) * 0.9, sway = Math.sin(t * (1.1 + noise(i, 5)) + i);
-      const out = 1 - Math.exp(-Math.max(0, t) * 2.4), angle = noise(i, 6) * Math.PI * 2, far = 160 + noise(i, 7) * 520;
-      feather.setAlpha(Phaser.Math.Clamp(Math.min(t / 0.3, (6.2 - t) / 1.6), 0, 0.9)).setScale(0.35 + noise(i, 8) * 0.75, (0.35 + noise(i, 8) * 0.75) * (0.55 + 0.45 * Math.abs(sway)));
-      feather.setPosition(800 + Math.cos(angle) * far * out + sway * 34, 330 + Math.sin(angle) * far * 0.6 * out + Math.max(0, t) * (34 + noise(i, 9) * 40)).setRotation(sway * 0.7 + i);
-    });
+    // The first picture is on screen before the film begins, unless it began from Settings.
+    const dissolve = shot || this.replay ? Math.max(SHOTS[shot].dissolve, softest) : 0;
+    const mix = dissolve ? Math.min(1, seconds / dissolve) : 1, what = `${shot} ${mix}`;
+    if (this.calm && what === this.asked.what) return;
+    this.asked = { at: this.lastNow, what };
+    this.painter.ask(order(shot, seconds, mix, this.live));
   }
 
   private playCues(shot: number, seconds: number) {
@@ -260,30 +215,23 @@ export class ColdOpenScene extends Phaser.Scene {
     });
   }
 
-  private announce(line: string) {
-    if (!line || line === this.announced) return;
-    this.announced = line;
-    announceScreenReader(line);
-  }
-
   /** The real title starts underneath, and the last picture fades off it. */
   private leave(finished = false) {
     if (this.phase === 'leaving') return;
     this.phase = 'leaving';
-    safeStorageSet('birdsquad.coldOpen', '1');
     this.score?.stop(finished ? 3 : 0.5);
     birdAudio.setFilm(false);
-    [this.skipButton, this.callButton, this.caption].forEach((object) => object.setVisible(false));
+    this.skipButton.setVisible(false);
     // Presses made during the fade stop here instead of reaching the menu. Only now:
     // before the first drawn frame, Phaser cannot tell this lies below Skip.
     this.backing.setInteractive();
-    const menu = this.scene.get('MenuScene'), logo = this.views.find((view) => view.logo)?.logo;
+    const menu = this.scene.get('MenuScene'), logo = this.clock.shot === TITLE_SHOT ? this.logo : undefined;
     // The last frame stays up until there is a menu behind it, however long that takes.
     menu.events.once(Phaser.Scenes.Events.CREATE, () => {
       const home = menu.children.getByName('title-logo') as Phaser.GameObjects.Container | null;
       if (logo && home) this.tweens.add({
         targets: logo, duration: 480, ease: 'Sine.easeInOut',
-        ...(this.calm ? { alpha: 0 } : { x: home.x - W / 2, y: home.y - H / 2, scale: 1, alpha: 1 }),
+        ...(this.calm ? { alpha: 0 } : { x: home.x, y: home.y, scale: 1, alpha: 1 }),
       });
       this.tweens.add({
         targets: this.cameras.main, alpha: 0, delay: logo ? 600 : 260, duration: finished ? 700 : 320, ease: 'Sine.easeInOut',
@@ -300,8 +248,7 @@ export class ColdOpenScene extends Phaser.Scene {
     this.events.off('clock-advanced', this.step, this);
     this.input.keyboard?.off('keydown', this.onKey, this);
     this.input.gamepad?.off('down', this.onPad, this);
-    this.views = [];
-    // Full-screen pictures are only worth keeping while the film runs.
-    freeTextures(this.textures);
+    this.painter.close();
+    this.textures.remove(SHEET);
   }
 }

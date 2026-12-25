@@ -86,9 +86,9 @@ interpreters instead of hardcoding most card or route outcomes directly.
 stateDiagram-v2
   [*] --> BootScene
   BootScene --> MenuScene
-  BootScene --> ColdOpenScene: true first launch, or ?coldOpen=1
+  BootScene --> ColdOpenScene: every load
   ColdOpenScene --> MenuScene: finished or skipped
-  MenuScene --> ColdOpenScene: Settings, Cold Open
+  MenuScene --> ColdOpenScene: Replay Opening
   BootScene --> BattleSceneLoader: fetch battle chunk beside fonts
   BattleSceneLoader --> BattleScene: swap into the same slot
   MenuScene --> ProfileScene: profile / leader view
@@ -326,24 +326,33 @@ contract are part of the shipped runtime.
 
 ## Cold open
 
-`src/game/cold-open/` is the opening film, "Nobody answers": 13 shots in a lazy
+`src/game/cold-open/` is the opening film, "Nobody answers": 15 shots in a lazy
 chunk that never touches run state.
 
-- `film.ts` holds the shot list, framing, and clock as pure data, so the edit
-  can be retimed and unit tested without a renderer. The `breath` shot holds
-  until the player calls.
-- `stage.ts` draws the layered pictures and light rings, `score.ts` plays the
-  sound through the game's own output so volume settings apply, and
-  `cold-open-scene.ts` handles input, captions, Skip, and Reduced Motion.
+- `film.ts` holds the shot list, light, and clock as pure data, so the edit can
+  be retimed and unit tested without a renderer. The film has no captions and
+  never stops for input.
+- `score.ts` plays the sound through the game's own output so volume settings
+  apply, and `cold-open-scene.ts` handles input and Skip. It opens on
+  "Press to listen" because browsers allow no sound before a press.
+- `pixel/` draws every picture from code as 640x360 pixel art; there are no
+  image files. `scenes.ts` stages one scene per shot from birds (`cast.ts` for
+  close-ups, `flight.ts` for birds on the wing), buildings (`city.ts`,
+  `places.ts`), and `weather.ts`. `fight.ts` stages the two combat shots; when and
+  where each blow lands is in `film.ts`, so picture and sound stay together. `sculpt.ts` lights a bird like a small model,
+  so the same bird works under any light. None of it imports Phaser.
+- `painter.ts` runs that code in a worker (`pixel/film-worker.ts`) and asks for
+  one picture at a time. A slow device shows fewer pictures a second; sound and
+  input never wait. Without workers, it draws beside the game.
+- Lean effects drop the glow and mist and ask for about 20 pictures a second
+  instead of 30. Reduced Flash removes full-screen flashes. Reduced Motion
+  shows one still picture for each shot (`still` in `film.ts`).
 - `coldOpenDue()` in `src/game/shared/lazy-modules.ts` decides when it plays:
-  once, for a browser with no saved progress. Shared-route links and automated
-  browsers skip it. `?coldOpen=1` always plays it, and Settings can replay it.
-  If the pictures cannot load within 10 seconds, the game carries on without it.
-- The pictures in `assets/runtime/cold-open/` and their positions in
-  `plates.json` are generated. Rebuild them with
-  `python tools/build-cold-open-frames.py [shot numbers]`; do not edit them by
-  hand. The script reads art masters in `.generated/`, which git ignores, so it
-  only runs on a machine that has them.
+  on every load. Automated browsers skip it unless the address has
+  `?coldOpen=1`. Replay Opening on the title and Opening Film in Settings play
+  it again.
+- If the first picture cannot be drawn within 10 seconds, or anything fails
+  while it plays, the game carries on to the title.
 
 ## Spectacle boundary
 

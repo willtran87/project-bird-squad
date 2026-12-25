@@ -883,7 +883,7 @@ export function renderSettingsMenuOverlay(
   const storageKeys = ['audioMuted', 'musicVolume', 'sfxVolume', 'voiceVolume', 'ambienceVolume',
     'controlBindings', 'motionPreference', 'visualContrast', 'graphicsQuality', 'combatPace',
     'animationPace', 'textPace', 'screenReader', 'colorCues', 'screenShake', 'flashEffects', 'fastMode', 'rumble', 'coldOpen'];
-  if (options.onReplayColdOpen) rows.push(['Cold Open', 'Play', 'coldOpen']);
+  if (options.onReplayColdOpen) rows.push(['Opening Film', 'Replay', 'coldOpen']);
   const refreshSaveHint = () => {
     const failed = storageKeys.some(key => storageWriteFailed(`birdsquad.${key}`));
     applyHint.setText(failed ? 'Some settings are session-only. Change them again to retry saving.' : 'Changes apply immediately.')

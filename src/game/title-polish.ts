@@ -946,8 +946,10 @@ export function dressTitlePolish(scene: MenuScene) {
       }
       u.lineStyle(1, 0x5c7e94, 0.28).strokeRoundedRect(px + 5, py + 5, pw - 10, ph - 10, 9);
 
-      plaque(1060, 15, 192, 54, 8, 0x081422, 0.88, 0xc9b079, 0.68, 1.2, 3, 3, 0.46);
-      grad(1062, 17, 188, 24, 0x1d354b, 0x081422, 0.36);
+      for (const tx of scene.menuExtraFocus.includes('opening') ? [1060, 860] : [1060]) {
+        plaque(tx, 15, 192, 54, 8, 0x081422, 0.88, 0xc9b079, 0.68, 1.2, 3, 3, 0.46);
+        grad(tx + 2, 17, 188, 24, 0x1d354b, 0x081422, 0.36);
+      }
 
       const hasRecap = scene.menuExtraFocus.includes('recap');
       const dx = hasRecap ? 488 : 676, dw = 1252 - dx, dy = 590, dh = 108;
@@ -970,7 +972,7 @@ export function dressTitlePolish(scene: MenuScene) {
       for (const child of scene.children.list) {
         const hit = child as Phaser.GameObjects.Rectangle;
         if (!hit.visible || !['title-run-action', 'title-utility-hit', 'title-engagement-hit'].includes(hit.name)) continue;
-        if (hit.getData('controlKind') === 'primary' || hit.getData('label') === 'Settings' || hit.fillAlpha > 0.2) continue;
+        if (hit.getData('controlKind') === 'primary' || hit.y < 80 || hit.fillAlpha > 0.2) continue;
         const inDock = hit.y > 630 && hit.x > 500;
         const bw = hit.width, bh = inDock ? 54 : hit.height, rad = inDock ? 8 : 6, bl = hit.x - bw / 2, bt = hit.y - bh / 2;
         u.fillStyle(inDock ? 0x0f2030 : 0x112334, inDock ? 0.82 : 0.9).fillRoundedRect(bl, bt, bw, bh, rad)

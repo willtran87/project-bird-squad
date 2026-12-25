@@ -4,8 +4,15 @@ Original prompt: make it happen, can you wire the found artifacts in an appropri
 - Branch `feat/game-wide-visual-polish`, pull request 39 into `main`.
 - Waymarks can turn gold, form family sets and pay salvage; Supplies can be
   tempered. Rules: `docs/game/run-design-spec.md`.
-- New 13-shot opening film, "Nobody answers", built from existing paintings.
-  Structure and rebuild steps: `docs/project/runtime-architecture.md`.
+- New 15-shot opening film, "Nobody answers". Its pictures were first cut from
+  existing paintings, then replaced by animated pixel art drawn from code in a
+  worker (about 100 KB of code instead of 1.85 MB of pictures). It plays on every
+  load, without captions or a stop for input; Skip leaves it and Replay Opening
+  on the title plays it again. Lamps and calls glow without hard edges, every
+  call starts at a beak, and the score builds towards the first call. A two-shot
+  fight leads into the dawn: the Crow's flock strikes the sparrow, each Leader
+  answers with a blow in their colour, and the Crow meets the sparrow.
+  Structure: `docs/project/runtime-architecture.md`.
 - Enemy scaling moved to one shared module and retuned by district; measured
   results: `docs/game/balance-scaling-plan.md`. Combat choreography added and
   `battle-scene.ts` split into modules.
@@ -13,6 +20,9 @@ Original prompt: make it happen, can you wire the found artifacts in an appropri
   districts.
 - Light Travel now works with five cards in hand (was four), so Leaders who draw
   six can use it.
+- Supplies and Waymarks name map stops as the map does ("If you visited a Roost",
+  not "If visited basin"). Event choices, reward advice and arrival lines no
+  longer end in cut-off words or leave one word on its own line.
 - GitHub's Linux browsers render text up to 1px taller per line, which hid card
   rules and crowded Run HUD labels. Those layouts now use fixed line heights.
 - Waymark set bonuses now do what their tooltips say (they were mostly shown but
