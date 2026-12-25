@@ -250,6 +250,31 @@ test.describe('phone landscape', () => {
     expect(errors).toEqual([]);
   });
 
+  test('the Call, the Flyway journal and the rest of the hand are in the rail, never over the cards', async ({ page }) => {
+    test.setTimeout(90_000);
+    const errors = await boot(page);
+    await expect(page.locator('.compact-rail button[data-press="flyway-launch"]')).toHaveText('Flight Stories');
+    await expect(page.locator('#flyway-launch')).toBeHidden();
+    await openBattle(page);
+    for (const id of ['identity-call', 'flyway-launch']) {
+      await expect(page.locator(`#${id}`)).toBeHidden();
+      await expect(page.locator(`.compact-rail button[data-press="${id}"]`)).toBeVisible();
+    }
+    await checkFloors(page, 'BattleScene', 'combat rail');
+    const hand = await page.evaluate(() => (window as any).__birdSquadGame.scene.getScene('BattleScene').hand.length);
+    expect(hand, 'the opening hand fills more than one page').toBeGreaterThan(5);
+    await expect(page.locator('.compact-rail button[data-name="combat-hand-next"]')).toHaveText(`${hand - 5} more →`);
+    await tapRail(page, 'combat-hand-next');
+    await page.waitForFunction(() => (window as any).__birdSquadGame.scene.getScene('BattleScene').handPage === 1);
+    await expect(page.locator('.compact-rail button[data-name="combat-hand-previous"]')).toHaveText('← 5 more');
+    await page.locator('.compact-rail button[data-press="flyway-launch"]').tap();
+    await expect(page.locator('#flyway-book')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.locator('.compact-rail button[data-press="identity-call"]').tap();
+    await expect(page.locator('#flyway-book')).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
   for (const size of [{ width: 932, height: 430 }, { width: 740, height: 360 }]) {
     test(`title, route and combat keep the floors at ${size.width}x${size.height}`, async ({ page }) => {
       test.setTimeout(90_000);

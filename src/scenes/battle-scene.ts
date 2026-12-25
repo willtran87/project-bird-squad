@@ -4319,7 +4319,9 @@ private playBattleIntro(onComplete?: () => void) {
     for (const direction of [-1, 1] as const) {
       const enabled = direction < 0 ? this.handPage > 0 : (this.handPage + 1) * 5 < this.hand.length;
       const y = direction < 0 ? 437 : 507;
-      const hit = quietButton(this, { x: 80, y, width: 120, label: direction < 0 ? 'Previous' : 'Next', enabled,
+      const waiting = direction < 0 ? this.handPage * 5 : this.hand.length - (this.handPage + 1) * 5;
+      const label = direction < 0 ? enabled ? `← ${waiting} more` : 'Previous' : enabled ? `${waiting} more →` : 'Next';
+      const hit = quietButton(this, { x: 80, y, width: 120, label, enabled,
         name: direction < 0 ? 'combat-hand-previous' : 'combat-hand-next', onActivate: () => this.changeHandPage(direction) });
       this.handLayer.add([hit, hit.getData('labelObject')]);
     }

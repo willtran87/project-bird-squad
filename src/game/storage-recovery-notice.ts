@@ -25,7 +25,7 @@ export function createStorageRecoveryNotice(events: StorageRecoveryEvent[]): Sto
       ? scopes[0]
       : `${scopes[0]} and ${scopes[1]}`;
   return reset
-    ? { outcome: 'reset', scopes, text: `SAVE CHECK  Damaged ${joined} isolated; safe defaults are active.` }
+    ? { outcome: 'reset', scopes, text: `SAVE CHECK  Your ${joined} could not be read. The damaged copy is set aside; you can keep playing from a fresh one.` }
     : { outcome: 'recovered', scopes, text: `RECOVERED  Last safe ${joined} restored.` };
 }
 

@@ -17,8 +17,9 @@ import type Phaser from 'phaser';
  *
  * A drag on empty space pans; "Whole screen" in the rail shows the full layout
  * and a tap there chooses where to look. Rails beside the canvas carry the
- * vitals, Menu and the screen's commit action (Roost, TAKE ROUTE), each
- * forwarding to the real in-game control. Nothing here runs on larger windows.
+ * vitals, Menu, the screen's commit action (Roost, TAKE ROUTE), the hand's
+ * other page, the Leader's Call and the Flyway journal, each forwarding to the
+ * real control. Nothing here runs on larger windows.
  */
 
 const WORLD_W = 1280;
@@ -62,6 +63,9 @@ const PROXIES: Array<{ name: string; label: (o: AnyObject) => string; kind?: 'pr
   { name: 'pause-toggle-control-hit', label: () => 'Menu' },
   { name: 'combat-selection-command-frame', label: () => 'Confirm play', kind: 'primary' },
   { name: 'combat-roost-hit', label: o => shortLabel(o, 'Roost'), kind: 'primary' },
+  // The hand's page buttons sit left of the cards, outside the phone's view.
+  { name: 'combat-hand-next', label: o => shortLabel(o, 'More'), match: o => o.getData('enabled') },
+  { name: 'combat-hand-previous', label: o => shortLabel(o, 'More'), match: o => o.getData('enabled') },
   { name: 'route-commit-hit', label: () => 'Take route', kind: 'primary' },
   { name: 'title-run-action', label: o => shortLabel(o, 'Start'), kind: 'primary', match: o => /^(Start|Continue|Fly)/.test(String(o.getData('fullLabel'))) },
   // An overlay's way out (Settings Close, a reader's Back) wherever it sits.
@@ -71,6 +75,13 @@ const proxyTarget = (objects: AnyObject[], index: number) => {
   const proxy = PROXIES[index];
   return objects.find(o => (proxy.name === 'dismiss' || o.name === proxy.name) && (!proxy.match || proxy.match(o)));
 };
+/** Page buttons that float over the canvas on larger windows. Up close they
+ * would cover the first card or the logo, so style.css hides them and the rail
+ * presses them instead. */
+const FLOATING = ['identity-call', 'flyway-launch'];
+const floatingButtons = () => FLOATING.map(id => document.getElementById(id))
+  .filter((el): el is HTMLElement => Boolean(el && !el.hidden))
+  .map(el => ({ id: el.id, text: (el.textContent ?? '').split(' · ')[0], label: el.getAttribute('aria-label') ?? '', ready: el.dataset.ready === 'true' }));
 const LARGER_SCREEN = new Set(['CodexScene', 'ProfileScene']);
 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
@@ -300,7 +311,8 @@ function renderRails() {
     return object ? [{ ...p, index, text: p.label(object), enabled: Boolean(object.input?.enabled) }] : [];
   });
   const note = scene && LARGER_SCREEN.has(scene.scene.key);
-  const signature = JSON.stringify([stats, proxies.map(p => [p.name, p.text, p.enabled]), note, overview]);
+  const floating = floatingButtons();
+  const signature = JSON.stringify([stats, proxies.map(p => [p.name, p.text, p.enabled]), floating, note, overview]);
   if (signature === railSignature) return;
   railSignature = signature;
   railLeft.innerHTML = stats.map(([label, value]) =>
@@ -310,6 +322,7 @@ function renderRails() {
   railRight.innerHTML = proxies.map(p =>
     `<button type="button" data-proxy="${p.index}" data-name="${p.name}"${p.kind ? ` data-kind="${p.kind}"` : ''}${p.enabled ? '' : ' disabled'}>${escapeHtml(p.text)}</button>`).join('')
     + '<div class="compact-spacer"></div>'
+    + floating.map(b => `<button type="button" data-press="${b.id}" aria-label="${escapeHtml(b.label)}"${b.ready ? ' data-kind="primary"' : ''}>${escapeHtml(b.text)}</button>`).join('')
     + (note ? '<div class="compact-note">Best on a larger screen</div>' : '');
 }
 
@@ -340,6 +353,7 @@ function onRailClick(event: MouseEvent) {
   if (!button || button.disabled) return;
   if (button.dataset.lens === 'overview') setOverview(!overview);
   else if (button.dataset.proxy) { setOverview(false); activateProxy(Number(button.dataset.proxy)); }
+  else if (button.dataset.press) { setOverview(false); document.getElementById(button.dataset.press)?.click(); }
 }
 
 function syncRailWidth() {

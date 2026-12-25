@@ -2546,7 +2546,6 @@ export class CodexScene extends Phaser.Scene {
     const activeFlightEntries = Object.entries(this.activeFlightCardUsage?.cards ?? {})
       .map(([id, state]) => ({ id, state, playableQuantity: 1 }));
     const enemyAll = this.allCodexEnemies();
-    const reserveEnemyCount = this.allReserveEnemies().length;
     const encounterEnemyCount = this.allEncounterEnemies().length;
     const enemies = this.currentCodexEnemies();
     const waymarkAll = this.allWaymarks();
@@ -3200,7 +3199,7 @@ export class CodexScene extends Phaser.Scene {
             ? `${flockLeaders.filter((leader) => isLeaderUnlocked(loadAccount(), leader.id)).length} / ${flockLeaders.length} Flock Leaders rallied`
             : this.codexDataPending()
             ? `${encounterEnemyCount} enemies (loading reserves)`
-            : `${enemyAll.length} enemies (${encounterEnemyCount} playable / ${reserveEnemyCount} reserve)`;
+            : `${enemyAll.length} enemies · ${encounterEnemyCount} appear in flights`;
     if (!cardMode && !itemMode) {
       const summary = this.add.text(42, 66, subtitle,
         { fontFamily: UI_FONT, fontSize: '18px', color: UI_MUTED }).setResolution(2).setName('codex-section-summary');
@@ -5647,7 +5646,7 @@ export class CodexScene extends Phaser.Scene {
 
     para(enemy.name, { size: 30, title: true, color: UI_GOLD });
     yy += 10;
-    para(`${enemy.source === 'encounter' ? 'Playable encounter' : enemy.species} · ${enemy.district} · ${enemy.role}`, { color: UI_MUTED });
+    para(`${enemy.source === 'encounter' ? 'Appears in flights' : enemy.species} · ${enemy.district} · ${enemy.role}`, { color: UI_MUTED });
     yy += 24;
 
     heading(enemy.source === 'encounter' ? 'COMBAT ROLE' : 'VARIETY ROLE', '#8df4ff');

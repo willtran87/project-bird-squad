@@ -78,7 +78,7 @@ const budgets = [
   // Device-pixel-ratio backing store, shape batching and the Auto quality step; installed after boot.
   { label: 'platform rendering lazy module', pattern: /^platform-rendering-.*\.js$/, maxKb: 7, hard: true },
   // Phone landscape lens, framing and rails; the platform gate requests it only below 1000x560 (8.9 KB).
-  { label: 'compact lens lazy module', pattern: /^compact-lens-.*\.js$/, maxKb: 10, hard: true },
+  { label: 'compact lens lazy module', pattern: /^compact-lens-.*\.js$/, maxKb: 10.5, hard: true },
   // Opening film, requested on every launch, after the title's own code: scene, shot list and score
   // (23.4 KB), and the worker that draws every picture from code (95.4 KB; it replaced 1.85 MB of
   // WebP). The same drawing code is a second chunk, fetched only where workers cannot run.

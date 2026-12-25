@@ -4709,8 +4709,8 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
     fitTextExcerpt(title, choice.text, 1);
     fitTextExcerpt(detail, summary, h >= 84 ? 2 : 1);
     if (detail.getData('truncated')) {
-      // "Heal 3" says enough when "Heal 3 Cohesion" would be cut off.
-      const brief = summary.replace(/\b(Heal \d+) Cohesion/g, '$1'), lines = h >= 84 ? 2 : 1;
+      // "Heal 3" and "Supply" say enough when the full words would be cut off.
+      const brief = summary.replace(/\b(Heal \d+) Cohesion/g, '$1').replace(/\b(?:Pack|Gain) a (Supply|Waymark)/g, '$1'), lines = h >= 84 ? 2 : 1;
       fitTextExcerpt(detail, brief, lines);
       // When a line must be cut short, cut a gain rather than the price.
       const price = (part: string) => (/(^|\s)-\d|Snag/.test(part) ? 0 : 1);

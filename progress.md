@@ -24,14 +24,21 @@ Original prompt: make it happen, can you wire the found artifacts in an appropri
 - Supplies and Waymarks name map stops as the map does ("If you visited a Roost",
   not "If visited basin"). Event choices, reward advice and arrival lines no
   longer end in cut-off words or leave one word on its own line.
+- Card, Supply and Waymark rules read as sentences everywhere ("First use this
+  fight: Draw 1", "If your flock has 2+ Basins cards"). The wording has one
+  source, `src/game/shared/effect-text.ts`, and a test reads every condition in
+  the data.
+- On phones, Call, Flyway and Flight Stories sit in the side strip instead of
+  over the first card and the logo, together with the hand's page buttons. The
+  hand's pager says how many cards are left ("1 more →").
 - GitHub's Linux browsers render text up to 1px taller per line, which hid card
   rules and crowded Run HUD labels. Those layouts now use fixed line heights.
 - Waymark set bonuses now do what their tooltips say (they were mostly shown but
   not applied), and card previews include them. Tempo 4 draws a card, as written,
   instead of its hidden extra Wingbeat. Battle-reward salvage pays by rarity.
   Rules: `src/game/waymark-sets.ts`. Measured effect:
-  `docs/game/balance-scaling-plan.md`. Open: Boss Prep has only two Waymarks, so
-  its 4 bonus cannot be reached.
+  `docs/game/balance-scaling-plan.md`. Boss Prep has only two Waymarks, so its
+  unreachable 4 bonus was removed.
 - Retrying a lost turn in practice no longer repeats start-of-fight Waymarks.
 - With a controller or keyboard, a finished flight now opens on Replay. The focus
   used to stay on the last card's hand position, so confirming could trigger

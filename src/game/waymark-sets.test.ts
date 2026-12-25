@@ -61,6 +61,13 @@ describe('Waymark family sets', () => {
     expect(setBonuses('combatStart', marks('bossPrep', 2), undefined, { nodeType: 'street' })).toEqual([]);
   });
 
+  it('only offers a four-piece step where four Waymarks exist', () => {
+    for (const family of ['safety', 'molt', 'suit', 'economy', 'route', 'bossPrep'] as const) {
+      const [next] = computeFamilyResonance(marks(family, 2));
+      expect(Boolean(next.nextSummary), family).toBe(marks(family, 4).length === 4);
+    }
+  });
+
   it('names its gains in plain words', () => {
     expect(setBonusText({ cover: 2, flow: 1, resonance: 1, damage: 4 })).toBe('+2 Cover, +1 Flow, +1 Resonance, 4 damage');
   });

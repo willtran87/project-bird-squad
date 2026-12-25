@@ -1,4 +1,5 @@
-// Waymark family sets: owning 2 or 4 Waymarks of one family gives a bonus.
+// Waymark family sets: owning 2 or 4 Waymarks of one family gives a bonus
+// (Boss stops at 2: only two Boss Waymarks exist).
 // These are the numbers behind the tooltips (FAMILY_BONUSES in
 // relic-supply-impact.ts). Combat applies them through battle-mark-tracker.ts
 // and card previews project them from here, so the two cannot disagree. Kept
@@ -39,9 +40,9 @@ export function setBonuses(
 ): SetBonus[] {
   const counts = familyCounts(routeMarkIds, capstone);
   const out: SetBonus[] = [];
-  const add = (family: Family, two: SetGains | undefined, four: SetGains) => {
+  const add = (family: Family, two: SetGains | undefined, four: SetGains | undefined) => {
     const tier = setTier(counts.get(family));
-    const gains = tier === 4 ? four : tier === 2 ? two : undefined;
+    const gains = tier === 4 ? four ?? two : tier === 2 ? two : undefined;
     if (gains && Object.values(gains).some(Boolean)) out.push({ family, name: SET_NAMES[family], ...gains });
   };
   if (moment === 'enterMolt') add('molt', { flow: 2, cover: 3 }, { flow: 2, cover: 3, wingbeats: 1, draw: 1 });
@@ -52,7 +53,7 @@ export function setBonuses(
     add('economy', { cover: scrapCover }, { cover: scrapCover * 2 });
     add('route', undefined, { draw: 1 });
     if (fight.nodeType === 'boss' || fight.nodeType === 'rival') {
-      add('bossPrep', { cover: 6, resonance: 1 }, { cover: 12, resonance: 1, wingbeats: 1 });
+      add('bossPrep', { cover: 6, resonance: 1 }, undefined);
     }
   }
   return out;

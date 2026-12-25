@@ -388,7 +388,7 @@ export interface FamilyResonanceEntry {
 }
 
 // What players read. The rules that must match are in waymark-sets.ts.
-const FAMILY_BONUSES: Record<RuntimeRouteMark['family'], { two: string; four: string; accent: number }> = {
+const FAMILY_BONUSES: Record<RuntimeRouteMark['family'], { two: string; four?: string; accent: number }> = {
   safety: {
     two: '2pc Shelter: Start combat with +4 Cover',
     four: '4pc Shelter: Start combat with +8 Cover & +1 Sky Guard',
@@ -416,7 +416,6 @@ const FAMILY_BONUSES: Record<RuntimeRouteMark['family'], { two: string; four: st
   },
   bossPrep: {
     two: '2pc Boss: +6 Cover & +1 Resonance in Rival/Boss fights',
-    four: '4pc Boss: +12 Cover, +1 Resonance & +1 Wingbeat in Rival/Boss fights',
     accent: 0xff6b57,
   },
 };
@@ -436,7 +435,7 @@ export function computeFamilyResonance(
       count,
       tier,
       accent: def.accent,
-      bonusSummary: tier === 4 ? def.four : tier === 2 ? def.two : `${count}/2 ${routeMarkFamilyLabel(family)} for Set Resonance`,
+      bonusSummary: tier === 4 ? def.four ?? def.two : tier === 2 ? def.two : `${count}/2 ${routeMarkFamilyLabel(family)} for Set Resonance`,
       nextSummary: tier === 0 ? def.two : tier === 2 ? def.four : undefined,
     });
   }

@@ -1,24 +1,7 @@
 /** A hand preview is an ordered excerpt, never a reordered/merged rules engine. */
 export function readableHandRules(formattedEffects: readonly string[]): string {
   return formattedEffects.map(effect => effect
-    .replace(/^If first played:/, 'First use this fight:')
-    .replace(/^If played (plumes|basins|quills|nests):/, 'If you played $1 this turn:')
-    .replace(/^If Resonance:/, 'If you have Resonance:')
-    .replace(/^If spent Resonance:/, 'If this card spent Resonance:')
-    .replace(/^If no Resonance:/, 'If no Resonance remains and none was spent:')
-    .replace(/^If target attacks:/, 'If the target intends to attack:')
-    .replace(/^If target below half:/, 'If the target is at half health or less:')
-    .replace(/^If target Winded:/, 'If the target is Winded:')
-    .replace(/^If target (\d+)\+ Winded:/, 'If the target has $1+ Winded:')
-    .replace(/^If (\d+)\+ Resonance:/, 'If you have $1+ Resonance:')
-    .replace(/^If no Cover:/, 'If the flock has no Cover:')
-    .replace(/^If low Cohesion:/, 'If the flock is below half Cohesion:')
-    .replace(/^If full Cohesion:/, 'If the flock has full Cohesion:')
-    .replace(/^If Molting:/, 'While in Molt:')
-    .replace(/^If Open Sky:/, 'If the flock is in Open Sky:')
-    .replace(/^If flockSuit\(([^,]+),\s*(\d+)\):/, 'If your flock has $2+ $1 cards:')
-    .replace(/^If defeats enemy:/, 'If the previous hit defeated an enemy:')
-    .replace(/Deal (\d+(?: per [^.,]+)?)(?=[.,])/, 'Deal $1 damage')
+    .replace(/Deal (\d+)((?: per [^.,]+)?)(?=[.,])/, 'Deal $1 damage$2')
     .replace(/Deal (\d+) to all\./, 'Deal $1 damage to all enemies.')
   ).join('\n');
 }
@@ -52,12 +35,12 @@ const FACE_CONDITIONS: Array<[RegExp, string, RegExp?]> = [
   [/^If the target is at half health or less$/, 'if target ≤ half HP', /Deal|damage/],
   [/^If the target is Winded$/, 'if target Winded', /Winded/],
   [/^If the target has (\d+\+) Winded$/, 'if target has $1 Winded', /Winded/],
-  [/^If target has Cover$/, 'if target has Cover', /Cover|Deal/],
+  [/^If the target has Cover$/, 'if target has Cover', /Cover|Deal/],
   [/^If the previous hit defeated an enemy$/, 'on a defeat'],
   [/^If this card spent Resonance$/, 'if Resonance spent'],
   [/^If no Resonance remains and none was spent$/, 'if no Resonance', /Resonance/],
   [/^If you have (\d+\+ )?Resonance$/, 'if $1Resonance', /Resonance/],
-  [/^If fully blocks next attack$/, 'if next hit fully blocked'],
+  [/^If your Cover fully blocks the next attack$/, 'if next hit fully blocked'],
   [/^First use this fight$/, '(first use)'],
   [/^While in Molt$/, 'in Molt', /Molt/],
 ];
@@ -79,9 +62,7 @@ function faceAction(action: string) {
     .replace(/^Return this to the draw pile after play\./, 'Return this to draw pile.')
     .replace(/^Spend all Resonance: deal (\d+) damage per point\./, 'Spend all Resonance: $1 damage each.')
     .replace(/^Consume the target's Winded: deal (\d+) damage per stack\./, 'Consume Winded: $1 damage each.')
-    .replace(/^Gain (\d+) per card discarded Cover\./, 'Gain $1 Cover per discard.')
-    .replace(/^Heal (\d+) per card discarded\./, 'Heal $1 per discard.')
-    .replace(/^Deal (\d+) per Winded damage/, 'Deal $1 damage per Winded')
+    .replace(/ per card discarded\./, ' per discard.')
     .replace(/ damage to all enemies/, ' damage to all');
 }
 
@@ -122,7 +103,7 @@ export function compactHandRules(readable: string): string {
 /** Effects that resolve after this turn (next turn, after the next enemy
  * attack). When a face truly cannot hold every clause, only these may yield. */
 export function isDeferredHandRule(clause: string) {
-  return /\bnext turn\b|next hit fully blocked|fully blocks next attack|draw pile/i.test(clause);
+  return /\bnext turn\b|next hit fully blocked|fully blocks the next attack|draw pile/i.test(clause);
 }
 
 /** Keep complete effect clauses when possible. Never show an effect without its predicate. */

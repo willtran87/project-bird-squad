@@ -1,10 +1,14 @@
 import { test, expect } from '@playwright/test';
+import { formatEffects } from '../src/game/shared/effect-text';
 import { readableHandRules, fitHandRules, wrapHandRules, compactHandRules, fitDeferredHandRules } from '../src/game/battle/hand-rule-summary';
 
+/** Card effects as the hand receives them. */
+const rules = (effects: string[]) => readableHandRules(effects.map(effect => formatEffects([effect])));
+
 test('hand rules preserve ordered live conditions and explicit targets/spending', () => {
-  const source = ['Deal 3.', 'If Resonance: Spend 1 Resonance.', 'If spent Resonance: Deal 2, ignoring Cover.',
-    'If Resonance: Deal 2.', 'If no Resonance: Draw 1.', 'If first played: Gain 1 Cover.', 'Deal 2 to all.'];
-  const text = readableHandRules(source);
+  const source = ['damage(target, 3)', 'if hasResonance then spendResonance(1)', 'if spentResonance then damagePierce(target, 2)',
+    'if hasResonance then damage(target, 2)', 'if noResonance then draw(1)', 'if firstPlayedThisCombat then gainCover(1)', 'damageAll(2)'];
+  const text = rules(source);
   expect(text.split('\n')).toEqual([
     'Deal 3 damage.', 'If you have Resonance: Spend 1 Resonance.',
     'If this card spent Resonance: Deal 2 damage, ignoring Cover.',
@@ -37,35 +41,31 @@ test('measured wrapping keeps action quantities together without punctuation com
 
 test('hand conditions keep the engine threshold and time scope explicit', () => {
   const cases = [
-    ['target below half', 'the target is at half health or less'],
-    ['low Cohesion', 'the flock is below half Cohesion'],
-    ['full Cohesion', 'the flock has full Cohesion'],
-    ['target attacks', 'the target intends to attack'],
-    ['target Winded', 'the target is Winded'],
-    ['target 2+ Winded', 'the target has 2+ Winded'],
-    ['3+ Resonance', 'you have 3+ Resonance'],
-    ['no Cover', 'the flock has no Cover'],
-    ['Open Sky', 'the flock is in Open Sky'],
-    ['flockSuit(plumes,3)', 'your flock has 3+ plumes cards'],
-    ['played quills', 'you played quills this turn'],
-    ['defeats enemy', 'the previous hit defeated an enemy'],
+    ['targetBelowHalf', 'If the target is at half health or less'],
+    ['cohesionBelowHalf', 'If the flock is below half Cohesion'],
+    ['fullCohesion', 'If the flock has full Cohesion'],
+    ['targetIntendsAttack', 'If the target intends to attack'],
+    ['targetWinded', 'If the target is Winded'],
+    ['windedAtLeast(2)', 'If the target has 2+ Winded'],
+    ['resonanceAtLeast(3)', 'If you have 3+ Resonance'],
+    ['noCover', 'If the flock has no Cover'],
+    ['openSky', 'If the flock is in Open Sky'],
+    ['flockSuit(plumes,3)', 'If your flock has 3+ Plumes cards'],
+    ['playedSuitThisTurn(quills)', 'If you played Quills this turn'],
+    ['defeatsEnemy', 'If the previous hit defeated an enemy'],
+    ['isMolting', 'While in Molt'],
   ];
-  for (const [condition, expected] of cases) {
-    expect(readableHandRules([`If ${condition}: Draw 1.`]))
-      .toBe(`If ${expected}: Draw 1.`);
-  }
-  expect(readableHandRules(['If Molting: Gain 2 Cover.']))
-    .toBe('While in Molt: Gain 2 Cover.');
+  for (const [condition, expected] of cases) expect(rules([`if ${condition} then draw(1)`])).toBe(`${expected}: Draw 1.`);
 });
 
 test('compact face dialect keeps every clause and only groups stable conditions', () => {
-  const readable = readableHandRules(['Gain 6 Cover.', 'Retain 1 card.', 'If fully blocks next attack: Draw 1 next turn.']);
+  const readable = rules(['gainCover(6)', 'retainHand(1)', 'if fullyBlocksNextAttack then nextTurnDraw(1)']);
   expect(compactHandRules(readable).split('\n')).toEqual(['Gain 6 Cover.', 'Retain 1 card.', 'Draw 1 next turn if next hit fully blocked.']);
   // A run under an unchanging condition shares one heading.
-  expect(compactHandRules(readableHandRules(['If target attacks: Draw 1.', 'If target attacks: Apply 2 Winded.'])))
+  expect(compactHandRules(rules(['if targetIntendsAttack then draw(1)', 'if targetIntendsAttack then applyWinded(target, 2)'])))
     .toBe('If target attacks: Draw 1; apply 2 Winded.');
   // A clause that can change its own predicate never merges with the next.
-  expect(compactHandRules(readableHandRules(['If Resonance: Spend 1 Resonance.', 'If Resonance: Deal 2.'])).split('\n'))
+  expect(compactHandRules(rules(['if hasResonance then spendResonance(1)', 'if hasResonance then damage(target, 2)'])).split('\n'))
     .toEqual(['Spend 1 Resonance if Resonance.', 'Deal 2 damage if Resonance.']);
   // Only later-resolving clauses may ever yield to Inspect.
   const source = 'Gain 6 Cover.\nRetain 1 card.\nDraw 1 next turn if next hit fully blocked.';

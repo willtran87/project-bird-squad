@@ -4814,7 +4814,7 @@ test('enemy codex: entire cast retains art details and text-led district navigat
       count,
       encounterCount,
       reserveCount,
-      hasCatalogCount: listTexts.some((t) => /81 enemies \(64 playable \/ 17 reserve\)/.test(t)),
+      hasCatalogCount: listTexts.some((t) => /81 enemies · 64 appear in flights/.test(t)),
       hasRuntimeEnemyName: runtimeTexts.some((t) => /Roof Rat/.test(t)),
       hasCombatKit: runtimeTexts.some((t) => /COMBAT KIT/.test(t)),
       hasReserveEnemyName: reserveTexts.some((t) => /Mole Tunnelbreaker/.test(t)),
