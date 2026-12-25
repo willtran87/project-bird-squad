@@ -45,8 +45,11 @@ export function renderProfileDashboard(scene: Phaser.Scene, view: ProfileDashboa
     kind: 'secondary', focused: view.focus === 'return', onActivate: view.onBack });
   view.stats.forEach((stat, index) => {
     const x = 94 + index * 219;
-    quietText(scene, x, 128, stat.label, 202, 20, DECISION_UI.secondary).setName('profile-stat-label');
-    quietText(scene, x, 154, stat.value, 202, 26, '#dfc18b').setName('profile-stat-value');
+    trim.fillStyle(0x102230, 0.72).fillRoundedRect(x - 8, 120, 208, 70, 6);
+    trim.lineStyle(1, 0x3b5869, 0.55).strokeRoundedRect(x - 8, 120, 208, 70, 6);
+    trim.fillStyle(0xd8bc77, 0.65).fillRect(x, 121, 192, 1.8);
+    quietText(scene, x, 128, stat.label, 194, 20, DECISION_UI.secondary).setName('profile-stat-label');
+    quietText(scene, x, 154, stat.value, 194, 26, '#dfc18b').setName('profile-stat-value');
   });
   scene.add.rectangle(640, 201, 1096, 1, DECISION_UI.border, 0.6);
   quietText(scene, 94, 230, 'Your progress', 300, 24, '#dfc18b');
@@ -67,9 +70,9 @@ export function renderProfileDashboard(scene: Phaser.Scene, view: ProfileDashboa
       scene.add.rectangle(98 + w / 2, y + 36.8, Math.max(4, w - 4), 2, 0xffffff, 0.26);
     }
   });
-  quietButton(scene, { x: 226, y: 589, width: 264, label: `Flight Log · ${view.historyCount}`,
+  quietButton(scene, { x: 226, y: 578, width: 264, label: `Flight Log · ${view.historyCount}`,
     name: 'profile-flight-log-hit', enabled: view.historyCount > 0, focused: view.focus === 'flightLog', onActivate: view.onHistory });
-  quietButton(scene, { x: 226, y: 655, width: 264, label: 'Manage save data', kind: 'secondary',
+  quietButton(scene, { x: 226, y: 644, width: 264, label: 'Manage save data', kind: 'secondary',
     name: 'profile-save-data-hit', focused: view.focus === 'saveData', onActivate: view.onSave });
   const tabs: Array<{ id: Tab; label: string }> = [
     { id: 'leaders', label: 'Leaders' }, { id: 'achievements', label: 'Badges' },
@@ -112,16 +115,31 @@ export function renderProfileDashboard(scene: Phaser.Scene, view: ProfileDashboa
       'Complete a district contract to place its mark here.', 670, 22, DECISION_UI.secondary);
     view.badges.forEach((badge, index) => {
       const y = 286 + index * 98;
-      scene.add.rectangle(790, y + 44, 770, 90, index % 2 ? 0x10212c : 0x132632, 1);
+      scene.add.rectangle(790, y + 44, 770, 90, index % 2 ? 0x10212c : 0x132632, 1)
+        .setRounded(6).setStrokeStyle(1, badge.earned ? 0xd8bc77 : 0x2a4354, badge.earned ? 0.55 : 0.45);
+      const sealG = scene.add.graphics();
+      const bx = 436, by = y + 44, bCol = badge.earned ? 0xffe29a : 0x5c7a8c;
       if (badge.earned) {
-        trim.fillStyle(0xd8bc77, 0.92).fillRect(405, y + 1, 4, 86);
-        trim.fillStyle(0xffe1a3, 0.05).fillRect(409, y + 1, 766, 28);
+        sealG.fillStyle(0xd8bc77, 0.92).fillRect(405, y + 3, 4, 82);
+        sealG.fillStyle(0xffe1a3, 0.06).fillRect(409, y + 1, 766, 28);
       }
-      quietText(scene, 416, y + 2, badge.name, 610, 20).setFontStyle('bold')
+      sealG.fillStyle(badge.earned ? 0x1d2b1e : 0x0b1620, 0.96).fillCircle(bx, by, 20);
+      sealG.lineStyle(badge.earned ? 1.8 : 1.2, bCol, badge.earned ? 0.95 : 0.45).strokeCircle(bx, by, 20);
+      sealG.lineStyle(1, bCol, badge.earned ? 0.52 : 0.22).strokeCircle(bx, by, 15);
+      const starPts: Phaser.Math.Vector2[] = [];
+      for (let k = 0; k < 8; k += 1) {
+        const a = (k * Math.PI) / 4, r = k % 2 === 0 ? 10 : 4.2;
+        starPts.push(new Phaser.Math.Vector2(bx + Math.cos(a) * r, by + Math.sin(a) * r));
+      }
+      if (badge.earned) sealG.fillStyle(0xffe29a, 0.95).fillPoints(starPts, true);
+      else sealG.lineStyle(1.1, bCol, 0.5).strokePoints(starPts, true);
+      const name = quietText(scene, 468, y + 2, badge.name, 560, 20).setFontStyle('bold')
         .setName('profile-badge-name').setData('badgeId', badge.id);
-      quietText(scene, 1158, y + 3, badge.earned ? 'Earned' : 'To earn', 100, 20, '#adc9d2').setOrigin(1, 0);
-      quietText(scene, 416, y + 29, badge.description, 738, 20, DECISION_UI.secondary)
+      const status = quietText(scene, 1158, y + 3, badge.earned ? 'Earned' : 'To earn', 100, 20, badge.earned ? '#ffe1a3' : '#adc9d2').setOrigin(1, 0);
+      const copy = quietText(scene, 468, y + 29, badge.description, 686, 20, DECISION_UI.secondary)
         .setName('profile-badge-description').setData('badgeId', badge.id);
+      const drop = Math.max(0, Math.floor(44 - (27 + copy.height) / 2) - 2);
+      for (const line of [name, status, copy]) line.y += drop;
     });
   }
   if (view.pageCount > 1 && view.tab !== 'showcase' && view.tab !== 'leaders') {

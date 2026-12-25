@@ -1,9 +1,10 @@
 import { setTextureFilter } from './texture-filter';
 import Phaser from 'phaser';
-import { addRouteWaymarkScrollRailFrame, controlBindingLabel, playUiSound } from './shared/runtime-bridge';
+import { addRouteWaymarkScrollRailFrame, addUiIconImage, controlBindingLabel, playUiSound } from './shared/runtime-bridge';
 import { decisionButton, decisionExcerpt, decisionText } from './decision-surface';
 import { bindChoiceHint } from './choice-input-hints';
 import { itemKeywordSections } from './keyword-definitions';
+import { UI_DISPLAY_FONT } from './ui-tokens';
 import type { BattleWaymarkSceneHost, WaymarkSceneHost } from './shared/scene-hosts';
 
 export interface SceneWaymarkReviewEntry {
@@ -119,14 +120,14 @@ function renderDrawer(scene: WaymarkSceneHost, view: SceneWaymarkDrawerView) {
   box(scene, 640, 360, 1280, 720, 0x020409, 0.93).setInteractive();
   box(scene, 640, cy, 1060, h, 0x09121d).setRounded(12).setStrokeStyle(1.5, 0xc9b079, 0.76).setName('route-waymark-drawer-panel');
   box(scene, 640, cy, 1044, h - 16, 0, 0).setRounded(9).setStrokeStyle(1, 0xdcc084, 0.24);
-  text(scene, 148, top + 28, 'Found Waymarks', 650, 30, '#ffe1a3').setFontStyle('bold');
+  text(scene, 148, top + 26, 'Found Waymarks', 650, 32, '#ffe1a3').setFontFamily(UI_DISPLAY_FONT);
   text(scene, 148, top + 72, `${view.entries.length} Waymark${view.entries.length === 1 ? '' : 's'} carried this run`, 650, 18, '#abc4d4');
   const [, back] = decisionButton(scene, 1068, top + 58, 152, 'Back', 'route-waymark-close-hit',
     () => { if (!blocked(scene)) view.onClose(); });
   bindChoiceHint(scene, back, m => m === 'pointer' ? 'Back' : `Back · ${m === 'controller' ? 'B' : controlBindingLabel('back')}`);
   if (empty) {
-    scene.add.circle(640, 326, 22, 0x10202e, 0.9).setStrokeStyle(1.5, 0xc9a6ff, 0.6);
-    text(scene, 640, 372, 'No Waymarks found yet. Discover them along your route.', 820, 22).setOrigin(0.5, 0).setAlign('center');
+    addUiIconImage(scene, 'waymark-compass', 640, 324, 38)?.setAlpha(0.72);
+    text(scene, 640, 376, 'No Waymarks found yet. Discover them along your route.', 820, 22).setOrigin(0.5, 0).setAlign('center');
     return;
   }
   const cols = 3, vis = 2, tileW = 252, startX = 174, startY = 203;

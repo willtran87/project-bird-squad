@@ -84,7 +84,8 @@ export type MenuFocus =
   | 'codex'
   | 'profile'
   | 'daily'
-  | 'recap';
+  | 'recap'
+  | 'opening';
 
 
 export interface Flock {

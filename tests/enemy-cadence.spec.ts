@@ -26,7 +26,7 @@ for (const reduced of [false, true]) {
       await page.evaluate(() => {
         const w = window as any;
         const b = w.__birdSquadGame.scene.getScene('BattleScene');
-        b.hand = []; b.flock.hp = b.flock.maxHp; b.flock.block = 0;
+        b.discardPile.push(...b.hand); b.hand = []; b.flock.hp = b.flock.maxHp; b.flock.block = 0;
         const first = b.enemies[0];
         first.damageBonus = 0; first.weak = 0; first.nextAttackBonus = 0;
         const second = { ...first, id: `${first.id}-cadence`, runtime: { ...first.runtime } };
@@ -76,14 +76,14 @@ for (const reduced of [false, true]) {
         for (let i = 0; i < 500 && b.combatAnimationPending; i++) w.advanceTime(10);
         const firstDone = { pending: b.combatAnimationPending, hp: b.flock.hp, cover: b.enemies[1].block };
         const started = b.time.now, turn = b.turn, hp = b.flock.hp;
-        b.hand = []; b.endTurnAnimated();
+        b.discardPile.push(...b.hand); b.hand = []; b.endTurnAnimated();
         const order: string[] = [];
-        let last = '', earlyDamage = false;
+        let last = '', earlyDamage = false, lowest = hp; // before the next turn's healing
         for (let i = 0; i < 500 && b.combatAnimationPending; i++) {
           const beat = `${b.combatEnemyTurnMove}:${b.combatEnemyTurnBeat}`;
           if (beat !== last) { order.push(beat); last = beat; }
           if (b.combatEnemyTurnMove === 'Quick Strike' && ['windup', 'release'].includes(b.combatEnemyTurnBeat)) earlyDamage ||= b.flock.hp !== hp;
-          w.advanceTime(10);
+          w.advanceTime(10); lowest = Math.min(lowest, b.flock.hp);
         }
         const elapsed = b.time.now - started;
         const impactNames = ['combat-enemy-impact-contact', 'combat-enemy-swipe', 'combat-flock-impact-burst'];
@@ -93,7 +93,7 @@ for (const reduced of [false, true]) {
         b.fxLayer.removeAll(true); w.advanceTime(500);
         const impactCleanup = owned.length === 3 && owned.every((o: any) => !o.active && b.tweens.getTweensOf(o).length === 0);
         return { firstDone, elapsed, turnDelta: b.turn - turn,
-          hpLoss: hp - b.flock.hp, cover: b.enemies[1].block, order, earlyDamage,
+          hpLoss: hp - lowest, cover: b.enemies[1].block, order, earlyDamage,
           lingeringImpacts, impactCleanup,
           pending: b.combatAnimationPending, hand: b.hand.length };
       });

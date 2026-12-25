@@ -181,6 +181,7 @@
           "id": "pick_clean",
           "label": "Pick Clean",
           "effects": [
+            "damage(flock, 3)",
             "if notHitThisTurn then healAlly(lowest, 5)"
           ]
         },
@@ -374,7 +375,7 @@
       "name": "Ferry Cormorant",
       "type": "rival",
       "health": 48,
-      "lesson": "Optional elite that grinds you down between Basins.",
+      "lesson": "Optional elite that grinds you down between Roosts.",
       "description": "A canal cormorant ferryman that rows the route his way and punishes flocks that arrive tired.",
       "visualBrief": "Long-necked black cormorant in a slate rain shell, reflective teal sash, oar-strap harness, waterproof pouch, and orange webbed-foot bands on a narrow ferry deck in gray canal light.",
       "silhouette": "Tall waterbird with a hooked beak, folded wet wings, long neck, oar diagonal, and broad webbed-foot stance.",
@@ -597,6 +598,7 @@
           "id": "otter_slipstream",
           "label": "Slipstream",
           "effects": [
+            "damage(flock, 4)",
             "applyWinded(flock, 1)"
           ]
         },
@@ -766,6 +768,7 @@
           "id": "turtle_lane_block",
           "label": "Lane Block",
           "effects": [
+            "damage(flock, 4)",
             "gainCover(6)",
             "if flockHasNoCover then addSnagToDiscard(tangled_line)"
           ]
@@ -794,7 +797,11 @@
       "name": "Cormorant Netter",
       "type": "normal",
       "health": 41,
-      "lesson": "Control netter: dock-line Snags and Winded turns tax slow hands.",
+      "roles": [
+        "controller",
+        "poison"
+      ],
+      "lesson": "Control netter: brine-soaked dock line Fouls the flock while Snags and Winded turns tax slow hands.",
       "description": "A wet-winged canal netter that turns loose dock line into dragged, physical control.",
       "visualBrief": "Cormorant in a slate rain shell, oar-strap harness, dock-line loops clipped to body, and orange webbed-foot bands.",
       "silhouette": "Long-neck black waterbird with hooked beak, folded wet wings, and webbed-foot stance.",
@@ -802,15 +809,17 @@
       "moves": [
         {
           "id": "cormorant_cast_net",
-          "label": "Cast Net",
+          "label": "Brine Net",
           "effects": [
-            "applyWinded(flock, 1)"
+            "applyWinded(flock, 1)",
+            "applyPoison(flock, 1)"
           ]
         },
         {
           "id": "cormorant_tangle_line",
           "label": "Tangle Line",
           "effects": [
+            "damage(flock, 4)",
             "addSnagToDiscard(tangled_line)"
           ]
         },
@@ -923,6 +932,7 @@
           "id": "heron_pin_feet",
           "label": "Pin Feet",
           "effects": [
+            "damage(flock, 5)",
             "applyWinded(flock, 1)"
           ]
         },
@@ -991,6 +1001,7 @@
           "id": "opossum_bait_line",
           "label": "Bait Line",
           "effects": [
+            "damage(flock, 4)",
             "applyOpenSky(1)",
             "if flockOpenSky then nextAttackBonus(2)"
           ]
@@ -1029,6 +1040,7 @@
           "id": "goose_honk_down",
           "label": "Honk Down",
           "effects": [
+            "damage(flock, 5)",
             "applyWinded(flock, 1)"
           ]
         },
@@ -1312,7 +1324,7 @@
       "mapId": "map_02_canal_markets",
       "nodeType": "rival",
       "band": "rival",
-      "lesson": "Optional elite that grinds you down between Basins.",
+      "lesson": "Optional elite that grinds you down between Roosts.",
       "tags": [
         "heavy",
         "winded",
@@ -1384,13 +1396,15 @@
       "mapId": "map_02_canal_markets",
       "nodeType": "street",
       "band": "pressure",
-      "lesson": "A shelling dockguard stalls the fight unless Cover is broken.",
+      "lesson": "A shelling dockguard stalls the fight behind Cover while a dock rat chips at the flock; break the shell or thin the escort.",
       "tags": [
         "cover",
-        "heavy"
+        "heavy",
+        "multi"
       ],
       "enemies": [
-        "crab_dockguard"
+        "crab_dockguard",
+        "canal_dock_rat"
       ],
       "rewardProfileId": "street_map02"
     },
@@ -1451,10 +1465,11 @@
       "mapId": "map_02_canal_markets",
       "nodeType": "street",
       "band": "standard",
-      "lesson": "Dock-line control taxes hands with Winded and Snag pressure.",
+      "lesson": "Brine-soaked dock line taxes hands with Winded, Fouled, and Snag pressure.",
       "tags": [
         "winded",
-        "snag"
+        "snag",
+        "poison"
       ],
       "enemies": [
         "cormorant_netter"
@@ -1472,7 +1487,8 @@
         "cover",
         "winded",
         "snag",
-        "multi"
+        "multi",
+        "poison"
       ],
       "enemies": [
         "turtle_barricader",
@@ -1520,13 +1536,16 @@
       "mapId": "map_02_canal_markets",
       "nodeType": "street",
       "band": "standard",
-      "lesson": "A feint enemy rebuilds Cover when ignored, then baits Open Sky.",
+      "lesson": "A feint enemy rebuilds Cover when ignored while a market crow patches it up, then baits Open Sky.",
       "tags": [
         "tempo",
-        "openSky"
+        "openSky",
+        "multi",
+        "support"
       ],
       "enemies": [
-        "opossum_decoy"
+        "opossum_decoy",
+        "canal_market_crow"
       ],
       "rewardProfileId": "street_map02"
     },
@@ -1576,7 +1595,8 @@
         "tempo",
         "openSky",
         "winded",
-        "multi"
+        "multi",
+        "poison"
       ],
       "enemies": [
         "opossum_decoy",

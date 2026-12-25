@@ -36,7 +36,7 @@ for(const saved of [false,true])test(`storage notice never covers home actions, 
     await page.waitForFunction(()=>(window as any).__birdSquadGame.scene.getScene('MenuScene').menuHasSavedRun);
   }
   await page.evaluate(()=>{const s=(window as any).__birdSquadGame.scene.getScene('MenuScene');s.storageRecoveryNotice={outcome:'reset',scopes:[],
-    text:'SAVE CHECK  Damaged Flock Record and flight checkpoint isolated; safe defaults are active.'};s.showStorageRecoveryNotice(s.menuGeneration);});
+    text:'SAVE CHECK  Your Flock Record and flight checkpoint could not be read. The damaged copy is set aside; you can keep playing from a fresh one.'};s.showStorageRecoveryNotice(s.menuGeneration);});
   await page.waitForFunction(()=>(window as any).__birdSquadGame.scene.getScene('MenuScene').children.getByName('storage-recovery-notice'));
   for(const size of [{ width: 1000, height: 560 }]){
     await page.setViewportSize(size);await settleCanvas(page);

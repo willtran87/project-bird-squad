@@ -29,14 +29,15 @@ interface BedStrand {
   sweep?: readonly [number, number];
 }
 
+/** Strand gains are set so the four beds measure about equally loud (within 4 dB). */
 export const AMBIENCE_BEDS: Record<AmbienceBedId, readonly BedStrand[]> = {
   rain: [
     // Hiss of rain in the air.
-    { filter: 'highpass', hz: 2400, q: 0.5, gain: 0.5, swell: [0.13, 0.18, 'sine'] },
+    { filter: 'highpass', hz: 2400, q: 0.5, gain: 0.16, swell: [0.13, 0.18, 'sine'] },
     // Drumming on the roof.
-    { filter: 'bandpass', hz: 420, q: 0.7, gain: 0.32, swell: [0.21, 0.3, 'sine'] },
+    { filter: 'bandpass', hz: 420, q: 0.7, gain: 0.1, swell: [0.21, 0.3, 'sine'] },
     // Patter of single drops.
-    { filter: 'bandpass', hz: 2900, q: 6, gain: 0.3, swell: [7.3, 0.85, 'sawtooth'] },
+    { filter: 'bandpass', hz: 2900, q: 6, gain: 0.096, swell: [7.3, 0.85, 'sawtooth'] },
   ],
   canal: [
     // Slow water against stone.
@@ -64,14 +65,18 @@ export const AMBIENCE_BEDS: Record<AmbienceBedId, readonly BedStrand[]> = {
 export const AMBIENCE_CROSSFADE_S = 1.8;
 const OVERLAY_FADE_S = 0.4;
 
-/** The tonal drone under each scene mood: three detuned oscillators through a low-pass. */
+/**
+ * The tonal drone under each scene mood: three detuned oscillators through a
+ * low-pass. Quietest in fights, where it shares its range with light hits and
+ * wooden cards; it must stay below the music there.
+ */
 export const MOOD_DRONES: Record<MusicMood, { freqs: readonly number[]; filter: number; volume: number; type: OscillatorType }> = {
-  menu: { freqs: [110, 165, 220], filter: 940, volume: 0.022, type: 'triangle' },
-  route: { freqs: [98, 147, 196], filter: 820, volume: 0.026, type: 'triangle' },
-  battle: { freqs: [82, 123, 164], filter: 680, volume: 0.032, type: 'sawtooth' },
-  boss: { freqs: [73, 110, 146], filter: 560, volume: 0.038, type: 'sawtooth' },
-  victory: { freqs: [131, 196, 262], filter: 1100, volume: 0.024, type: 'sine' },
-  defeat: { freqs: [65, 98, 130], filter: 440, volume: 0.03, type: 'triangle' },
+  menu: { freqs: [110, 165, 220], filter: 940, volume: 0.01, type: 'triangle' },
+  route: { freqs: [98, 147, 196], filter: 820, volume: 0.011, type: 'triangle' },
+  battle: { freqs: [82, 123, 164], filter: 680, volume: 0.007, type: 'sawtooth' },
+  boss: { freqs: [73, 110, 146], filter: 560, volume: 0.0085, type: 'sawtooth' },
+  victory: { freqs: [131, 196, 262], filter: 1100, volume: 0.011, type: 'sine' },
+  defeat: { freqs: [65, 98, 130], filter: 440, volume: 0.013, type: 'triangle' },
 };
 
 interface ActiveBed {

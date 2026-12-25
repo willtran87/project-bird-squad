@@ -1,44 +1,83 @@
 import { parseEffect, parseEffectValue } from '../effects/effect-parser';
 
-function formatConditionCompact(condition: string) {
-  return formatCondition(condition)
-    .replace('first played', 'first use/fight')
-    .replace('target attacks', 'attack intent')
-    .replace('target below half', 'low target')
-    .replace('target has Cover', 'has Cover')
-    .replace('target Winded', 'Winded')
-    .replace('full Cohesion', 'full HP')
-    .replace('low Cohesion', 'low HP');
+/** Stops as the map's legend names them; the data says basin where players see Roost. */
+const MAP_STOPS: Record<string, string> = { street: 'Street Encounter', rival: 'Rival', signal: 'Signal', basin: 'Roost', nest: 'Nest', cache: 'Cache', market: 'Market' };
+
+/** Every rule condition: the heading players read, and the short form used where space is tight. */
+const CONDITIONS: Record<string, [lead: string, short: string]> = {
+  firstPlayedThisCombat: ['First use this fight', 'first use/fight'],
+  isMolting: ['While in Molt', 'Molting'],
+  hasResonance: ['If you have Resonance', 'Resonance'],
+  noResonance: ['If no Resonance remains and none was spent', 'no Resonance'],
+  spentResonance: ['If this card spent Resonance', 'spent Resonance'],
+  targetHasCover: ['If the target has Cover', 'has Cover'],
+  targetWinded: ['If the target is Winded', 'Winded'],
+  targetIntendsAttack: ['If the target intends to attack', 'attack intent'],
+  targetBelowHalf: ['If the target is at half health or less', 'low target'],
+  noCover: ['If the flock has no Cover', 'no Cover'],
+  openSky: ['If the flock is in Open Sky', 'Open Sky'],
+  fullCohesion: ['If the flock has full Cohesion', 'full HP'],
+  cohesionBelowHalf: ['If the flock is below half Cohesion', 'low HP'],
+  defeatsEnemy: ['If the previous hit defeated an enemy', 'defeats enemy'],
+  fullyBlocksNextAttack: ['If your Cover fully blocks the next attack', 'next attack blocked'],
+  flockHasNoCover: ['If the flock has no Cover', 'flock has no Cover'],
+  flockHasCover: ['If the flock has Cover', 'flock has Cover'],
+  flockOpenSky: ['If the flock is in Open Sky', 'flock in Open Sky'],
+  flockCohesionBelowHalf: ['If the flock is below half Cohesion', 'flock low HP'],
+  handEmptyAtRoost: ['If no cards were held at Roost', 'empty hand'],
+  notHitThisTurn: ['If this enemy was not hit this turn', 'not hit this turn'],
+  selfBelowHalf: ['If this enemy is below half Cohesion', 'below half HP'],
+};
+const suitName = (suit: string) => suit.charAt(0).toUpperCase() + suit.slice(1);
+
+function conditionText(condition: string): [lead: string, short: string] {
+  const known = CONDITIONS[condition];
+  if (known) return known;
+  const [, name, first = '', second = ''] = condition.match(/^(\w+)\(([^,)]+)(?:,\s*([^)]+))?\)$/) ?? [];
+  switch (name) {
+    case 'resonanceAtLeast': return [`If you have ${first}+ Resonance`, `${first}+ Resonance`];
+    case 'windedAtLeast': return [`If the target has ${first}+ Winded`, `${first}+ Winded`];
+    case 'playedCardsAtLeast': return [`If ${first}+ cards were played this turn`, `${first}+ cards played`];
+    case 'zeroCostCardsAtLeast': return [`If ${first}+ zero-cost cards were played this turn`, `${first}+ free cards played`];
+    case 'playedSuitThisTurn': return [`If you played ${suitName(first)} this turn`, `${suitName(first)} played`];
+    case 'flockSuit': return [`If your flock has ${second}+ ${suitName(first)} cards`, `${second}+ ${suitName(first)}`];
+    case 'visitedNodeType': return [`If you visited a ${MAP_STOPS[first] ?? first}`, `visited ${MAP_STOPS[first] ?? first}`];
+    default: return [`If ${condition}`, condition];
+  }
+}
+
+/** Splits "3 perWinded" so the unit can follow the noun: "Gain 3 Cover per Winded". */
+function scaledAmount(raw: string): { value: string; per: string; perShort: string } {
+  const [, value = raw, unit = ''] = raw.match(/^(\S+) per(Winded|Discarded|Cover)$/) ?? [];
+  const noun = unit === 'Discarded' ? 'card discarded' : unit;
+  return { value, per: unit && ` per ${noun}`, perShort: unit && `/${unit === 'Discarded' ? 'discard' : unit}` };
 }
 
 
 function formatEffectCompact(effect: string): string {
   const conditional = effect.match(/^if ([a-zA-Z][a-zA-Z0-9]*(?:\([^)]+\))?) then (.+)$/);
-  if (conditional) return `${formatConditionCompact(conditional[1])}: ${formatEffectCompact(conditional[2])}`;
+  if (conditional) return `${conditionText(conditional[1])[1]}: ${formatEffectCompact(conditional[2])}`;
   const parsed = parseEffect(effect);
   if (!parsed) return compactSentenceText(effect, 44, 1).replace(/\.$/, '');
-  const value = (parsed.args[1] ?? parsed.args[0] ?? '')
-    .replace(' perWinded', '/Winded')
-    .replace(' perDiscarded', '/discard')
-    .replace(' perCover', '/Cover');
+  const { value, perShort: per } = scaledAmount(parsed.args[1] ?? parsed.args[0] ?? '');
   switch (parsed.name) {
-    case 'damage': return `${value} dmg`;
-    case 'damagePierce': return `${value} pierce`;
+    case 'damage': return `${value} dmg${per}`;
+    case 'damagePierce': return `${value} pierce${per}`;
     case 'damageAll': return `${value} all`;
     case 'removeCover': return `-${value} Cover`;
-    case 'gainCover': return `+${value} Cover`;
+    case 'gainCover': return `+${value} Cover${per}`;
     case 'applyOpenSky': return `Open Sky ${value}`;
     case 'loseCover': return `-${value} Cover`;
     case 'damageFlock': return `-${value} HP`;
     case 'heal':
-    case 'healCohesion': return `+${value} HP`;
+    case 'healCohesion': return `+${value} HP${per}`;
     case 'healMissingPct': return `missing HP +${parsed.args[1] ?? value}`;
     case 'healAlly': return `ally +${value} HP`;
     case 'healAllEnemies': return `enemies +${value} HP`;
     case 'gainCoverAlly': return `ally +${value} Cover`;
     case 'gainCoverAllEnemies': return `enemies +${value} Cover`;
     case 'nextAttackBonusAlly': return `ally +${value} dmg`;
-    case 'overhealCover': return `+${value} HP -> Cover`;
+    case 'overhealCover': return `+${value} HP${per} -> Cover`;
     case 'loseCohesion': return `-${value} HP`;
     case 'draw': return `Draw ${value}`;
     case 'discard': return `Discard ${value}`;
@@ -73,7 +112,7 @@ function formatEffectCompact(effect: string): string {
     case 'increaseSupplySlots': return `slot +${value || 1}`;
     case 'gainSupply': return 'Supply';
     case 'gainSupplyChoice': return `Supply ${value || 1}`;
-    case 'addHeal': return `Basin +${value} HP`;
+    case 'addHeal': return `Roost +${value} HP`;
     case 'reducePreenPrice': return `Preen -${value} Scrap`;
     case 'gainCoverPerWaymark': return `+${value} Cover/Waymark`;
     case 'gainRouteMark':
@@ -138,63 +177,28 @@ export function compactSentenceText(text: string, maxChars = 96, maxSentences = 
 export function formatEffects(effects: string[]) {
   return effects.map((effect) => {
     const conditional = effect.match(/^if ([a-zA-Z][a-zA-Z0-9]*(?:\([^)]+\))?) then (.+)$/);
-    if (conditional) return `If ${formatCondition(conditional[1])}: ${formatEffect(conditional[2])}`;
+    if (conditional) return `${conditionText(conditional[1])[0]}: ${formatEffect(conditional[2])}`;
     return formatEffect(effect);
   }).join(' ');
-}
-
-
-function formatCondition(condition: string) {
-  return condition
-    .replace('flockHasNoCover', 'the flock has no Cover')
-    .replace('flockHasCover', 'the flock has Cover')
-    .replace('flockOpenSky', 'the flock is in Open Sky')
-    .replace('flockCohesionBelowHalf', 'the flock is below half Cohesion')
-    .replace('handEmptyAtRoost', 'no cards were held at Roost')
-    .replace('notHitThisTurn', 'this enemy was not hit this turn')
-    .replace('selfBelowHalf', 'this enemy is below half Cohesion')
-    .replace(/^playedCardsAtLeast\((\d+)\)$/, '$1+ cards were played this turn')
-    .replace(/^zeroCostCardsAtLeast\((\d+)\)$/, '$1+ zero-cost cards were played this turn')
-    .replace('firstPlayedThisCombat', 'first played')
-    .replace('targetBelowHalf', 'target below half')
-    .replace('targetIntendsAttack', 'target attacks')
-    .replace('targetHasCover', 'target has Cover')
-    .replace('targetWinded', 'target Winded')
-    .replace(/^resonanceAtLeast\((\d+)\)$/, '$1+ Resonance')
-    .replace(/^windedAtLeast\((\d+)\)$/, 'target $1+ Winded')
-    .replace('hasResonance', 'Resonance')
-    .replace('noResonance', 'no Resonance')
-    .replace('noCover', 'no Cover')
-    .replace('spentResonance', 'spent Resonance')
-    .replace('isMolting', 'Molting')
-    .replace('openSky', 'Open Sky')
-    .replace('fullCohesion', 'full Cohesion')
-    .replace('cohesionBelowHalf', 'low Cohesion')
-    .replace('defeatsEnemy', 'defeats enemy')
-    .replace('fullyBlocksNextAttack', 'fully blocks next attack')
-    .replace(/^visitedNodeType\(([^)]+)\)$/, 'visited $1')
-    .replace(/^playedSuitThisTurn\(([^)]+)\)$/, 'played $1');
 }
 
 
 function formatEffect(effect: string) {
   const parsed = parseEffect(effect);
   if (!parsed) return effect;
-  const value = (parsed.args[1] ?? parsed.args[0] ?? '')
-    .replace(' perWinded', ' per Winded')
-    .replace(' perDiscarded', ' per card discarded')
-    .replace(' perCover', ' per Cover');
+  const { value, per } = scaledAmount(parsed.args[1] ?? parsed.args[0] ?? '');
+  const plural = value === '1' ? '' : 's';
   switch (parsed.name) {
     case 'damage':
-      return `Deal ${value}.`;
+      return per ? `Deal ${value} damage${per}.` : `Deal ${value}.`;
     case 'damagePierce':
-      return `Deal ${value}, ignoring Cover.`;
+      return `Deal ${value}${per}, ignoring Cover.`;
     case 'damageAll':
       return `Deal ${value} to all.`;
     case 'removeCover':
       return `Remove ${value} Cover.`;
     case 'gainCover':
-      return `Gain ${value} Cover.`;
+      return `Gain ${value} Cover${per}.`;
     case 'applyOpenSky':
       return `Enter Open Sky for ${value}.`;
     case 'loseCover':
@@ -202,9 +206,9 @@ function formatEffect(effect: string) {
     case 'damageFlock':
       return `Take ${value} damage.`;
     case 'heal':
-      return `Heal ${value}.`;
+      return `Heal ${value}${per}.`;
     case 'healCohesion':
-      return `Heal ${value} Cohesion.`;
+      return `Heal ${value} Cohesion${per}.`;
     case 'healMissingPct':
       return `Heal based on missing Cohesion, up to ${parsed.args[1] ?? value}.`;
     case 'healAlly':
@@ -220,7 +224,7 @@ function formatEffect(effect: string) {
     case 'nextAttackBonus':
       return `Next attack gains +${value} damage.`;
     case 'overhealCover':
-      return `Heal ${value}; overflow becomes Cover.`;
+      return `Heal ${value}${per}; overflow becomes Cover.`;
     case 'loseCohesion':
       return `Lose ${value} Cohesion.`;
     case 'draw':
@@ -230,9 +234,9 @@ function formatEffect(effect: string) {
     case 'discardUpTo':
       return `Discard up to ${value}.`;
     case 'gainWingbeat':
-      return `Gain ${value} Wingbeat.`;
+      return `Gain ${value} Wingbeat${plural}.`;
     case 'loseWingbeat':
-      return `Lose ${value} Wingbeat.`;
+      return `Lose ${value} Wingbeat${plural}.`;
     case 'gainResonance':
       return `Gain ${value} Resonance.`;
     case 'gainScrap':
@@ -268,20 +272,20 @@ function formatEffect(effect: string) {
     case 'nextCoverBonus':
       return `Next Nest Cover +${value}.`;
     case 'retainHand':
-      return `Retain ${value} card${value === '1' ? '' : 's'}.`;
+      return `Retain ${value} card${plural}.`;
     case 'nextTurnDraw': {
       const n = Number(value);
       if (Number.isFinite(n) && n < 0) return `Draw ${Math.abs(n)} fewer next turn.`;
       return `Draw ${value} next turn.`;
     }
     case 'gainEnergyNextTurn':
-      return `Gain ${value} Wingbeat next turn.`;
+      return `Gain ${value} Wingbeat${plural} next turn.`;
     case 'enemyNextAttackBonus':
       return `The next enemy attack gains +${value} damage.`;
     case 'enemyGainCover':
       return `The enemy gains ${value} Cover.`;
     case 'repeatNextSupply':
-      return `The next Supply resolves ${value} extra time${value === '1' ? '' : 's'}.`;
+      return `The next Supply resolves ${value} extra time${plural}.`;
     case 'cleanseFlock':
       return `Reduce each flock debuff by ${value}.`;
     case 'peekNextNodes':
@@ -291,9 +295,9 @@ function formatEffect(effect: string) {
     case 'gainSupply':
       return 'Pack a Supply.';
     case 'gainSupplyChoice':
-      return `Pack ${value || 1} random Supply${value === '1' ? '' : 's'}.`;
+      return `Pack ${value || 1} random ${Number(value || 1) === 1 ? 'Supply' : 'Supplies'}.`;
     case 'addHeal':
-      return `Basin Stops heal +${value} Cohesion.`;
+      return `Roost stops heal +${value} Cohesion.`;
     case 'reducePreenPrice':
       return `Market Preen costs ${value} less Scrap.`;
     case 'gainCoverPerWaymark':
@@ -303,9 +307,9 @@ function formatEffect(effect: string) {
     case 'addCard':
       return 'Add a card.';
     case 'addSnagToDiscard':
-      return 'Add a Snag to discard.';
+      return 'Add a Snag to the discard pile.';
     case 'addSnagToDraw':
-      return 'Add a Snag to draw.';
+      return 'Add a Snag to the draw pile.';
     case 'shuffleSelfToDraw':
       return 'Return this to the draw pile after play.';
     case 'exhaustSelf':
@@ -313,7 +317,7 @@ function formatEffect(effect: string) {
     case 'bossDamageShield':
       return `Flock starts boss fights with ${value} Cover.`;
     case 'extraCacheChoice':
-      return `Caches offer +${value} choice.`;
+      return `Caches offer +${value} choice${plural}.`;
     case 'freePreenNextDistrict':
       return `Next district starts with ${value || 1} free Preen.`;
     case 'districtStartKit':

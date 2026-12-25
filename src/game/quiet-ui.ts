@@ -24,7 +24,8 @@ export function quietButton(scene: Phaser.Scene, options: {
   const text = scene.add.text(x, y, label, { fontFamily: UI_FONT, fontSize: `${UI_TYPE.primary}px`, resolution: UI_TYPE.resolution,
     color: UI_CONTROL.text,
     fontStyle: primary || options.selected ? 'bold' : 'normal', align: 'center',
-    wordWrap: { width: width - UI_SPACE.controlInset * 2, useAdvancedWrap: true }, maxLines: 2,
+    // A single word may use the inset; wrapping it would split it mid-word.
+    wordWrap: { width: width - (/\s/.test(label) ? UI_SPACE.controlInset * 2 : UI_SPACE.controlInset), useAdvancedWrap: true }, maxLines: 2,
   }).setOrigin(0.5).setName(`${name}-label`);
   fitTextExcerpt(text, label, 2);
   hit.setData('labelObject', text);

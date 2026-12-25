@@ -1,4 +1,4 @@
-import { UI_FONT as TOKEN_FONT } from './ui-tokens';
+import { UI_DISPLAY_FONT, UI_FONT as TOKEN_FONT } from './ui-tokens';
 import type Phaser from 'phaser';
 import { bindControlActions, controlBindingLabel } from './input-bindings';
 import { bindChoiceHint } from './choice-input-hints';
@@ -47,7 +47,7 @@ function renderStats(context: RouteFlockStatsContext, battleRows?: Array<[string
   panel.add(scene.add.rectangle(640, 360, width, 640, 0x08111b, 1)
     .setRounded(12).setStrokeStyle(1.5, 0xc9b079, 0.76).setName('flock-stats-panel'));
   trimBox(scene, panel, 640, 360, width, 640);
-  text(left + 36, 78, 'Flock Stats', width - 72, 32, '#ffe1a3');
+  text(left + 36, 76, 'Flock Stats', width - 72, 34, '#ffe1a3').setFontFamily(UI_DISPLAY_FONT);
   text(left + 36, 130, combat ? 'Deck bonuses and current combat values.' : 'Passive bonuses from your whole deck.', width - 72, 20, '#abc4d4');
   const tableLeft = left + 36, tableWidth = combat ? 542 : 768;
   const rowName = (label: string) => combat && label === 'Cohesion' ? 'Max Cohesion' : combat && label === 'Wingbeats' ? 'Next Wingbeats' : label;

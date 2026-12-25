@@ -367,7 +367,7 @@ const routeRewardRevealHaloAsset = runtimeUiIconAsset('reward-reveal-halo');
 
 function setSupplyArtPixelFilter(scene: Phaser.Scene, key: string) {
   if (!scene.textures.exists(key)) return;
-  setTextureFilter(scene.textures.get(key), Phaser.Textures.FilterMode.NEAREST);
+  setTextureFilter(scene.textures.get(key), Phaser.Textures.FilterMode.LINEAR);
 }
 
 
@@ -460,7 +460,7 @@ export function addRewardRevealHaloFx(
 
 function setWaymarkArtPixelFilter(scene: Phaser.Scene, key: string) {
   if (!scene.textures.exists(key)) return;
-  setTextureFilter(scene.textures.get(key), Phaser.Textures.FilterMode.NEAREST);
+  setTextureFilter(scene.textures.get(key), Phaser.Textures.FilterMode.LINEAR);
 }
 
 

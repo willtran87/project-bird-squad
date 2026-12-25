@@ -47,10 +47,12 @@ test('real flight report source preserves large flights, defeat evidence and eve
     await page.screenshot({path:info.outputPath(`complete-outcome-${size.width}.png`)});
   }
   await page.evaluate(()=>(window as any).__birdSquadGame.scene.getScene('BattleScene').openOutcomeFlightDetails());
-  const read=()=>page.evaluate(()=>(window as any).__birdSquadGame.scene.getScene('BattleScene').root
-    .getByName('run-flight-details-section-body').getData('reading'));
-  const first=await read(),visited:Array<{title:string;text:string}>=[];
-  for(let i=0;i<first.total;i++){const value=await read();expect(value.page).toBe(i+1);visited.push(value);await page.keyboard.press('PageDown');}
+  // The report opens on the next redraw, not inside the call that asks for it.
+  const read=async(expected:number)=>(await page.waitForFunction(number=>{const reading=(window as any).__birdSquadGame.scene
+    .getScene('BattleScene').root?.getByName('run-flight-details-section-body')?.getData('reading');
+    return reading?.page===number&&reading;},expected)).jsonValue();
+  const first=await read(1),visited:Array<{title:string;text:string}>=[];
+  for(let i=0;i<first.total;i++){const value=await read(i+1);visited.push(value);await page.keyboard.press('PageDown');}
   const joined=(prefix:string)=>visited.filter(p=>p.title.startsWith(prefix)).map(p=>p.text).join('\n').replace(/\s/g,'');
   for(const [key,title] of [['deck','FINAL DECK'],['path','ROUTE PATH'],['decisions','DECISIONS'],['results','RESULTS']] as const)
     expect(joined(title)).toBe(source.details[key].join('\n').replace(/\s/g,''));

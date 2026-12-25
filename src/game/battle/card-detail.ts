@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import type { BattleHandCardPreviewView } from './render-hand';
 import { combatCardKeywordSections } from '../keyword-definitions';
+import { UI_DISPLAY_FONT } from '../ui-tokens';
 
 export interface CardDetailContext {
   scene: Phaser.Scene;
@@ -37,7 +38,7 @@ export function renderCombatCardDetail(context: CardDetailContext, card: BattleH
 
 export function renderCombatHistory(context: CardDetailContext, entries: string[]) {
   return renderCombatReader(context, {
-    name: 'Combat history', kind: 'history', badge: `${entries.length} events`,
+    name: 'Combat history', kind: 'history', badge: `${entries.length} event${entries.length === 1 ? '' : 's'}`,
     sections: [{ heading: 'RECENT EVENTS · OLDEST FIRST', body: entries.map((entry, index) => `${index + 1}. ${entry}`).join('\n\n') || 'No events yet.' }],
   });
 }
@@ -62,9 +63,9 @@ export function renderCombatReader(context: CardDetailContext, content: {
   add(scene.add.rectangle(640, 360, pw, 568, UI.surface, 1).setRounded(12).setStrokeStyle(1.4, 0xc9b079, 0.72).setName('combat-card-detail-panel'));
   add(scene.add.rectangle(640, 360, pw - 16, 552, 0, 0).setRounded(9).setStrokeStyle(1, 0xdcc084, 0.24));
   layer.setData('kind', content.kind);
-  const kinds = { history: 'COMBAT HISTORY', waymark: 'WAYMARK DETAILS', card: 'CARD DETAILS' };
-  text(288, 100, `${kinds[content.kind]} · READING ONLY`, typography.secondary).setColor(UI.secondary);
+  text(288, 100, 'Reading only.', typography.secondary).setColor(UI.secondary);
   const title = text(288, 136, content.name, UI.titleSize, 540).setFontStyle(boldFontStyle).setName('combat-card-detail-title');
+  if (content.kind === 'history') title.setFontFamily(UI_DISPLAY_FONT).setFontStyle('normal');
   const titleLines = title.getWrappedText();
   title.setText(titleLines.slice(0, 3).join('\n') + (titleLines.length > 3 ? '…' : ''));
   const badgePill = add(scene.add.rectangle(0, 149, 40, 30, 0x102230, 0.94).setRounded(7).setStrokeStyle(1, 0xc9b079, 0.55));

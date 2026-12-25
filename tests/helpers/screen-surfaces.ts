@@ -79,7 +79,7 @@ export async function openSurface(page: Page, surface: Surface) {
     if (surface.startsWith('settings')) s.openSettingsOverlay();
     if (surface === 'storage-recovery') {
       s.storageRecoveryNotice = { outcome: 'reset', scopes: ['Flock Record', 'flight checkpoint'],
-        text: 'SAVE CHECK  Damaged Flock Record and flight checkpoint isolated; safe defaults are active.' };
+        text: 'SAVE CHECK  Your Flock Record and flight checkpoint could not be read. The damaged copy is set aside; you can keep playing from a fresh one.' };
       s.showStorageRecoveryNotice(s.menuGeneration);
     }
     if (surface === 'profile-folios') all(s.children.list).find((o: any) => o.name === 'profile-folios-tab-hit')?.emit('pointerdown');

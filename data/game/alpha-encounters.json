@@ -160,13 +160,15 @@
       "mapId": "map_01_rooftop_blocks",
       "nodeType": "street",
       "band": "standard",
-      "lesson": "A gear thief tries to turn ignored turns into Snags.",
+      "lesson": "A gear thief and its rat lookout try to turn ignored turns into Snags.",
       "tags": [
         "snag",
-        "cover"
+        "cover",
+        "multi"
       ],
       "enemies": [
-        "rooftop_raccoon"
+        "rooftop_raccoon",
+        "roof_rat"
       ],
       "rewardProfileId": "street_standard"
     },
@@ -208,7 +210,7 @@
       "mapId": "map_01_rooftop_blocks",
       "nodeType": "street",
       "band": "pressure",
-      "lesson": "A mixed rooftop crew splits your attention between damage, Cover, and Snags.",
+      "lesson": "A mixed rooftop crew splits your attention between a bracing rat and two Snag thieves.",
       "tags": [
         "multi",
         "snag",
@@ -216,7 +218,7 @@
       ],
       "enemies": [
         "rooftop_raccoon",
-        "pigeon_enforcer",
+        "roof_rat",
         "crow_saboteur"
       ],
       "rewardProfileId": "street_standard"
@@ -227,13 +229,16 @@
       "mapId": "map_01_rooftop_blocks",
       "nodeType": "street",
       "band": "standard",
-      "lesson": "Intercept the runner before its warning turns into bonus pressure.",
+      "lesson": "Intercept the runner before its gull relay turns the warning into bonus pressure.",
       "tags": [
         "tempo",
-        "snag"
+        "snag",
+        "multi",
+        "support"
       ],
       "enemies": [
-        "rat_courier"
+        "rat_courier",
+        "signal_gull"
       ],
       "rewardProfileId": "street_standard"
     },

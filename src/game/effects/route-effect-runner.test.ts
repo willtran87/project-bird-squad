@@ -167,6 +167,9 @@ describe('resolveRouteEffect: conditions and unknown verbs', () => {
     expect(checkRouteCondition('visitedNodeType(market)', h.context)).toBe(true);
     expect(checkRouteCondition('visitedNodeType(basin)', h.context)).toBe(false);
     expect(checkRouteCondition('somethingElse', h.context)).toBe(false);
+    // The Tempo set readies every such bonus, and nothing else.
+    expect(checkRouteCondition('visitedNodeType(basin)', { ...h.context, suppliesPrimed: true })).toBe(true);
+    expect(checkRouteCondition('somethingElse', { ...h.context, suppliesPrimed: true })).toBe(false);
     h.run('if visitedNodeType(market) then gainScrap(5)');
     h.run('if visitedNodeType(basin) then gainScrap(100)');
     expect(h.runState.scrap).toBe(55);

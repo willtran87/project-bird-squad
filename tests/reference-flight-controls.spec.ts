@@ -29,7 +29,10 @@ test('reference flight uses live controls from title through outcome and replay'
       if (!g.scene.isActive('BattleScene')) return false;
       const b = g.scene.getScene('BattleScene');
       return b.fxLayer?.active && b.combatPreviewModule && !b.combatIntroActive && !b.combatAnimationPending
-        && !b.battleRenderQueued && (b.mode === 'battle' || b.rewardPresentationReady());
+        && !b.battleRenderQueued && (b.mode === 'battle'
+          // The scene is active before its hand is dealt: deciding then would Roost on nothing.
+          ? JSON.parse((window as any).render_game_to_text()).assetReadiness?.interactive === true
+          : b.rewardPresentationReady());
     });
     const decision = await page.evaluate(() => {
       if (document.querySelector('#flyway-book h1')?.textContent === 'Choose this bird’s Preen') {
@@ -57,6 +60,8 @@ test('reference flight uses live controls from title through outcome and replay'
         return { kind: 'route', key: r.selectedNodeId === target?.id ? 'Enter' : 'ArrowRight', node: target?.id };
       }
       const b = g.scene.getScene('BattleScene');
+      // The route scene can stop between the wait above and this read: the next fight is still loading.
+      if (!g.scene.isActive('BattleScene') || !b.fxLayer?.active || b.combatIntroActive) return { kind: 'handoff' };
       if (['defeat', 'runComplete'].includes(b.mode)) return { kind: b.mode };
       if (b.mode !== 'battle') return { kind: b.mode, key: 'Enter' };
       if (b.returnChoice || b.discardChoice) return { kind: 'choice', key: 'Enter' };
@@ -82,6 +87,7 @@ test('reference flight uses live controls from title through outcome and replay'
         played: b.statCardsPlayed, instance: pick.card.instanceId,
         point: { x: canvas.left + hp.x * canvas.width / 1280, y: canvas.top + (hp.y - 19) * canvas.height / 720 } };
     });
+    if (decision.kind === 'handoff') { await settleCanvas(page); continue; }
     journey.push(decision);
     if (step % 20 === 0) console.log(`keyboard flight: decision ${step}, ${decision.kind}`);
     const fingerprint = JSON.stringify(decision);

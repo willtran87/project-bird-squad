@@ -3,6 +3,7 @@ import type { MenuScene } from '../scenes/menu-scene';
 import { replayFirstFlightGuide, skipFirstFlightGuide } from './first-flight-guide';
 import { showDownloadRecovery } from '../update-recovery';
 import { pendingOverlay } from './pending-overlay';
+import { openColdOpen } from './shared/lazy-modules';
 import {
   GAME_WIDTH,
   UI_BOLD,
@@ -109,6 +110,7 @@ export function openSettingsOverlay(scene: MenuScene, queueAssets = true) {
     onSetRumblePreference: update(() => undefined),
     onSetScreenReaderPreference: update(setScreenReaderPreference),
     onToggleFullscreen: () => scene.scale.toggleFullscreen(),
+    onReplayColdOpen: () => openColdOpen(scene, true),
   });
   scene.updateMenuTextState();
 }
@@ -203,7 +205,7 @@ export function showLeaderTooltip(scene: MenuScene, id: string, _anchorX: number
   scene.hideLeaderTooltip();
   const leader = getLeader(id);
   const unlocked = isLeaderUnlocked(scene.menuAccount, leader.id);
-  const tooltip = scene.add.container(GAME_WIDTH / 2, 350).setDepth(100);
+  const tooltip = scene.add.container(GAME_WIDTH / 2, 355).setDepth(100);
   const style = { fontFamily: UI_FONT, fontSize: '21px', align: 'center', wordWrap: { width: 1080 } };
   const title = scene.add.text(0, -24, unlocked
     ? `${leader.name} - ${leader.suit} / ${leader.bird}`

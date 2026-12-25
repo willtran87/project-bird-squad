@@ -163,6 +163,17 @@ export function registerCodexScene(game: Phaser.Game, module: CodexSceneModule) 
 }
 
 
+const loadColdOpenModule = lazyModule(() => import('../cold-open/cold-open-scene'));
+
+/** The opening film plays every time the game loads. Automated browsers go
+ * straight to the title; `?coldOpen=1` plays it there too, for tests and review. */
+export const coldOpenDue = () => !navigator.webdriver || /[?&]coldOpen=1\b/.test(location.search);
+
+/** Resolves false when the film could not be shown and the caller should carry on. */
+export const openColdOpen = (scene: Phaser.Scene, replay?: boolean) =>
+  loadColdOpenModule().then((module) => module.playColdOpen(scene, replay)).catch(() => false);
+
+
 type ProfileSceneModule = typeof import('../profile-scene');
 
 export const loadProfileSceneModule = lazyModule(() => import('../profile-scene'));

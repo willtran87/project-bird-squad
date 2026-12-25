@@ -9,6 +9,12 @@ import { formatEffects } from './shared/runtime-bridge';
 import { cardPickerDeckImpact } from './reward-card-inspection';
 import { memoryStorageSessionActive } from './safe-storage';
 import { eventChoiceState } from './route-event-reading';
+import { formatWaymarkTrigger, rewardProfileForRouteNode, routeMarkEffects, routeMarkFamilyLabel, waymarkSynergyTags } from './shared/route-text';
+import { uiIconAssets } from '../art-assets';
+import { ROUTE_COMMIT_STREAK_TEXTURE } from './shared/layout-constants';
+import { parseEffect } from './effects/effect-parser';
+import { countTextureInGameObjects } from './scene-runtime';
+import { type RouteNode, type RuntimeRouteMark } from './types';
 
 type TexturedVisibleObject = Phaser.GameObjects.GameObject & { texture?: { key?: string }; visible?: boolean };
 
@@ -187,7 +193,7 @@ export function updateRouteDebugState(scene: RouteScene, dependencies: RouteDebu
           },
         },
         districtAdvanceFlourish: scene.districtAdvanceFlourishState(),
-        districtAdvanceTitlePlaque: scene.districtAdvanceTitlePlaqueState(),
+        districtAdvanceTitlePlaque: districtAdvanceTitlePlaqueState(scene),
         bossPrepDossier: {
           loaded: scene.textures.exists(uiIconAssets['boss-prep-dossier-flourish'].key),
           rendered: scene.children.list.some((child) => (child as TexturedVisibleObject).texture?.key === uiIconAssets['boss-prep-dossier-flourish'].key)
@@ -238,7 +244,7 @@ export function updateRouteDebugState(scene: RouteScene, dependencies: RouteDebu
           count: countTextureInGameObjects(scene.children.list, uiIconAssets['route-commit-tooltip-frame'].key)
         },
         routeCommitPending: scene.routeCommitPending,
-        routeCommitStreak: scene.routeCommitStreakState(),
+        routeCommitStreak: routeCommitStreakState(scene),
         routeSelectedNodeRing: {
           loaded: scene.textures.exists(uiIconAssets['route-selected-node-ring'].key),
           rendered: countTextureInGameObjects(scene.children.list, uiIconAssets['route-selected-node-ring'].key) > 0,
@@ -311,15 +317,15 @@ export function updateRouteDebugState(scene: RouteScene, dependencies: RouteDebu
           count: countTextureInGameObjects(scene.children.list, uiIconAssets['market-sold-slat-frame'].key)
         },
         marketVendorTitlePlaque: scene.marketVendorTitlePlaqueState(),
-        routeEventTitlePlaque: scene.routeEventTitlePlaqueState(),
+        routeEventTitlePlaque: routeEventTitlePlaqueState(scene),
         routeEventCancelCommandFrame: {
           loaded: scene.textures.exists(uiIconAssets['route-event-cancel-command-frame'].key),
           rendered: countTextureInGameObjects(scene.children.list, uiIconAssets['route-event-cancel-command-frame'].key) > 0,
           count: countTextureInGameObjects(scene.children.list, uiIconAssets['route-event-cancel-command-frame'].key)
         },
-        routeChoiceOptionFrame: scene.routeChoiceOptionFrameState(),
+        routeChoiceOptionFrame: routeChoiceOptionFrameState(scene),
         routeChoiceDetailFrame: scene.routeChoiceDetailFrameState(),
-        routeChoicePreviewRowFrame: scene.routeChoicePreviewRowFrameState(),
+        routeChoicePreviewRowFrame: routeChoicePreviewRowFrameState(scene),
         runKitItemTileFrame: {
           loaded: scene.textures.exists(uiIconAssets['run-kit-item-tile-frame'].key),
           rendered: countTextureInGameObjects(scene.children.list, uiIconAssets['run-kit-item-tile-frame'].key) > 0,
@@ -533,8 +539,8 @@ export function updateRouteDebugState(scene: RouteScene, dependencies: RouteDebu
             : -1,
           scrollRow: scene.routeWaymarkScroll,
           comparing: Boolean(selectedWaymark && pinnedWaymark && selectedWaymark.id !== pinnedWaymark.id),
-          selected: selectedWaymark ? scene.routeWaymarkTextEntry(selectedWaymark) : undefined,
-          pinned: pinnedWaymark ? scene.routeWaymarkTextEntry(pinnedWaymark) : undefined,
+          selected: selectedWaymark ? routeWaymarkTextEntry(scene, selectedWaymark) : undefined,
+          pinned: pinnedWaymark ? routeWaymarkTextEntry(scene, pinnedWaymark) : undefined,
           renderer: {
             requested: Boolean(scene.waymarkReviewModule || scene.waymarkReviewLoading || scene.waymarkReviewFailed),
             loaded: Boolean(scene.waymarkReviewModule),
@@ -647,7 +653,7 @@ export function updateRouteDebugState(scene: RouteScene, dependencies: RouteDebu
               cardPriceTagFrame: scene.marketCardPriceTagFrameState(),
               objectBackplateFrame: scene.marketObjectBackplateFrameState(),
               sectionHeaderFrame: scene.marketSectionHeaderFrameState(),
-              purchaseFlourish: scene.marketPurchaseFlourishState(),
+              purchaseFlourish: marketPurchaseFlourishState(scene),
               backdropAssetKey: marketBackdrop?.key ?? ''
           }
           : undefined,
@@ -659,11 +665,11 @@ export function updateRouteDebugState(scene: RouteScene, dependencies: RouteDebu
                 summary: scene.eventChoiceSections(choice)[0]?.text })),
               type: choiceNode.type,
               backdropAssetKey: choiceBackdrop?.key ?? '',
-              titlePlaque: scene.routeEventTitlePlaqueState(),
-              choiceFrame: scene.routeChoiceDecisionFrameState(),
-              optionFrame: scene.routeChoiceOptionFrameState(),
+              titlePlaque: routeEventTitlePlaqueState(scene),
+              choiceFrame: routeChoiceDecisionFrameState(scene),
+              optionFrame: routeChoiceOptionFrameState(scene),
               detailFrame: scene.routeChoiceDetailFrameState(),
-              previewRowFrame: scene.routeChoicePreviewRowFrameState()
+              previewRowFrame: routeChoicePreviewRowFrameState(scene)
           }
           : undefined,
         routeReward: scene.pendingRouteReward
@@ -736,8 +742,168 @@ export function updateRouteDebugState(scene: RouteScene, dependencies: RouteDebu
           current: scene.runState.currentRouteNodeId === node.id,
           selectable: scene.selectableNodeIds.has(node.id),
           decision: scene.nodeDecisionSummary(node),
-          rewardBadges: scene.routeRewardBadges(node).map((badge) => badge.id)
+          rewardBadges: routeRewardBadges(scene, node).map((badge) => badge.id)
         })),
         log: scene.runState.routeLog.slice(-5)
       });
+}
+
+// Diagnostics-only readers: kept here so the map screen does not ship them at startup.
+function districtAdvanceTitlePlaqueState(scene: RouteScene) {
+  const key = uiIconAssets['district-advance-title-plaque'].key;
+  const count = countTextureInGameObjects(scene.children.list, key);
+  return {
+    loaded: scene.textures.exists(key),
+    rendered: count > 0,
+    count,
+    notice: scene.districtAdvanceNotice
+      ? {
+          fromMapName: scene.districtAdvanceNotice.fromMapName,
+          toMapName: scene.districtAdvanceNotice.toMapName,
+          toMapIndex: scene.districtAdvanceNotice.toMapIndex
+        }
+      : undefined
+  };
+}
+
+function routeRewardBadges(scene: RouteScene, node: RouteNode): Array<{ id: string; icon: string; color: number; text: string; label: string }> {
+  const addUnique = (badges: Array<{ id: string; icon: string; color: number; text: string; label: string }>, badge: { id: string; icon: string; color: number; text: string; label: string }) => {
+    if (!badges.some((entry) => entry.id === badge.id)) badges.push(badge);
+  };
+  const badges: Array<{ id: string; icon: string; color: number; text: string; label: string }> = [];
+  const defs = {
+    waymark: { id: 'waymark', icon: 'W', color: 0xc9a6ff, text: '#efe4ff', label: 'Waymark' },
+    card: { id: 'card', icon: 'C', color: 0xd8a840, text: '#fff0b8', label: 'Card' },
+    supply: { id: 'supply', icon: 'S', color: 0xffb86b, text: '#ffe7c9', label: 'Supply' },
+    preen: { id: 'preen', icon: 'P', color: 0x24d0d6, text: '#dffbff', label: 'Preen' },
+    heal: { id: 'heal', icon: '+', color: 0x8fd6a0, text: '#e4fbe9', label: 'Heal' },
+    scrap: { id: 'scrap', icon: '$', color: 0x8df4ff, text: '#dffbff', label: 'Scrap' }
+  };
+  const fromEffect = (effect: string) => {
+    const parsed = parseEffect(effect);
+    if (!parsed) return;
+    switch (parsed.name) {
+      case 'gainRouteMark':
+        addUnique(badges, defs.waymark);
+        break;
+      case 'addCard':
+        addUnique(badges, defs.card);
+        break;
+      case 'gainSupply':
+      case 'gainSupplyChoice':
+        addUnique(badges, defs.supply);
+        break;
+      case 'preenCard':
+        addUnique(badges, defs.preen);
+        break;
+      case 'heal':
+      case 'healCohesion':
+      case 'healMissingPct':
+        addUnique(badges, defs.heal);
+        break;
+      case 'gainScrap':
+        addUnique(badges, defs.scrap);
+        break;
+    }
+  };
+
+  const profile = rewardProfileForRouteNode(node);
+  if (profile) {
+    if (node.type === 'rival' || node.type === 'boss' || profile.routeMarkGuaranteed) addUnique(badges, defs.waymark);
+    if (node.type === 'rival' || node.type === 'boss') addUnique(badges, defs.card);
+    if (node.type === 'rival' || node.type === 'boss' || profile.preenGuaranteed) addUnique(badges, defs.preen);
+    return badges;
+  }
+
+  if (node.type === 'market') {
+    [defs.scrap, defs.card, defs.waymark, defs.supply].forEach((badge) => addUnique(badges, badge));
+    return badges;
+  }
+  if (node.type === 'cache') {
+    [defs.scrap, defs.waymark, defs.supply, defs.card, defs.heal].forEach((badge) => addUnique(badges, badge));
+    return badges;
+  }
+  scene.nodeChoiceList(node).forEach((choice) => choice.effects.forEach(fromEffect));
+  return badges;
+}
+
+function routeCommitStreakState(scene: RouteScene) {
+  const count = countTextureInGameObjects(scene.children.list, ROUTE_COMMIT_STREAK_TEXTURE);
+  return {
+    loaded: scene.textures.exists(ROUTE_COMMIT_STREAK_TEXTURE),
+    rendered: count > 0,
+    count,
+    bursts: scene.routeCommitStreakBursts
+  };
+}
+
+function routeChoiceDecisionFrameState(scene: RouteScene) {
+  const key = uiIconAssets['route-choice-decision-frame'].key;
+  const count = scene.children.list.filter((child) => (
+    ('texture' in child && (child as Phaser.GameObjects.Image).texture?.key === key) || child.name === 'route-choice-decision-frame'
+  )).length;
+  return {
+    loaded: scene.textures.exists(key),
+    rendered: count > 0,
+    count
+  };
+}
+
+function routeEventTitlePlaqueState(scene: RouteScene) {
+  const key = uiIconAssets['route-event-title-plaque'].key;
+  const count = scene.children.list.filter((child) => child.name === 'route-event-title-plaque').length;
+  return {
+    loaded: scene.textures.exists(key),
+    rendered: count > 0,
+    count
+  };
+}
+
+function routeChoiceOptionFrameState(scene: RouteScene) {
+  const key = uiIconAssets['route-choice-option-frame'].key;
+  const count = scene.children.list.filter((child) => child.name === 'route-choice-option-frame').length;
+  return {
+    loaded: scene.textures.exists(key),
+    rendered: count > 0,
+    count
+  };
+}
+
+function routeChoicePreviewRowFrameState(scene: RouteScene) {
+  const key = uiIconAssets['route-choice-preview-row-frame'].key;
+  const count = countTextureInGameObjects(scene.routeChoiceHover?.list ?? [], key);
+  return {
+    loaded: scene.textures.exists(key),
+    rendered: count > 0,
+    count
+  };
+}
+
+function marketPurchaseFlourishState(scene: RouteScene) {
+  const key = uiIconAssets['market-purchase-flourish'].key;
+  const count = scene.children.list.filter((child) => ('texture' in child && (child as Phaser.GameObjects.Image).texture?.key === key) || child.name === 'market-purchase-flourish').length;
+  return {
+    loaded: scene.textures.exists(key),
+    rendered: count > 0,
+    count,
+    bursts: scene.marketPurchaseFlourishBursts
+  };
+}
+
+function routeWaymarkTextEntry(scene: RouteScene, mark: RuntimeRouteMark) {
+  return {
+    id: mark.id,
+    name: mark.name,
+    family: routeMarkFamilyLabel(mark.family),
+    rarity: mark.rarity,
+    source: mark.source,
+    trigger: formatWaymarkTrigger(mark.trigger, routeMarkEffects(mark)),
+    description: mark.description,
+    effects: routeMarkEffects(mark).map((effect, index) => ({
+      order: index + 1,
+      text: formatEffects([effect]),
+      grammar: effect,
+    })),
+    tags: waymarkSynergyTags(mark),
+  };
 }

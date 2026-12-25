@@ -268,9 +268,9 @@ test('title setup follows remapped keyboard and gamepad controls with one cue pe
   expect(initial.titleFocus).toMatchObject({
     current: 'primaryRun', previous: 'A', next: 'D', confirm: 'Space', ringRendered: true,
   });
-  // Daily Flight joined the title's bottom row as a focus target (engagement).
+  // Daily Flight and Replay Opening join as focus targets (engagement).
   expect(initial.titleFocus.order).toEqual([
-    'primaryRun', 'configure', 'howToPlay', 'settings', 'codex', 'profile', 'daily',
+    'primaryRun', 'configure', 'howToPlay', 'settings', 'codex', 'profile', 'daily', 'opening',
   ]);
 
   await page.keyboard.press('Tab');
@@ -372,6 +372,12 @@ test('title utility destinations are reachable by controller without starting a 
   }, index);
   const sceneName = () => page.evaluate(() => JSON.parse(window.render_game_to_text?.() ?? '{}').scene);
 
+  // Daily Flight and Replay Opening join the end of the order once their module has loaded.
+  await page.waitForFunction(() => (window.__birdSquadGame.scene.getScene('MenuScene') as any).menuExtraFocus.includes('opening'));
+  await menuGamepadDown(12);
+  expect(await page.evaluate(() => JSON.parse(window.render_game_to_text?.() ?? '{}').titleFocus.current)).toBe('opening');
+  await menuGamepadDown(12);
+  expect(await page.evaluate(() => JSON.parse(window.render_game_to_text?.() ?? '{}').titleFocus.current)).toBe('daily');
   await menuGamepadDown(12);
   expect(await page.evaluate(() => JSON.parse(window.render_game_to_text?.() ?? '{}').titleFocus.current)).toBe('profile');
   await menuGamepadDown(0);

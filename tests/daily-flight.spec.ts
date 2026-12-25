@@ -29,7 +29,7 @@ test('the title offers Daily Flight by keyboard and the route follows the date s
   const errors = await openTitle(page);
   const today = await pageDate(page);
   const title = await engagement(page);
-  expect(title).toMatchObject({ seed: `daily-${today}`, dailyBest: null, recapAvailable: false, focusOrder: ['daily'] });
+  expect(title).toMatchObject({ seed: `daily-${today}`, dailyBest: null, recapAvailable: false, focusOrder: ['daily', 'opening'] });
   expect(title.caption).toContain('Today: ');
 
   // Existing focus stops keep their order; Daily Flight is appended after them.
@@ -100,7 +100,7 @@ test('personal bests are kept per date from the flight log, with a short history
   const title = await engagement(page);
   expect(title.dailyBest).toMatchObject(best);
   expect(title.caption).toContain('Best 3,500');
-  expect(title.focusOrder).toEqual(['daily', 'recap']);
+  expect(title.focusOrder).toEqual(['daily', 'recap', 'opening']);
   await page.screenshot({ path: info.outputPath('title-with-best.png') });
 
   const daily = await openDaily(page);

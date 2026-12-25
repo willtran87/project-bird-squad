@@ -388,7 +388,7 @@ test('codex: starting a run discovers its deck and the Codex screen renders', as
   }
   expect(r.lockedCardTextureLoaded).toBe(true);
   expect(r.lockedCardMedallions.length).toBeGreaterThan(0);
-  expect(r.lockedCardMedallions.every((icon: { alpha: number }) => icon.alpha > 0.35 && icon.alpha < 0.5)).toBe(true);
+  expect(r.lockedCardMedallions.every((icon: { alpha: number }) => icon.alpha > 0.6 && icon.alpha < 0.75)).toBe(true);
 });
 
 test('codex: discovered cards can be favorited persistently with pointer, keyboard, and controller', async ({ page }) => {
@@ -3750,9 +3750,10 @@ test('title keeps collection goals in the Atlas reached from its utility', async
 
 test('collection path surfaces the next optional goal from title and route and returns to the active flight', async ({ page }) => {
   await page.addInitScript(() => {
+    // The whole starter deck, so the route has no new card to announce first.
     const ids = [
       'major_00', 'wands_ace', 'swords_ace', 'cups_ace', 'pentacles_04',
-      'aviary_25', 'swords_fledgling', 'cups_fledgling', 'pentacles_fledgling', 'wands_fledgling',
+      'aviary_25', 'swords_outrider', 'cups_08', 'pentacles_fledgling', 'wands_fledgling',
     ];
     const account = {
       achievements: [],
@@ -4813,7 +4814,7 @@ test('enemy codex: entire cast retains art details and text-led district navigat
       count,
       encounterCount,
       reserveCount,
-      hasCatalogCount: listTexts.some((t) => /81 enemies \(64 playable \/ 17 reserve\)/.test(t)),
+      hasCatalogCount: listTexts.some((t) => /81 enemies · 64 appear in flights/.test(t)),
       hasRuntimeEnemyName: runtimeTexts.some((t) => /Roof Rat/.test(t)),
       hasCombatKit: runtimeTexts.some((t) => /COMBAT KIT/.test(t)),
       hasReserveEnemyName: reserveTexts.some((t) => /Mole Tunnelbreaker/.test(t)),

@@ -36,7 +36,8 @@ test('route frame recedes while future destinations remain legible', async ({ pa
         && child.getData('routeNodeState') === 'future').map((child: any) => child.alpha),
     };
   });
-  expect(hierarchy.frame).toBe(0.14);
+  expect(hierarchy.frame).toBe(0.42);
+  expect(hierarchy.frame).toBeLessThan(Math.min(...hierarchy.future) / 2);
   expect(hierarchy.frameType).toBe('NineSlice');
   expect(hierarchy.future.length).toBeGreaterThan(0);
   expect(hierarchy.future.every((alpha: number) => alpha >= 0.9)).toBe(true);

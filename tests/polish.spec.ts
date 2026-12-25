@@ -103,6 +103,7 @@ test('polish: every focused card keeps inspection beside the hand without coveri
   const bounds = await page.evaluate(() => {
     const g = (window as any).__birdSquadGame;
     const b = g.scene.getScene('BattleScene');
+    b.hand = b.hand.slice(0, 5); // a paged hand puts its page buttons in this gutter instead
     return g.scene.getScene('CodexScene').allCards().flatMap((card: any) => [false, true].flatMap(upgraded =>
       [false, true].map(molt => {
         b.flock.molt = molt;

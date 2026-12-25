@@ -123,7 +123,7 @@ four districts: Rooftop Blocks -> Canal Markets -> Signal Spires -> High Roost
 (`src/game/runtime-data.ts` `alphaMaps`). The runtime card file contains **100
 playable cards** (10-card starter + **90-card reward pool**) plus **10 Snags**,
 with rarity-weighted reward offers. The broader runtime also ships 58 Waymarks,
-31 Supplies, 64 enemies, 80 encounters, and 38 Signals. Map 1 remains the
+31 Supplies, 64 enemies, 86 encounters, and 38 Signals. Map 1 remains the
 balance/tuning reference; see `docs/game/alpha-run-spec.md` for per-map detail
 and `docs/project/runtime-architecture.md` for the implementation map.
 

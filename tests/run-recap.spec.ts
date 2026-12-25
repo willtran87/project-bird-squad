@@ -34,7 +34,7 @@ const card = (page: Page) => page.evaluate(() => {
 test('a finished flight reads as a recap card with an animated entrance', async ({ page }, info) => {
   const errors = await openTitle(page, LOG);
   const title = await page.evaluate(() => (window as any).__birdSquadEngagement());
-  expect(title).toMatchObject({ recapAvailable: true, recapNew: true, focusOrder: ['daily', 'recap'] });
+  expect(title).toMatchObject({ recapAvailable: true, recapNew: true, focusOrder: ['daily', 'recap', 'opening'] });
   await openRecap(page);
 
   // The newest flight opens first. The numbers count up on the scene clock.

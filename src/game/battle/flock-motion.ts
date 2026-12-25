@@ -39,7 +39,7 @@ export function playFlockAction(host: BattleScene, card: Card, enemyId: string, 
   host.time.delayedCall(budget * .22, () => { if (host.motionFocus === focus) focus.phase = 'commit'; });
   host.time.delayedCall(budget * .70, () => { if (host.motionFocus === focus) focus.phase = 'settle'; });
   host.time.delayedCall(budget, () => { if (host.motionFocus === focus) focus.active = false; });
-  host.events.emit('living-cast', budget, style, enemyId);
+  host.events.emit('living-cast', budget, style, enemyId, card);
   host.queueFlockMotion(style === 'shelter' ? 'brace' : style === 'retreat' ? 'heal' : 'cast');
   const crowded = host.enemies.length >= 4;
   const enemy = host.enemies.find((entry) => entry.id === enemyId && entry.hp > 0);

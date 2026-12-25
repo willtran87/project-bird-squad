@@ -17,7 +17,7 @@
         "healCohesion(6)",
         "if visitedNodeType(basin) then healCohesion(2)"
       ],
-      "description": "Heal 6 Cohesion. If you visited a Basin this district, heal +2.",
+      "description": "Heal 6 Cohesion. If you visited a Roost this district, heal +2.",
       "visualBrief": "A tiny foil seed packet with torn corners, bright safflower seeds spilling out, taped to a mini courier strap; bold streetwear colors, crisp object silhouette, rooftop-market grit, matching the Bird Squad title splash art."
     },
     {
@@ -89,7 +89,7 @@
         "cleanseFlock(1)",
         "if visitedNodeType(basin) then gainOpenSkyGuard(1)"
       ],
-      "description": "Heal 4 Cohesion and reduce each flock debuff by 1. If you visited a Basin this district, gain 1 Open Sky Guard.",
+      "description": "Heal 4 Cohesion and reduce each flock debuff by 1. If you visited a Roost this district, gain 1 Open Sky Guard.",
       "visualBrief": "A soft feather splint kit: two tiny carbon slats, cloth wrap, and a mint-green balm tin, arranged like a field medic roll; warm compassionate palette, crisp bird-scale utility, title-splash urban fantasy realism."
     },
     {
@@ -376,7 +376,7 @@
         "gainOpenSkyGuard(1)",
         "if visitedNodeType(basin) then cleanseFlock(1)"
       ],
-      "description": "Heal 5 Cohesion and gain 1 Open Sky Guard. If you visited a Basin this district, reduce each flock debuff by 1.",
+      "description": "Heal 5 Cohesion and gain 1 Open Sky Guard. If you visited a Roost this district, reduce each flock debuff by 1.",
       "visualBrief": "A dented teal thermos cap filled with warm seed broth, steam curling around a tiny spoon and safety-pin handle; cozy rooftop field snack with title-splash neon rim light."
     },
     {

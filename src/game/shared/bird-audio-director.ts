@@ -44,9 +44,22 @@ class BirdAudioDirector {
       if (!module) { this.bedLoad = undefined; return; }
       if (this.ctx && this.master) (this.bed ??= new module.DistrictAmbience()).update(this.ctx, this.master, {
         district: this.flightDistrict, mood: this.mood, overlay: this.overlays.size > 0,
-        volume: this.muted ? 0 : this.ambienceVolume,
+        volume: this.muted || this.film ? 0 : this.ambienceVolume,
       });
     });
+  }
+  private film = false;
+  /** The cold open brings its own score: hold the music and the bed while it plays. */
+  setFilm(on: boolean) {
+    this.film = on;
+    if (on) this.stopAmbience();
+    this.syncBed();
+  }
+  /** The shared output, for the cold open's score. Call from a press, which unlocks sound. */
+  filmOutput() {
+    const context = this.ensureContext();
+    void context?.resume?.();
+    return context && this.master && { context, output: this.master };
   }
   private ctx?: AudioContext;
   private master?: GainNode;
@@ -244,7 +257,7 @@ class BirdAudioDirector {
 
   private startAmbience(mood: AudioMood) {
     const ctx = this.ensureContext();
-    if (!ctx || !this.master) return;
+    if (!ctx || !this.master || this.film) return;
     if (this.ambienceMood === mood) {
       if (this.adaptiveMusicStatus === 'idle' || this.adaptiveMusicStatus === 'error') {
         this.startAdaptiveMusic(mood);

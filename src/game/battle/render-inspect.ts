@@ -1,6 +1,6 @@
 import { setTextureFilter } from '../texture-filter';
 import Phaser from 'phaser';
-import { MIN_SUPPORTED_TOUCH_TARGET } from '../theme';
+import { MIN_SUPPORTED_TOUCH_TARGET, UI_DISPLAY_FONT } from '../theme';
 import { fitTextExcerpt } from '../text-excerpt';
 import { addRarityFrame, handFaceInfo } from './card-objects';
 import { bindChoiceHint } from '../choice-input-hints';
@@ -142,10 +142,9 @@ function renderHeader(context: BattleInspectRenderContext) {
   }).setOrigin(0.5).setName('combat-pile-close-label');
   context.target.add(back);
   bindChoiceHint(context.scene, back, mode => mode === 'pointer' ? 'Back' : `Back · ${mode === 'controller' ? 'B' : controlBindingLabel('back')}`);
-  context.target.add(context.scene.add.text(142, 63, context.title, {
-    fontFamily: context.fontFamily,
-    fontSize: '30px', resolution: 2,
-    fontStyle: context.boldFontStyle,
+  context.target.add(context.scene.add.text(142, 61, context.title, {
+    fontFamily: UI_DISPLAY_FONT,
+    fontSize: '32px', resolution: 2,
     color: context.goldColor,
   }).setName('combat-pile-title'));
   renderZoneCount(context, 'deck', 'Deck', context.deckCount, 252, 0xd8a840);

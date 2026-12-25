@@ -8,27 +8,31 @@ const bird = (id: string, effects: string[], cost = 1, suit: string | null = nul
 });
 test('Clear choices advice rejects conditional sources and unaffordable sequences, and reads upgrades', () => {
   const consumer = bird('Consumer', ['if resonanceAtLeast(2) then damage(target, 5)'], 2);
-  expect(decisionBrief(consumer, [bird('Conditional', ['if fullCohesion then gainResonance(2)'])]).pairing).toBe('No verified owned pairing.');
-  expect(decisionBrief(consumer, [bird('Small', ['gainResonance(1)'])]).pairing).toBe('No verified owned pairing.');
-  expect(decisionBrief(consumer, [bird('Expensive', ['gainResonance(2)'], 2)]).pairing).toBe('No verified owned pairing.');
+  expect(decisionBrief(consumer, [bird('Conditional', ['if fullCohesion then gainResonance(2)'])]).pairing).toBe('No combo in your deck yet.');
+  expect(decisionBrief(consumer, [bird('Small', ['gainResonance(1)'])]).pairing).toBe('No combo in your deck yet.');
+  expect(decisionBrief(consumer, [bird('Expensive', ['gainResonance(2)'], 2)]).pairing).toBe('No combo in your deck yet.');
   const refunded = bird('Refunded', ['gainResonance(2)', 'gainWingbeat(1)'], 2);
   expect(decisionBrief(consumer, [refunded]).pairing).toBe('After Refunded: Resonance');
   const upgraded = { ...bird('Preened', ['gainResonance(1)'], 1, null, ['gainResonance(2)']), upgraded: true };
   expect(decisionBrief(consumer, [upgraded]).pairing).toBe('After Preened: Resonance');
-  expect(decisionBrief(consumer, [bird('Spent', ['gainResonance(2)', 'spendResonance(2)'])]).pairing).toBe('No verified owned pairing.');
-  expect(decisionBrief(consumer, [bird('Burst', ['gainResonance(2)', 'resonanceBurst(2)'])]).pairing).toBe('No verified owned pairing.');
-  expect(decisionBrief(consumer, [bird('Loss', ['gainResonance(2)', 'loseWingbeat(1)'])]).pairing).toBe('No verified owned pairing.');
-  expect(decisionBrief(bird('Unspent', ['if spentResonance then draw(1)']), [refunded]).pairing).toBe('No verified owned pairing.');
+  expect(decisionBrief(consumer, [bird('Spent', ['gainResonance(2)', 'spendResonance(2)'])]).pairing).toBe('No combo in your deck yet.');
+  expect(decisionBrief(consumer, [bird('Burst', ['gainResonance(2)', 'resonanceBurst(2)'])]).pairing).toBe('No combo in your deck yet.');
+  expect(decisionBrief(consumer, [bird('Loss', ['gainResonance(2)', 'loseWingbeat(1)'])]).pairing).toBe('No combo in your deck yet.');
+  expect(decisionBrief(bird('Unspent', ['if spentResonance then draw(1)']), [refunded]).pairing).toBe('No combo in your deck yet.');
 });
 test('Clear choices advice preserves order, form and once-per-turn combination limits', () => {
   const nest = bird('Nest', ['gainCover(4)'], 1, 'nests'), quill = bird('Quill', ['damage(target, 4)'], 1, 'quills');
   expect(decisionBrief(quill, [nest]).pairing).toBe('After Nest: Brace & Cut');
   expect(decisionBrief(nest, [quill]).pairing).toBe('Before Quill: Brace & Cut');
+  // A long partner name would be cut off on the reward face, so the reason moves to the details.
+  const long = decisionBrief(nest, [{ ...quill, name: 'Quill Outrider' }]);
+  expect(long.pairing).toBe('Combo before Quill Outrider');
+  expect(long.details).toContain('Before Quill Outrider: Brace & Cut');
   expect(decisionBrief(quill, [nest]).details).toContain('unused this turn. Roost resets the sequence.');
-  expect(decisionBrief(quill, [{ ...nest, runtime: { ...nest.runtime, effects: ['enterMolt()'] } }]).pairing).toBe('No verified owned pairing.');
+  expect(decisionBrief(quill, [{ ...nest, runtime: { ...nest.runtime, effects: ['enterMolt()'] } }]).pairing).toBe('No combo in your deck yet.');
   const winded = bird('Answer', ['if targetWinded then draw(1)']);
   expect(decisionBrief(winded, [bird('Setter', ['applyWinded(target, 1)'])]).details).toContain('same surviving target');
-  expect(decisionBrief(winded, [bird('Maybe', ['if targetIntendsAttack then applyWinded(target, 1)'])]).pairing).toBe('No verified owned pairing.');
+  expect(decisionBrief(winded, [bird('Maybe', ['if targetIntendsAttack then applyWinded(target, 1)'])]).pairing).toBe('No combo in your deck yet.');
 });
 test('Clear choices audit policies distinguish shelter, Resonance and Molt offers', async ({page}) => {
   await page.goto('about:blank'); await page.evaluate(installStrategyAuditPolicy);

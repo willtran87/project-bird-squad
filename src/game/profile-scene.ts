@@ -5041,7 +5041,7 @@ function renderSavedFlightFolios(
       top + 396,
       state.savedDeckArchiveView
         ? `Archive is empty.\n\nArchive an active folio without deleting it.\nRestore when an active slot is open.\nV / controller Select returns to Active.`
-        : `No active Folios yet.\n\nBuild one from an owned leader starter,\nsave a flight from Route Deck Review,\nor import a checksum-validated BSF${SAVED_DECK_CODE_VERSION} code.`,
+        : `No active Folios yet.\n\nBuild one from an owned leader starter,\nsave a flight from Route Deck Review,\nor import a flight code.`,
       {
         fontFamily: UI_FONT,
         fontSize: '20px',

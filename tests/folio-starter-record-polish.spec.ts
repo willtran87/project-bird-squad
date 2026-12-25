@@ -51,7 +51,7 @@ async function capture(page: Page, info: TestInfo, key: string, scrim: string, f
 }
 async function boot(page: Page, remapped: boolean) {
   await page.addInitScript(remapped => {
-    const ids = ['major_00', 'wands_ace', 'wands_fledgling', 'swords_ace', 'swords_fledgling', 'cups_ace', 'cups_fledgling', 'pentacles_04', 'pentacles_fledgling', 'aviary_25'];
+    const ids = ['major_00', 'wands_ace', 'wands_fledgling', 'swords_ace', 'swords_outrider', 'cups_ace', 'cups_08', 'pentacles_04', 'pentacles_fledgling', 'aviary_25'];
     const cards = [{ id: 'major_00', upgraded: false }, { id: 'wands_ace', upgraded: true }, { id: 'cups_ace', upgraded: false }];
     const deck = { id: 'reader-source', lineageId: 'reader-source', revision: 99, name: 'W'.repeat(32), leaderId: 'spark_caller',
       cards, createdAt: 100, updatedAt: 100, favorite: false, archived: false, sourceSeed: 'private-seed', runMode: 'quick', notes: 'W'.repeat(240) };

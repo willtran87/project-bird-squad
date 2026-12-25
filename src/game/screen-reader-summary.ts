@@ -30,7 +30,7 @@ function supplyDrawerSummary(payload: Record<string, unknown>) {
   if (payload.supplyDrawerOpen !== true || drawer?.open !== true) return '';
   const entries = records(drawer.entries);
     const packed = entries.filter((entry) => entry.empty !== true);
-    if (!packed.length) return 'Packed Supplies. No items packed. Find tools at Caches, Basins and Markets. Back closes the Run Kit.';
+    if (!packed.length) return 'Packed Supplies. No items packed. Find tools at Caches, Roosts and Markets. Back closes the Run Kit.';
   const focusIndex = number(drawer.focusIndex) ?? 0;
   const focused = entries[focusIndex];
   const packedPosition = focused

@@ -14,8 +14,7 @@ export function renderCardPickerScrollButton(this: RouteScene, x: number, y: num
   }
 
 export function renderCardPickerPageIndicatorFrame(this: RouteScene, x: number, y: number) {
-    this.add.rectangle(x, y, 88, 34, 0x050b12, 0.96)
-      .setStrokeStyle(1, UI_FIELD.cyan, 0.5)
+    this.add.rectangle(x, y, 80, 54, 0x050b12, 0.72)
       .setName('card-picker-page-indicator-frame');
   }
 
@@ -46,52 +45,53 @@ export function renderCardPickerOverlay(this: RouteScene) {
       accent, fill: mode === 'preen' ? 0x071824 : 0x1b1114 });
     const frame = { ...box, w: box.width, h: box.height };
     // Leave the shared eight-pixel gap below the 19px input hint.
-    this.add.text(frame.left + 28, frame.top + 13, mode === 'preen'
+    this.add.text(frame.left + 28, frame.top + 20, mode === 'preen'
         ? remainingPicks > 1 ? `Preen ${remainingPicks} Cards${isDistrictPreen ? ' · Free' : ''}` : isDistrictPreen ? 'Choose a Free Preen' : 'Preen a Card'
         : remainingPicks > 1 ? `Remove ${remainingPicks} Cards` : 'Remove a Card', {
-      fontFamily: UI_FONT, fontSize: '28px', fontStyle: UI_BOLD, color: UI_GOLD, resolution: 2,
+      fontFamily: TOKEN_DISPLAY_FONT, fontSize: '27px', color: UI_GOLD, resolution: 2,
     }).setName('card-picker-title');
-    this.add.text(frame.left + 28, frame.top + 50, mode === 'preen'
+    this.add.text(frame.left + 28, frame.top + 55, mode === 'preen'
         ? isMarketPicker
           ? 'Select a card, then confirm again to improve it and pay Scrap.'
           : isDistrictPreen
             ? 'Choose exactly which card improves before this district. Skipping changes nothing.'
             : 'Select a card, then confirm again to improve it.'
         : isMarketPicker ? 'Select a card, then confirm again to remove it and pay Scrap.' : 'Select a card, then confirm again to remove it.', {
-      fontFamily: UI_FONT, fontSize: '18px', color: '#c7d4df', resolution: 2,
+      fontFamily: UI_FONT, fontSize: '19px', color: '#c7d4df', resolution: 2,
       wordWrap: { width: frame.w - 56 },
     }).setName('card-picker-subtitle');
-    this.add.text(frame.left + 28, frame.top + 86, '', {
+    this.add.text(frame.left + 28, frame.top + 90, '', {
       fontFamily: UI_FONT,
       fontSize: '19px',
-      fontStyle: UI_BOLD,
-      color: '#bfe8f4',
+      color: '#a9cbd8',
     }).setResolution(2).setOrigin(0, 0.5).setName('card-picker-input-hint');
     let armedConfirmation: { name: string; cost: number; delta: string } | undefined;
     visible.forEach((entry, i) => {
-      const cardW = 66;
+      // Market tiles carry a price above the art, so the art gives up a little height.
+      const cardW = isMarketPicker ? 58 : 66;
       const cardH = Math.round(cardW * 1.5);
       const x = frame.left + 108 + (i % columns) * 177;
       const y = frame.top + 178 + Math.floor(i / columns) * rowGap;
+      const artY = isMarketPicker ? y + 5 : y;
       const affordable = !isMarketPicker || this.runState.scrap >= entry.cost;
       const armed = this.cardPickerArmedIndex === entry.index;
       const plate = this.add.rectangle(x, y + 19, 162, 184, 0x030b13, 0.94)
         .setStrokeStyle(1, armed ? UI_FIELD.gold : 0x344654, armed ? 1 : 0.65)
         .setName('card-picker-choice-plate');
-      const rail = this.add.rectangle(x, y - 69, 142, 2, armed ? UI_FIELD.gold : accent, armed ? 0.96 : affordable ? 0.58 : 0.2);
+      const rail = this.add.rectangle(x, y - 72, 162, 3, armed ? UI_FIELD.gold : accent, armed ? 0.96 : affordable ? 0.58 : 0.2);
       const key = compactCardArtKey(entry.card);
       if (key && this.textures.exists(key)) {
-        this.add.image(x, y, key)
+        this.add.image(x, artY, key)
           .setDisplaySize(cardW, cardH)
           .setAlpha(affordable ? 1 : 0.48);
-      } else if (!renderSnagCardBorder(this, undefined, entry.card, x, y, cardW, cardH, affordable ? 1 : 0.48)) {
-        this.add.rectangle(x, y, cardW, cardH, affordable ? 0x101b2a : 0x0a0e15, affordable ? 0.96 : 0.78)
+      } else if (!renderSnagCardBorder(this, undefined, entry.card, x, artY, cardW, cardH, affordable ? 1 : 0.48)) {
+        this.add.rectangle(x, artY, cardW, cardH, affordable ? 0x101b2a : 0x0a0e15, affordable ? 0.96 : 0.78)
           .setStrokeStyle(1.5, affordable ? accent : 0x3f4c58, affordable ? 0.74 : 0.48);
       } else {
-        this.add.rectangle(x, y, cardW, cardH, 0x05101a, 0.12);
+        this.add.rectangle(x, artY, cardW, cardH, 0x05101a, 0.12);
       }
       if (isMarketPicker) {
-        this.add.text(x, y - 64, `${entry.cost} Scrap`, {
+        this.add.text(x, y - 55, `${entry.cost} Scrap`, {
           fontFamily: UI_FONT,
           fontSize: '21px',
           fontStyle: UI_BOLD,
@@ -145,15 +145,14 @@ export function renderCardPickerOverlay(this: RouteScene) {
       const scrollX = frame.right - 44;
       this.renderCardPickerScrollButton(scrollX, frame.top + 184, 'up', this.cardPickerScroll > 0, () => this.scrollCardPicker(-1));
       this.renderCardPickerScrollButton(scrollX, frame.top + 184 + rowGap, 'down', this.cardPickerScroll < maxScroll, () => this.scrollCardPicker(1));
-      const indicatorY = frame.top + 232 + rowGap;
+      const indicatorY = frame.top + 248 + rowGap;
       this.renderCardPickerPageIndicatorFrame(scrollX, indicatorY);
-      this.add.text(scrollX, indicatorY, `${firstVisible + 1}-${firstVisible + visible.length} OF ${eligible.length}`, {
+      this.add.text(scrollX, indicatorY, `${firstVisible + 1}–${firstVisible + visible.length}\nof ${eligible.length}`, {
         fontFamily: UI_FONT,
-        fontSize: '13px',
-        fontStyle: UI_BOLD,
+        fontSize: '19px',
         color: '#c5e8f5',
         align: 'center',
-        fixedWidth: 82,
+        fixedWidth: 80,
         stroke: '#05080e',
         strokeThickness: 2
       }).setOrigin(0.5);
@@ -329,7 +328,7 @@ export function renderMarketSceneBackdrop(this: RouteScene, frame: { left: numbe
       this.add.image(frame.cx + 44, frame.bottom + 8, counterKey)
         .setOrigin(0.5, 1)
         .setDisplaySize(982, 524)
-        .setAlpha(this.marketCategory === 'catalog' ? 0.34 : 0.12);
+        .setAlpha(this.marketCategory === 'catalog' ? 0.38 : 0.26);
     } else {
       this.add.rectangle(frame.cx + 26, frame.bottom - 108, frame.w - 164, 128, 0x130c06, 0.96)
         .setStrokeStyle(2, 0x7b4f18, 0.88);
@@ -340,16 +339,18 @@ export function renderMarketSceneBackdrop(this: RouteScene, frame: { left: numbe
   }
 
 export function renderMarketVendor(this: RouteScene, frame: { left: number; top: number; bottom: number }) {
+    // The card picker covers the stall; a raised portrait would sit on its copy.
+    if (this.cardPickerMode) return;
     const catalog = this.marketCategory === 'catalog';
     const x = catalog ? frame.left + 90 : 510;
     const y = catalog ? frame.bottom : 164;
     const shopkeeperKey = MARKET_KIT_ASSETS.shopkeeper.key;
-    if (!catalog) {
-      this.add.rectangle(510, 123, 88, 84, 0x091521, 0.98)
-        .setStrokeStyle(1.4, 0xd8bc77, 0.78)
-        .setDepth(19);
-    }
     if (this.textures.exists(shopkeeperKey)) {
+      if (!catalog) {
+        this.add.rectangle(510, 123, 88, 84, 0x091521, 0.98)
+          .setStrokeStyle(1.4, 0xd8bc77, 0.78)
+          .setDepth(19);
+      }
       const texture = this.textures.get(shopkeeperKey);
       // Authored head-and-shoulders region of the 768x960 resident export.
       // A texture frame preserves proportions and actual bounds (unlike scaling

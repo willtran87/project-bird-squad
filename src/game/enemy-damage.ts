@@ -63,6 +63,8 @@ export function projectEnemyPhase<F extends IncomingFlock, E extends IncomingEne
   firstSkyReduction: number;
   firstSkyEffects: string[];
   coverGain?: (amount: number) => number;
+  /** What a gilded Waymark adds after its own rule ('gildedBonus()'). */
+  gildedBonus?: (flock: F) => void;
   healing?: { overflowAvailable: boolean; markEffects: string[][] };
   counterstrike?: {
     available: boolean;
@@ -130,6 +132,7 @@ export function projectEnemyPhase<F extends IncomingFlock, E extends IncomingEne
       case 'cleanseFlock':
         cleanseFlockDebuffs(flock, value);
         break;
+      case 'gildedBonus': config.gildedBonus?.(flock); break;
       case 'reduceOpenSky': case 'gainEnergyNextTurn': case 'gainWingbeat':
       case 'gainResonance': case 'nextTurnDraw': case 'retainHand': case 'gainScrap': case 'draw': break;
       default: uncertainty.add('Unprojected Waymark rule');

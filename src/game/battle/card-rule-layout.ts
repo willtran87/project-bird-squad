@@ -4,11 +4,11 @@
 export function formatCardRuleGroups(source: string) {
   const groups: Array<{ condition: string; effects: string[] }> = [];
   for (const clause of source.split(/(?<=\.)\s+/)) {
-    const match = /^(If [^:]+):\s*(.*)$/.exec(clause);
+    const match = /^(If [^:]+|First use this fight|While in Molt):\s*(.*)$/.exec(clause);
     const condition = match?.[1] ?? '';
     const effect = match?.[2] ?? clause;
     const previous = groups[groups.length - 1];
-    const stable = /^If (?:played (?:plumes|basins|quills|nests)|first played)$/.test(condition);
+    const stable = /^(?:If you played (?:Plumes|Basins|Quills|Nests) this turn|First use this fight)$/.test(condition);
     if (previous?.condition === condition && (!condition || stable)) previous.effects.push(effect);
     else groups.push({ condition, effects: [effect] });
   }

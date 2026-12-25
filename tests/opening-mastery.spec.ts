@@ -30,7 +30,7 @@ test('Opening mastery teaching order preserves copies and handles missing cards'
 });
 
 test('Opening mastery action-first excerpts retain every predicate, target and written order', () => {
-  const source=readableHandRules(['If Resonance: Spend 1 Resonance.','If spent Resonance: Deal 2, ignoring Cover.','If no Resonance: Draw 1.','If first played: Gain 1 Cover.','Deal 2 to all.']);
+  const source=readableHandRules(['If you have Resonance: Spend 1 Resonance.','If this card spent Resonance: Deal 2, ignoring Cover.','If no Resonance remains and none was spent: Draw 1.','First use this fight: Gain 1 Cover.','Deal 2 to all.']);
   const face=actionFirstHandRules(source);
   expect(face.split('\n')).toEqual(['Spend 1 Resonance (if Resonance).','Deal 2 damage, ignoring Cover (if this card spent Resonance).','Draw 1 (if no Resonance remains and none was spent).','Gain 1 Cover (first use this fight).','Deal 2 damage to all enemies.']);
   expect(fitHandRules(face,t=>t.length<40).text).toBe('Complex effect\nInspect full rules');

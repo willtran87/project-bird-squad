@@ -10,7 +10,8 @@ import { graphicsQualityState } from '../graphics-quality';
 import { colorCueState, visualContrastState } from '../visual-accessibility';
 import { screenReaderState } from '../screen-reader-accessibility';
 import { lazyModule } from '../lazy-module';
-import { SURGE_STAT_BONUS, WAYMARK_ACTIVE_CAP } from './gameplay-constants';
+import { WAYMARK_ACTIVE_CAP } from './gameplay-constants';
+import { SURGE_STAT_BONUS } from './encounter-scaling';
 import { animationPacePreference, combatPacePreference, currentFlashEffectsState, currentScreenShakeState, motionState, prefersReducedMotion, textPacePreference } from './preferences';
 import { GAME_HEIGHT, GAME_WIDTH } from './layout-constants';
 import { UI_ICON_PREVIEW_SCALE, uiIconAssets, type UiIconId } from '../../art-assets';
@@ -512,7 +513,7 @@ function runPauseIndependentUiFeedback(
 
 
 export function renderAudioToggleControl(scene: Phaser.Scene, addTo: UiAdd, x: number, y: number, onToggle?: () => void) {
-  const hit = addUi(addTo, scene.add.rectangle(x, y, MIN_SUPPORTED_TOUCH_TARGET, MIN_SUPPORTED_TOUCH_TARGET, 0x020409, 0.08)
+  const hit = addUi(addTo, scene.add.rectangle(x, y, MIN_SUPPORTED_TOUCH_TARGET, MIN_SUPPORTED_TOUCH_TARGET, 0x020409, 0.001)
     .setInteractive({ useHandCursor: true })
     .setName('audio-toggle-control-hit')
     .setData('feedbackBursts', 0));
@@ -632,7 +633,7 @@ export function activateRenderedAudioToggleControl(scene: Phaser.Scene) {
 
 
 export function renderPauseToggleControl(scene: Phaser.Scene, addTo: UiAdd, x: number, y: number, onToggle: () => void) {
-  const hit = addUi(addTo, scene.add.rectangle(x, y, MIN_SUPPORTED_TOUCH_TARGET, MIN_SUPPORTED_TOUCH_TARGET, 0x020409, 0.08)
+  const hit = addUi(addTo, scene.add.rectangle(x, y, MIN_SUPPORTED_TOUCH_TARGET, MIN_SUPPORTED_TOUCH_TARGET, 0x020409, 0.001)
     .setInteractive({ useHandCursor: true }).setName('pause-toggle-control-hit'));
   const icon = addUiIconImage(scene, 'pause-medallion', x, y, 19);
   if (icon) addUi(addTo, icon.setAlpha(0.94));

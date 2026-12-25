@@ -29,11 +29,16 @@ async function openBattle(page: Page, storage: Record<string, string> = {}) {
     const s = JSON.parse((window as any).render_game_to_text?.() ?? '{}');
     const b = (window as any).__birdSquadGame.scene.getScene('BattleScene');
     return s.scene === 'BattleScene' && s.assetReadiness?.fullArt && !s.combatIntro?.active && !s.combatAnimationPending
-      && b.battleActors && b.battleHandRendererModule && b.handCardRects.size === b.hand.length && !b.battleRenderQueued;
+      && b.battleActors && b.battleHandRendererModule && b.handCardRects.size === Math.min(5, b.hand.length) && !b.battleRenderQueued;
   });
   // The opening hand is now dealt in from the draw pile once the intro clears
   // (card-objects.spec.ts); let it land so every check here starts from rest.
-  await page.evaluate(() => (window as any).advanceTime(900));
+  // One full page of five cards: paging a longer hand is covered elsewhere.
+  await page.evaluate(() => {
+    const w = window as any, b = w.__birdSquadGame.scene.getScene('BattleScene');
+    if (b.hand.length > 5) { b.drawPile.push(...b.hand.splice(5)); b.renderAll(); }
+    w.advanceTime(900);
+  });
   return errors;
 }
 

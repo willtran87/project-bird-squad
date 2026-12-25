@@ -20,14 +20,6 @@ export const KEYSTONE_AT = 5;
 
 export const NESTS_COVER_CARRY_CAP = 8;
 
-export const SOLO_ENCOUNTER_HEALTH_MULT = 1.35;
-
-export const SOLO_ENCOUNTER_DAMAGE_BONUS = 2;
-
-export const MULTI_ENCOUNTER_HEALTH_MULT = 1.2;
-
-export const MULTI_ENCOUNTER_DAMAGE_BONUS = 2;
-
 // Six rows 66 units apart: each row's 58-unit touch area keeps 8 units clear
 // of the next (seven 58-unit rows used to touch).
 export const CARD_REVIEW_VISIBLE_ROWS = 6;
@@ -55,8 +47,6 @@ export const OVEREXTENSION_CARD_THRESHOLD = 4;
 export const WAYMARK_ACTIVE_CAP = 6;
 
 export const STARTING_SCRAP = 40;
-
-export const SURGE_STAT_BONUS = 1;
 
 const QUICK_FLIGHT_MAP_INDICES = [0, 2, 3];
 

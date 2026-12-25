@@ -333,11 +333,40 @@ Examples:
 
 | Waymark | Effect |
 | --- | --- |
-| Chalk Wingmark | Start each combat with Cover. |
-| Rooftop Shortcut | First time you play 3 cards in a turn each combat, draw 1. |
-| Patched Harness | First Preen each map costs less Scrap. |
-| Quiet Landing | First Open Sky damage increase each combat is reduced. |
-| Rain Barrel Key | Basin Stops heal more Cohesion. |
+| Chalk Wingmark | The first enemy Cover broken each turn gives Cover, Resonance, and an extra draw next turn. |
+| Rooftop Shortcut | The first Roost with unspent Wingbeats each combat gives an extra draw and Wingbeat next turn. |
+| Patched Harness | Each Market purchase returns some Scrap and protects the next fight's Open Sky. |
+| Quiet Landing | The first Open Sky damage increase each combat is reduced. |
+| Rain Gutter | Basin Stops heal more Cohesion and protect the next fight's Open Sky. |
+
+### Gilding, Sets, And Salvage
+
+Gilding and salvage live in `src/game/relic-supply-impact.ts`. Family sets live
+in `src/game/waymark-sets.ts`.
+
+**Gilding.** A Waymark that has triggered 4 times in a run turns gold. After
+that, every combat trigger also gives 2 Cover and 1 Flow. Completing a district
+contract gilds the first owned Waymark that is not gold yet. Capstones do not
+gild by triggering.
+
+**Salvage.** Replacing a Waymark pays Scrap by the old Waymark's rarity: 24
+common, 38 uncommon, 55 rare. It pays the same on the route and from a battle
+reward. Boss Waymarks do not count toward the limit, so they are never replaced.
+
+**Family sets.** Owning 2 or 4 Waymarks of one family gives a set bonus.
+Capstones count toward their family. The 4 bonus includes the 2 bonus.
+
+| Set | 2 Waymarks | 4 Waymarks |
+| --- | --- | --- |
+| Shelter (Safety) | 4 Cover at the start of combat | 8 Cover and 1 Open Sky Guard instead |
+| Molt | Entering Molt gives 2 Flow and 3 Cover | Also 1 Wingbeat and draw 1 |
+| Suit | The third card each turn gives 2 Cover and 1 Flow | Also 1 Resonance and 4 damage to that card's target |
+| Economy | Market Waymarks cost 15% less; 1 Cover at the start of combat for every full 40 Scrap held | 2 Cover for every full 40 Scrap; 6 Scrap per victory |
+| Tempo (Route) | Supplies that need an earlier Stop type are always ready, in fights and on the route | Also draw 1 at the start of combat |
+| Boss Prep | 6 Cover and 1 Resonance at the start of Rival Crew and boss fights | None: the game has only two Boss Prep Waymarks |
+
+Set Cover is a flat amount: Flow and flock stats do not change it. Card previews
+and the damage forecast include set bonuses.
 
 ## Scrap And Markets
 
@@ -405,6 +434,19 @@ Supply categories:
 | Flares | Signal, tempo, Tell support. |
 | Tools | Defense, repair, Open Sky protection. |
 | Calls | Draw, Wingbeats, flock coordination. |
+
+**Tempering.** Finishing a Basin or Nest Stop tempers every packed Supply, shown
+as `+`. A tempered Supply adds a bonus to its next use:
+
+| Category | Tempered bonus |
+| --- | --- |
+| Snacks | 4 Cover and 2 Cohesion |
+| Flares | 1 Resonance and 3 damage to all enemies |
+| Tools | 1 Winded and 3 Cover |
+| Calls | 1 Wingbeat and draw 1 |
+
+Thermos Lid and Seed Packet also stay in the pack after their first tempered
+use. The second use is an ordinary one, unless another Stop tempers them again.
 
 ## Snags And Bad Signals
 
@@ -588,7 +630,7 @@ At the route journal, choose one keepsake Waymark for the flight:
 - **Woven Roost:** carry up to 8 Cover between turns; each Cover gain loses 2.
 - **Storm Pin:** entering Molt grants 1 Wingbeat; leaving it causes two turns of
   Open Sky.
-- **Light Travel:** attacks gain 2 damage for a turn begun with at most four
+- **Light Travel:** attacks gain 2 damage for a turn begun with at most five
   cards; draw one fewer card at turn start.
 
 These three strategic keepsakes use a separate single-choice slot, alongside

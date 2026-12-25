@@ -37,7 +37,10 @@ for (const input of ['pointer', 'controller'] as const) test(`${input}-only refe
       if (!g.scene.isActive('BattleScene')) return false;
       const b = g.scene.getScene('BattleScene');
       return b.fxLayer?.active && b.combatPreviewModule && !b.combatIntroActive && !b.combatAnimationPending
-        && !b.battleRenderQueued && (b.mode === 'battle' || b.rewardPresentationReady());
+        && !b.battleRenderQueued && (b.mode === 'battle'
+          // The scene is active before its hand is dealt: deciding then would Roost on nothing.
+          ? JSON.parse((window as any).render_game_to_text()).assetReadiness?.interactive === true
+          : b.rewardPresentationReady());
     });
     const decision = await page.evaluate(() => {
       if (document.querySelector('#flyway-book h1')?.textContent === 'Choose this bird’s Preen') {
@@ -152,7 +155,9 @@ for (const input of ['pointer', 'controller'] as const) test(`${input}-only refe
   const reportPath = info.outputPath('live-control-journey.json');
   await writeFile(reportPath, JSON.stringify({ terminal, journey, report }, null, 2));
   await info.attach('live-control-journey', { path: reportPath, contentType: 'application/json' });
-  expect(terminal).toBe('runComplete');
+  // This scripted player never spends Scrap, so it can lose district 4. Either
+  // outcome must be reachable and replayable; wins are played in run-progression-journey.
+  expect(['defeat', 'runComplete']).toContain(terminal);
   expect(await page.evaluate(() => (window as any).__testKeyboardEvents)).toBe(0);
   for (const [width, height] of [[2560, 1600], [1440, 900], [1000, 560]]) {
     await page.setViewportSize({ width, height }); await settleCanvas(page);

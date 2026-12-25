@@ -72,6 +72,12 @@ A street fight plays pulse, harmony and bass. Surge adds shimmer, lead and hat,
 and opens the filter. Scatter drops everything but a darker, quieter pulse.
 Elites add the hat and an off-beat drive; bosses add a sub on top.
 
+**Instrument levels.** Samples share one peak, so `LEVELS` in
+`audio-instruments.ts` evens out how loud they sound. Measured with BS.1770
+weighting, the four districts sit within 3 dB of each other on the map, in
+street fights and in boss fights. Measure again after changing a score or an
+instrument.
+
 **Ducking.** The music steps back, on its own gain stage, under a heavy hit
 (to 50%), a finishing blow (32%), a stinger (40%) and a boss entrance (25%),
 then returns within about two seconds.
@@ -79,7 +85,15 @@ then returns within about two seconds.
 **Ambience.** One bed per district: rain on rooftops (0, and the title
 screen), canal water (1), radio static and wind in wires (2), high wind (3).
 Beds crossfade over 1.8 seconds on a district change. The level follows the
-Ambience setting, drops in fights and drops again under overlays.
+Ambience setting, drops in fights and drops again under overlays. A tonal drone
+per scene mood (`MOOD_DRONES`) sits under the bed.
+
+Ambience stays behind everything else. In fights at default volumes, bed and
+drone together measure 3 to 4.5 dB below the music, and card plays and hits rise
+above them in their own pitch range. The drone shares that range with light hits
+and wooden cards, so it is quietest in fights. The card draw rustle is still
+masked by the rain and static beds. Measure again after raising a strand gain or
+a drone volume.
 
 ## Hooks in scene files
 
@@ -137,9 +151,12 @@ leader signatures.
 | `src/game/audio-cue-budget.ts` | Burst and repeat limits | `audio-voices` |
 | `src/game/audio-sfx.ts` | Legacy cue names | `audio-sfx` |
 | `src/game/adaptive-music.ts` | Sequencer, stems, duck stage | `adaptive-music` |
+| `src/game/audio-scores.ts` | District scores, boss themes, step planning | `audio-scores` |
+| `src/game/audio-instruments.ts` | Modelled instruments, rendered one note a step at most | `audio-instruments` |
+| `src/game/audio-space.ts` | One generated reverb per district | `audio-space` |
 | `src/game/audio-ambience.ts` | District beds and mood drones | `audio-ambience` |
 
-All five chunks load on the first interaction, never at boot.
+All eight chunks load on the first interaction, never at boot.
 `window.__birdSquadAudio()` reports `events`, `ambienceBed` and
 `music.layers`, `music.tier`, `music.formation` and `music.ducks` for tests.
 
@@ -147,6 +164,8 @@ All five chunks load on the first interaction, never at boot.
 
 - `src/game/audio-events.test.ts`: pitch ladder, impact scaling, layer
   selection, ducking, bed selection, call shapes, cue budget.
+- `src/game/audio-scores.test.ts`: whole bars, known chords and instruments, and
+  that each instrument is in tune.
 - `src/game/audio-synthesis.test.ts`: node counts, durations and envelope
   peaks against a fake AudioContext.
 - `tests/audio-events.spec.ts`: the hooks, lazy chunks and state in real

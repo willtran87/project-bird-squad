@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import { flockLeaders, getLeader } from '../leaders';
 import { quietButton } from '../quiet-ui';
 import { safeStorageGet } from '../safe-storage';
+import { openColdOpen } from '../shared/lazy-modules';
 import { loadRunHistory } from '../shared/run-state';
 import type { MenuFocus } from '../shared/runtime-types';
 import { playUiSound } from '../shared/ui-helpers';
@@ -71,8 +72,8 @@ function titleHoldsReveals(menu: TitleScene) {
   return menu.menuHasSavedRun || Boolean(document.getElementById('save-recovery'));
 }
 
-/** Add Daily Flight and Flight Recap to the title's quiet bottom row, then
- * play any waiting reveals. Called once per title visit. */
+/** Add Daily Flight and Flight Recap to the title's quiet bottom row and Replay
+ * Opening beside Settings, then play any waiting reveals. Called once per title visit. */
 export function installMenuEngagement(raw: Phaser.Scene) {
   const menu = raw as TitleScene;
   registerEngagementScenes(menu.game);
@@ -85,8 +86,8 @@ export function installMenuEngagement(raw: Phaser.Scene) {
   const recapNew = Boolean(latest) && safeStorageGet(RECAP_SEEN_KEY) !== latest.id;
   const made: Array<Phaser.GameObjects.GameObject & { setVisible(value: boolean): unknown }> = [];
 
-  const add = (focus: MenuFocus, x: number, text: string, open: () => void) => {
-    const hit = quietButton(menu, { x, y: 660, width: 176, label: text, name: 'title-engagement-hit', kind: 'utility',
+  const add = (focus: MenuFocus, x: number, text: string, open: () => void, y = 660) => {
+    const hit = quietButton(menu, { x, y, width: 176, label: text, name: 'title-engagement-hit', kind: 'utility',
       onActivate: () => {
         if (menu.settingsOverlay || menu.helpOverlay || menu.titleRunLaunchPending || menu.setupOpen) return;
         menu.menuFocus = focus;
@@ -107,6 +108,13 @@ export function installMenuEngagement(raw: Phaser.Scene) {
     add('recap', 588, 'Flight Recap', () => menu.scene.start('RecapScene', {}));
     if (recapNew) made.push(menu.add.circle(588 + 74, 660 - 18, 5, 0xe8b830).setName('title-recap-new'));
   }
+
+  const opening = add('opening', 956, 'Replay Opening', () => {
+    const text = opening.getData('labelObject') as Phaser.GameObjects.Text;
+    if (text.text === 'Opening…') return;
+    text.setText('Opening…');
+    void openColdOpen(menu, true).then((opened) => { if (!opened && text.active) text.setText('Unavailable'); });
+  }, 42);
 
   const sync = () => made.forEach((object) => {
     object.setVisible(!menu.setupOpen);

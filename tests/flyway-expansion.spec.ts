@@ -216,12 +216,12 @@ test('strategic keepsakes apply their benefits and costs through combat rules',a
     const s=(window as any).__birdSquadGame.scene.getScene('BattleScene');s.flock.block=0;s.gainBlock(10,'Baseline');const normal=s.flock.block;
     s.flyway.relic='woven-roost';s.flock.block=0;s.gainBlock(10,'Woven');const woven=s.flock.block;s.flock.block=20;s.startPlayerTurn();const carried=s.flock.block;
     s.flyway.relic='storm-pin';const energy=s.energy;s.enterMolt('Storm Pin');const stormEnergy=s.energy-energy;s.flock.block=200;s.endTurn();const skyTurns=s.flock.exposedTurns;
-    s.flyway.relic='light-travel';const target=s.handTargetSize();s.drawPile.push(...s.hand);s.hand=[];s.drawToHandSize();const ready=s.flightCombat.lightTravelReady;const bonus=s.scaledFlockStatBonus('damage');s.flyway.relic=undefined;const ordinary=s.scaledFlockStatBonus('damage');
+    s.flyway.relic=undefined;const usualTarget=s.handTargetSize();s.flyway.relic='light-travel';const target=s.handTargetSize();s.drawPile.push(...s.hand);s.hand=[];s.drawToHandSize();const ready=s.flightCombat.lightTravelReady;const bonus=s.scaledFlockStatBonus('damage');s.flyway.relic=undefined;const ordinary=s.scaledFlockStatBonus('damage');
     s.flyway.condition='rain';s.flock.block=0;s.gainBlock(10,'Rain');const rain=s.flock.block;s.flyway.condition='clear';s.flock.block=0;s.gainBlock(10,'Clear');const clear=s.flock.block;
     s.flyway.condition='scaffold';s.flock.exposed=false;s.cardsPlayedThisTurn=3;const over=s.statOverextensions;s.applyOverextensionPenalty();
-    return {normal,woven,carried,stormEnergy,skyTurns,target,ready,bonus,ordinary,rain,clear,exposed:s.flock.exposed,over:s.statOverextensions-over};
+    return {normal,woven,carried,stormEnergy,skyTurns,target,usualTarget,ready,bonus,ordinary,rain,clear,exposed:s.flock.exposed,over:s.statOverextensions-over};
   });
-  expect(result.woven).toBe(result.normal-2);expect(result.carried).toBe(8);expect(result.stormEnergy).toBe(1);expect(result.skyTurns).toBe(1);expect(result.target).toBe(4);expect(result.ready).toBe(true);expect(result.bonus).toBe(result.ordinary+2);expect(result.rain).toBe(result.clear-1);expect(result.exposed).toBe(true);expect(result.over).toBe(1);
+  expect(result.woven).toBe(result.normal-2);expect(result.carried).toBe(8);expect(result.stormEnergy).toBe(1);expect(result.skyTurns).toBe(1);expect(result.target).toBe(result.usualTarget-1);expect(result.ready).toBe(true);expect(result.bonus).toBe(result.ordinary+2);expect(result.rain).toBe(result.clear-1);expect(result.exposed).toBe(true);expect(result.over).toBe(1);
 });
 
 test('reduced motion keeps rule cues without duplicate Flyway card effects',async({page})=>{

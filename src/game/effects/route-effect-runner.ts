@@ -40,15 +40,18 @@ export interface RouteEffectContext {
   grantCard: (selector: string) => void;
   preenFirstAvailableCard: () => unknown;
   releaseFirstReleasable: (count: number) => void;
+  /** The Tempo set keeps every "earlier Stop" bonus on Supplies ready. */
+  suppliesPrimed?: boolean;
   random?: () => number;
   // Ascension rest lever: pass (amount) => scaledRouteHeal(amount, runState.difficulty)
   // and use the same scaler in any route-heal preview so forecasts stay exact.
   scaleRouteHeal?: (amount: number) => number;
 }
 
-export function checkRouteCondition(condition: string, context: Pick<RouteEffectContext, 'runState' | 'currentMapNodes'>) {
+export function checkRouteCondition(condition: string, context: Pick<RouteEffectContext, 'runState' | 'currentMapNodes' | 'suppliesPrimed'>) {
   const visitedType = /^visitedNodeType\(([a-zA-Z0-9_]+)\)$/.exec(condition);
   if (visitedType) {
+    if (context.suppliesPrimed) return true;
     const wantedType = visitedType[1];
     return context.currentMapNodes().some((node) =>
       node.type === wantedType && context.runState.completedRouteNodeIds.includes(node.id)

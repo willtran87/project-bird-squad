@@ -76,6 +76,16 @@ describe('projectEnemyPhase', () => {
     expect(only.attacks.map((attack) => attack.enemyId)).toEqual(['c']);
   });
 
+  it('adds the gilded bonus after the Waymark rule, before the hit lands', () => {
+    const run = (markEffects: string[][]) => projectEnemyPhase({
+      flock: flock({ exposed: true }), enemies: [foe()], mods: { ...mods, openSkyBonus: 2 }, move: () => ({ effects: ['damage(flock, 6)'] }),
+      condition: () => true, firstSkyReduction: 2, firstSkyEffects: ['gainCover(1)', ...markEffects.flat()],
+      gildedBonus: projected => { projected.block += 2; },
+    });
+    expect(run([])).toMatchObject({ total: 6, blocked: 1, hpLoss: 5, uncertainty: [] });
+    expect(run([['gildedBonus()']])).toMatchObject({ total: 6, blocked: 3, hpLoss: 3, uncertainty: [] });
+  });
+
   it('stops resolving once the flock falls', () => {
     const result = project(['damage(flock, 50)', 'damage(flock, 50)'], { hp: 10 });
     expect(result.afterHp).toBe(0);

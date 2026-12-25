@@ -174,7 +174,9 @@ test('district and boss transitions reuse the scene without losing current art',
       }, undefined, { timeout: 15000 });
       const expected = await page.evaluate(() => {
         const b = (window as any).__birdSquadGame.scene.getScene('BattleScene');
-        return b.battleArtAssets().filter((a: any) => /^(enemy-|battlefield-|flock-leader-|card-thumb-)/.test(a.key)).map((a: any) => a.key);
+        const nextPage = new Set(b.hand.slice(5).map((card: any) => `card-thumb-${card.id}`));
+        return b.battleArtAssets().filter((a: any) => /^(enemy-|battlefield-|flock-leader-|card-thumb-)/.test(a.key)
+          && !nextPage.has(a.key)).map((a: any) => a.key);
       });
       expect((await artState(page, 'BattleScene')).rendered).toEqual(expect.arrayContaining(expected));
       const atmosphere = await page.evaluate(() => {

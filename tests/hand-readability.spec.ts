@@ -41,7 +41,10 @@ test('hand typography preserves authored rules, bounds and turn readiness', asyn
           text: summary.text, wrapped: summary.getWrappedText(),
           authored: summary.getData('fullText') === b.activeCardContract(b.hand[i]).text.replace(/\s+/g,' ').trim(),
           omissionMarked: !summary.getData('truncated') || /Inspect/.test(summary.text),
-          linkedQuantities: summary.getWrappedText().every((line: string) => !/^(?:›|\d+[.!]?|Cover[.!]?|Resonance[.!]?)$/.test(line.trim())) };
+          // A number never stands alone. Its noun may, but only right after "Gain 1".
+          linkedQuantities: summary.getWrappedText().every((line: string, at: number, lines: string[]) =>
+            !/^(?:›|\d+[.!]?|Cover[.!]?|Resonance[.!]?)$/.test(line.trim())
+            || (/^(?:Cover|Resonance)/.test(line.trim()) && /\b(?:Gain|Apply|Spend) \d+$/.test((lines[at - 1] ?? '').trim()))) };
       });
     });
     expect(result.length).toBeGreaterThan(0);

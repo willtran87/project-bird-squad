@@ -159,17 +159,28 @@ function show(scene: Host, state: State, line: Line) {
   const tag = scene.add.container(rect.x + width / 2, rect.y + TAG_HEIGHT / 2).setDepth(DEPTH).setName('combat-bark')
     .setData({ trigger: line.trigger, speaker: line.speaker, who: line.who, text: line.text, rect });
   const frame = scene.add.graphics();
-  frame.fillStyle(0x020409, 0.48).fillRoundedRect(-width / 2 + 3, -TAG_HEIGHT / 2 + 4, width, TAG_HEIGHT, 9);
-  frame.fillStyle(0x07101a, 0.96).fillRoundedRect(-width / 2, -TAG_HEIGHT / 2, width, TAG_HEIGHT, 9);
-  frame.lineStyle(2, accent, 0.95).strokeRoundedRect(-width / 2, -TAG_HEIGHT / 2, width, TAG_HEIGHT, 9);
-  frame.lineStyle(1, 0xffffff, 0.16).lineBetween(-width / 2 + 9, -TAG_HEIGHT / 2 + 2, width / 2 - 9, -TAG_HEIGHT / 2 + 2);
-  // A short tail toward the speaker, inside the tag's own clearance.
-  const toward = Phaser.Math.Clamp(anchor.x - (rect.x + width / 2), -width / 2 + 14, width / 2 - 14);
+  const hw = width / 2, hh = TAG_HEIGHT / 2;
+  frame.fillStyle(0x020409, 0.56).fillRoundedRect(-hw + 3, -hh + 5, width, TAG_HEIGHT, 10);
+  frame.fillStyle(0x091522, 0.97).fillRoundedRect(-hw, -hh, width, TAG_HEIGHT, 10);
+  if ('fillGradientStyle' in frame) {
+    frame.fillGradientStyle(0x183044, 0x183044, 0x07111c, 0x07111c, 0.55, 0.55, 0, 0)
+      .fillRect(-hw + 3, -hh + 2, width - 6, hh);
+  }
+  frame.lineStyle(1.8, accent, 0.92).strokeRoundedRect(-hw, -hh, width, TAG_HEIGHT, 10);
+  frame.lineStyle(1, 0xffe6a8, 0.24).strokeRoundedRect(-hw + 3, -hh + 3, width - 6, TAG_HEIGHT - 6, 7);
+  frame.fillStyle(0xffe6a8, 0.78).fillCircle(-hw + 8, 0, 1.8).fillCircle(hw - 8, 0, 1.8);
+  // A directional atelier tail angled toward the speaker's head.
+  const toward = Phaser.Math.Clamp(anchor.x - (rect.x + hw), -hw + 16, hw - 16);
+  const skew = Phaser.Math.Clamp((anchor.x - (rect.x + hw)) * 0.14, -8, 8);
   const below = anchor.y > rect.y + TAG_HEIGHT;
-  const edge = below ? TAG_HEIGHT / 2 : -TAG_HEIGHT / 2, tip = below ? 6 : -6;
-  frame.fillStyle(0x07101a, 0.96).fillTriangle(toward - 7, edge - Math.sign(tip), toward + 7, edge - Math.sign(tip), toward, edge + tip - Math.sign(tip));
-  frame.lineStyle(2, accent, 0.95).lineBetween(toward - 7, edge, toward, edge + tip).lineBetween(toward, edge + tip, toward + 7, edge);
+  const edge = below ? hh : -hh, tip = below ? 8 : -8;
+  frame.fillStyle(0x091522, 0.97).fillTriangle(toward - 7, edge - Math.sign(tip), toward + 7, edge - Math.sign(tip), toward + skew, edge + tip);
+  frame.lineStyle(1.8, accent, 0.92).lineBetween(toward - 7, edge, toward + skew, edge + tip).lineBetween(toward + skew, edge + tip, toward + 7, edge);
   tag.add([frame, label]);
+  if (!prefersReducedMotion()) {
+    tag.setScale(0.92);
+    scene.tweens.add({ targets: tag, scale: 1, duration: 115, ease: 'Back.easeOut' });
+  }
   const pan = Phaser.Math.Clamp((anchor.x - W / 2) / (W / 2) * 0.34, -0.35, 0.35);
   if (line.speaker === 'leader') birdAudio.play('voice.leader', { leader: line.who, intensity: 0.42, pan });
   else birdAudio.play('ui.click', { intensity: 0.55 });
@@ -226,11 +237,21 @@ export function dressBarks(scene: Phaser.Scene) {
   const state: State = { started: false, queue: [], shown: [], quietUntil: 0, log: [] };
   states.set(scene, state);
   const run = () => tick(scene as Host, state);
+  const onClutchKit = (s: { rarity?: string }, r: number, t: boolean) => {
+    const at = now(scene);
+    if (!enabled() || state.shown.length || (at < state.quietUntil && !t && r <= 1 && s?.rarity !== 'rare')) return;
+    const who = leaderId(scene);
+    const map: Record<string, string> = { spark_caller: 'Spark the tin!', talon: 'Clean tool, clean opening.', tidewarden: 'Steady kit holds.', roostkeeper: 'Packed for this moment.' };
+    state.queue.push({ speaker: 'leader', who, trigger: 'bigHit', text: map[who] ?? 'Crack the kit!', due: at + 80 });
+    state.quietUntil = at + BARK_GAP_MS;
+  };
   scene.events.on('postupdate', run);
   scene.events.on('clock-advanced', run);
+  scene.events.on('supply-used-vfx', onClutchKit);
   scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
     scene.events.off('postupdate', run);
     scene.events.off('clock-advanced', run);
+    scene.events.off('supply-used-vfx', onClutchKit);
     state.shown.forEach(({ tag }) => tag.destroy(true));
     states.delete(scene);
   });

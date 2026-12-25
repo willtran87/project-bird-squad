@@ -154,10 +154,10 @@ export class MenuScene extends Phaser.Scene implements FlywaySceneHost {
     this.menuFocusTargets.set('settings', this.renderTopUtilityButton(GAME_WIDTH - 388, 42, 'Settings', 'settings', () => this.openSettingsOverlay()));
     const setupStart = this.children.list.length;
 
-    this.add.text(80, 112, 'Flight setup', {
-      fontFamily: TOKEN_DISPLAY_FONT, fontSize: '40px', color: '#eee8d8',
+    this.add.text(80, 102, 'Flight setup', {
+      fontFamily: TOKEN_DISPLAY_FONT, fontSize: '34px', color: '#eee8d8',
     }).setResolution(2);
-    this.add.rectangle(640, 158, 1120, 1, 0x334954);
+    this.add.rectangle(640, 149, 1120, 1, 0x334954);
     this.add.rectangle(640, 600, 1120, 1, 0x334954);
     this.add.text(640, 580, '', {
       fontFamily: UI_FONT, fontSize: '21px', color: '#edf2f5',
@@ -199,7 +199,7 @@ export class MenuScene extends Phaser.Scene implements FlywaySceneHost {
     if (!isLeaderUnlocked(this.menuAccount, this.selectedLeaderId)) this.selectedLeaderId = defaultLeaderId;
     this.inspectedLeaderId = this.selectedLeaderId;
 
-    this.add.text(80, 173, 'Choose your leader', {
+    this.add.text(80, 170, 'Choose your leader', {
       fontFamily: UI_FONT,
       fontSize: '21px',
       fontStyle: UI_BOLD,
@@ -500,9 +500,9 @@ export class MenuScene extends Phaser.Scene implements FlywaySceneHost {
   }
 
   private renderMenuFocusHint() {
-    this.add.text(GAME_WIDTH / 2, 704,
+    this.add.text(GAME_WIDTH / 2, 686,
       `Tab / ↑↓: Focus   ·   ${controlBindingLabel('previous')}/${controlBindingLabel('next')}: Adjust   ·   ${controlBindingLabel('confirm')} / A: Select`, {
-        fontFamily: UI_FONT, fontSize: '20px', color: '#bfcbd0',
+        fontFamily: UI_FONT, fontSize: '19px', color: '#a7b8c1',
       }).setResolution(2).setOrigin(0.5).setName('title-input-hint');
   }
 

@@ -9,6 +9,7 @@ import { ROUTE_COMMIT_STREAK_TEXTURE, TITLE_RUN_LAUNCH_FLOURISH_TEXTURE } from '
 import { DEFAULT_ROUTE_MAP_BACKDROP_ASSET, titleMenuPreloadAssets } from '../art-assets';
 import { uiFontsReady } from '../game/theme';
 import { getSpectacleReady } from '../game/shared/spectacle-ready';
+import { coldOpenDue, openColdOpen } from '../game/shared/lazy-modules';
 import { preloadBattleScene } from './battle-scene-loader';
 
 export class BootScene extends Phaser.Scene {
@@ -29,6 +30,8 @@ export class BootScene extends Phaser.Scene {
   create() {
     // Fetch combat beside the fonts; the title never waits for it.
     preloadBattleScene(this.game);
-    void uiFontsReady(getSpectacleReady()).then(() => this.scene.start('MenuScene'));
+    void uiFontsReady(getSpectacleReady())
+      .then(() => coldOpenDue() && openColdOpen(this))
+      .then((opened) => opened || this.scene.start('MenuScene'));
   }
 }

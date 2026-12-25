@@ -2,8 +2,8 @@ import { setTextureFilter } from '../texture-filter';
 import Phaser from 'phaser';
 import { quietButton } from '../quiet-ui';
 import { renderCardColorCue } from '../card-color-cues';
-import { UI_TYPE } from '../theme';
-import { renderFocusedBuildRead, renderRewardInspectButton, renderRewardSkipCommand, renderWaymarkRewardChoice as renderWaymark } from '../reward-card-inspection';
+import { UI_DISPLAY_FONT, UI_TYPE } from '../theme';
+import { landmarkEyebrow, renderFocusedBuildRead, renderRewardInspectButton, renderRewardSkipCommand, renderWaymarkRewardChoice as renderWaymark } from '../reward-card-inspection';
 import { boundedRewardText, renderRewardCardFace, rewardDecisionPreviewLabel } from './reward-card-face';
 import { addRarityFrame, rarityOfCard } from './card-objects';
 import type { Card } from '../shared/runtime-types';
@@ -171,10 +171,9 @@ function renderBackdrop(context: RewardCeremonyRenderContext) {
   }
   target.add([
     scene.add.rectangle(cx, 132, 136, 1.5, 0xd8a840, 0.72),
-    scene.add.rectangle(cx, 132, 6, 6, 0xffe29a, 0.92).setAngle(45),
-    scene.add.text(cx, 50, 'ROOFTOP LANDMARK', { fontFamily, fontSize: UI_TYPE.secondary, resolution: 2, fontStyle: boldFontStyle, color: cyanColor }).setOrigin(0.5),
+    scene.add.text(cx, 42, landmarkEyebrow(scene), { fontFamily, fontSize: UI_TYPE.secondary, resolution: 2, fontStyle: boldFontStyle, color: cyanColor }).setOrigin(0.5),
     scene.add.text(cx, 79, context.title, {
-      fontFamily, fontSize: '34px', fontStyle: boldFontStyle, color: goldColor, stroke: '#000000', strokeThickness: 4,
+      fontFamily: UI_DISPLAY_FONT, fontSize: '36px', color: goldColor, resolution: 2,
       align: 'center', fixedWidth: width - 220, fixedHeight: 52, maxLines: 1,
     }).setOrigin(0.5),
     scene.add.text(cx, 113, context.subtitle, {
@@ -256,12 +255,6 @@ function renderCard(
   return glow.burst;
 }
 
-
-function renderSkip(context: RewardCeremonyRenderContext) {
-  if (!context.skip) return;
-  renderRewardSkipCommand(context.scene, context.target, context.skip, context.onSkip);
-}
-
 /** Render card, Preen, or Waymark reward ceremony presentation from explicit view data. */
 export function renderRewardCeremony(context: RewardCeremonyRenderContext) {
   renderBackdrop(context);
@@ -289,7 +282,7 @@ export function renderRewardCeremony(context: RewardCeremonyRenderContext) {
     });
     if (context.kind === 'card') {
       renderFocusedBuildRead(context);
-      renderSkip(context);
+      if (context.skip) renderRewardSkipCommand(context.scene, context.target, context.skip, context.onSkip);
     }
   }
   return { glowBursts };

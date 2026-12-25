@@ -51,7 +51,7 @@ for (const reduced of [false, true]) for (const remapped of [true]) {
       for (let i = 0; i < 12; i++) {
         b.showSupplyFeedback({ id: 'seed_packet', name: `Supply ${i + 1}`, timing: 'manual', effects: ['heal(2)'] });
         b.logEvent(`Supply ${i + 1}: gain 2 Cohesion.`);
-        b.showWaymarkFeedback({ id: 'broken_cover_chime', name: `Waymark ${i + 1}`, description: 'Gain 1 Wingbeat.', trigger: 'onEnemyCoverBroken', effect: 'gainWingbeat(1)' });
+        b.showWaymarkFeedback({ id: `trigger_${i}`, family: 'route', rarity: 'uncommon', name: `Waymark ${i + 1}`, description: 'Gain 1 Wingbeat.', trigger: 'onEnemyCoverBroken', effect: 'gainWingbeat(1)' });
         b.logEvent(`Waymark ${i + 1}: gain 1 Wingbeat.`);
       }
       const notices = b.fxLayer.list.filter((o: any) => o.name === 'combat-trigger-feedback');

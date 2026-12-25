@@ -1,5 +1,8 @@
 import type { CardSuit, RuntimeCard, RuntimeCardUpgrade, RuntimeEnemy } from './types';
 
+/** Light Travel's bonus needs a turn begun with this many cards or fewer. A Leader who draws six holds five with it. */
+export const LIGHT_TRAVEL_MAX_HAND = 5;
+
 export type PreenBranch = 'shelter' | 'flight' | 'canal-anchor' | 'canal-counter' | 'canal-chorus' | 'canal-cadence' | 'canal-harbor' | 'canal-current' | 'spire-watch' | 'spire-chorus' | 'spire-aperture' | 'build-shelter' | 'build-answer' | 'build-chorus' | 'build-echo' | 'build-storm' | 'build-landing';
 export type FlightStoryId = 'open-sky' | 'small-flock' | 'unbroken' | 'chorus-line' | 'clean-cut';
 export type FlywayCondition = 'clear' | 'crosswind' | 'rain' | 'scaffold';
@@ -64,7 +67,7 @@ export const conditions: Record<FlywayCondition, { name: string; rule: string; r
 export const relics: Record<FlywayRelic, { name: string; rule: string }> = {
   'woven-roost': { name: 'Woven Roost', rule: 'Carry up to 8 Cover into your next turn. Each Cover gain is reduced by 2.' },
   'storm-pin': { name: 'Storm Pin', rule: 'Gain 1 Wingbeat when entering Molt. Leaving Molt adds a second turn of Open Sky.' },
-  'light-travel': { name: 'Light Travel', rule: 'If you begin a turn with at most 4 cards, attacks gain +2 damage for that turn. Draw one fewer card at turn start.' },
+  'light-travel': { name: 'Light Travel', rule: `If you begin a turn with at most ${LIGHT_TRAVEL_MAX_HAND} cards, attacks gain +2 damage for that turn. Draw one fewer card at turn start.` },
 };
 /** All sources pay the same disclosed Cover cost, after their normal modifiers. */
 export function flywayCoverGain(state: Pick<FlywayState, 'relic' | 'condition'>, amount: number) {

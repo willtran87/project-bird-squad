@@ -7,6 +7,7 @@ import { controlCaptureRegistryKey } from './input-bindings';
 import { birdAudio } from './shared/bird-audio-director';
 import { currentMap } from './shared/runtime-bridge';
 import { eachFrame, motion, renderPose, sceneNow, wallNow } from './spectacle/life/kit';
+import { getMvpWaymarkForRun, makeRelicRunKey } from './relic-supply-impact';
 
 const gamePaintersBound = new WeakSet<Phaser.Game>();
 function bindGamePainters(game: Phaser.Game) {
@@ -518,6 +519,37 @@ export function dressScenePolish(scene: Phaser.Scene) {
     if (scene.scene.key === 'CeremonyScene') {
       const existing = scene.children.getByName('ceremony-card-face') as Phaser.GameObjects.Container | null;
       if (existing) onCeremony(existing, 0xe8b830);
+      const haloG = scene.children.getByName('ceremony-sigil-halo') as Phaser.GameObjects.Graphics | null;
+      if (haloG && !haloG.getData('sunburstPolished')) {
+        haloG.setData('sunburstPolished', true);
+        haloG.lineStyle(1, 0xffe6a8, 0.24).strokeCircle(0, 0, 252);
+        for (let i = 0; i < 16; i += 2) {
+          const a = ((i + 0.5) * Math.PI) / 8;
+          haloG.lineStyle(1.2, 0xffe6a8, 0.3).lineBetween(Math.cos(a) * 198, Math.sin(a) * 198, Math.cos(a) * 238, Math.sin(a) * 238);
+        }
+      }
+    }
+    if (scene.scene.key === 'RecapScene') {
+      const rCard = scene.children.getByName('recap-card') as Phaser.GameObjects.Container | null;
+      if (rCard && !rCard.getByName('recap-postcard-trim')) {
+        const rg = scene.add.graphics().setName('recap-postcard-trim');
+        rg.lineStyle(1, 0xffe6a8, 0.22).strokeRoundedRect(-492, -242, 984, 484, 6);
+        for (let c = 0; c < 9; c += 1) {
+          const sx = -190 + (c % 3) * 222, sy = -250 + 183 + Math.floor(c / 3) * 70;
+          rg.lineStyle(1, 0xd8bc77, 0.2).lineBetween(sx, sy, sx + 184, sy);
+        }
+        rCard.addAt(rg, 3);
+        const lastRun = (window as unknown as { __birdSquadLastRun?: { seed?: string; routeMarks?: string[] } }).__birdSquadLastRun;
+        if (lastRun?.routeMarks?.length) {
+          const mvp = getMvpWaymarkForRun(makeRelicRunKey(0, lastRun.seed), lastRun.routeMarks);
+          if (mvp) {
+            const ribbon = scene.add.text(468, -218, `★ Honored Relic: ${mvp.name}`, {
+              fontFamily: 'Trebuchet MS, sans-serif', fontSize: '18px', fontStyle: 'bold', color: '#ffe7a8', resolution: 2,
+            }).setOrigin(1, 0.5).setName('recap-mvp-waymark');
+            rCard.add(ribbon);
+          }
+        }
+      }
     }
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       scene.data?.remove('wing-trail-bound');
@@ -718,32 +750,70 @@ export function drawRouteSlipstream(
   now: number,
 ) {
   g.clear();
+  const routeHost = scene as unknown as Record<string, unknown> & { runState?: { mapIndex?: number } };
+  const mapIdx = routeHost.runState?.mapIndex ?? 0;
+  const modalOpen = ['cardPickerMode', 'marketOpen', 'deckOverlayOpen', 'nodeChoiceOpen', 'flockOverlayOpen'].some(f => routeHost[f]);
+  if (!modalOpen && motion() !== 'lean') {
+    const tSec = now / 1000;
+    const dTint = ([0x8bc9e8, 0xffc878, 0x8df4ff, 0xffe6a3] as const)[mapIdx] ?? 0x8bc9e8;
+    g.lineStyle(1, dTint, 0.18).lineBetween(48, 184, 1232, 184);
+    if (motion() === 'full') {
+      for (let i = 0; i < 10; i += 1) {
+        const seed = i * 113.7;
+        if (mapIdx === 0) {
+          const rx = ((seed * 11 + tSec * 140) % 1200) + 40;
+          const ry = ((seed * 23 + tSec * 310) % 460) + 195;
+          g.lineStyle(1.1, 0x9bd7f2, 0.18).lineBetween(rx, ry, rx - 6, ry + 15);
+        } else if (mapIdx === 1) {
+          const ex = ((seed * 29 + Math.sin(tSec * 1.4 + i) * 22) % 1160) + 60;
+          const ey = 640 - ((seed * 17 + tSec * 34) % 440);
+          g.fillStyle(0xffcb7d, 0.24).fillCircle(ex, ey, 2 + (i % 2));
+        } else if (mapIdx === 2) {
+          const sx = ((seed * 37 + tSec * 72) % 1160) + 60;
+          const sy = 205 + ((seed * 19) % 430);
+          g.lineStyle(1.2, 0x8df4ff, 0.14 + 0.12 * Math.sin(tSec * 4.2 + i)).lineBetween(sx - 8, sy, sx + 8, sy);
+        } else {
+          const fx = ((seed * 41 + tSec * 56) % 1160) + 60;
+          const fy = 200 + ((seed * 13 + Math.sin(tSec * 1.3 + i) * 18) % 430);
+          g.fillStyle(0xffe5a3, 0.22).fillEllipse(fx, fy, 6, 2.2);
+        }
+      }
+    }
+  }
+  if (Boolean(routeHost.marketOpen) && motion() !== 'lean') {
+    for (const child of scene.children.list) {
+      if (child.name === 'market-card-offer-frame' && (child as Phaser.GameObjects.Rectangle).visible) {
+        const mb = (child as Phaser.GameObjects.Rectangle).getBounds();
+        g.lineStyle(1.3, 0xd8bc77, 0.55).lineBetween(mb.left + 10, mb.top + 3, mb.right - 10, mb.top + 3);
+        g.fillStyle(0xffe6a8, 0.78).fillCircle(mb.centerX, mb.top + 3, 2.2);
+      }
+    }
+  }
   slips.forEach(({ curve, kind }, idx) => {
     const p = kind === 'primary', n = p ? 3 : kind === 'available' ? 2 : 1;
     for (let i = 0; i < n; i += 1) {
       const u = (now / (p ? 1450 : 2100) + i / n + idx * 0.19) % 1;
       if (u > 0.92) continue;
       const a = curve.getPoint(u), b = curve.getPoint(Math.min(1, u + (p ? 0.08 : 0.055)));
-      g.lineStyle(p ? 2.4 : 1.7, p ? 0xffe094 : 0x8ef3ff, Math.sin(Math.PI * u) * (p ? 0.6 : kind === 'available' ? 0.38 : 0.22))
+      g.lineStyle(p ? 2.4 : 1.7, p ? 0xffe094 : 0x8ef3ff, Math.sin(Math.PI * u) * (p ? 0.65 : kind === 'available' ? 0.42 : 0.24))
         .lineBetween(a.x, a.y, b.x, b.y);
     }
   });
-  const covered = scene as unknown as Record<string, unknown>;
-  if (!['cardPickerMode', 'marketOpen', 'deckOverlayOpen', 'nodeChoiceOpen', 'flockOverlayOpen'].some(f => covered[f])) {
+  if (!modalOpen) {
     const cx = 101, cy = 656, r = 20;
     const sel = scene.children.getByName('route-node-selected-backplate') as (Phaser.GameObjects.Arc & { x: number; y: number }) | null;
     const targetAng = sel ? Math.atan2(sel.y - cy, sel.x - cx) : -Math.PI / 4 + Math.sin(now / 1800) * 0.12;
     const prev = compassAngles.get(scene) ?? targetAng;
     const ang = prev + Phaser.Math.Angle.Wrap(targetAng - prev) * 0.12;
     compassAngles.set(scene, ang);
-    g.lineStyle(1.2, 0xd8bc77, 0.28).strokeCircle(cx, cy, r).strokeCircle(cx, cy, r * 0.68);
+    g.lineStyle(1.2, 0xd8bc77, 0.34).strokeCircle(cx, cy, r).strokeCircle(cx, cy, r * 0.68);
     for (let i = 0; i < 4; i += 1) {
       const a = (i * Math.PI) / 2;
       g.lineBetween(cx + Math.cos(a) * (r - 3), cy + Math.sin(a) * (r - 3), cx + Math.cos(a) * (r + 4), cy + Math.sin(a) * (r + 4));
     }
     const nx = Math.cos(ang), ny = Math.sin(ang), px = -ny * 3.6, py = nx * 3.6;
-    g.fillStyle(0xffe1a3, 0.52).fillTriangle(cx + nx * (r - 2), cy + ny * (r - 2), cx + px, cy + py, cx - px, cy - py);
-    g.fillStyle(0x7ab8d6, 0.28).fillTriangle(cx - nx * (r - 5), cy - ny * (r - 5), cx + px, cy + py, cx - px, cy - py);
+    g.fillStyle(0xffe1a3, 0.58).fillTriangle(cx + nx * (r - 2), cy + ny * (r - 2), cx + px, cy + py, cx - px, cy - py);
+    g.fillStyle(0x7ab8d6, 0.32).fillTriangle(cx - nx * (r - 5), cy - ny * (r - 5), cx + px, cy + py, cx - px, cy - py);
   }
 }
 
@@ -796,7 +866,7 @@ export function dressTitlePolish(scene: MenuScene) {
   scene.data?.set('title-polished', true);
   scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => scene.data?.remove('title-polished'));
   const surface = scene.children.getByName('title-setup-surface');
-  if (surface) renderPose(surface, () => ({ alpha: 0.88 }), 'setup-veil');
+  if (surface) renderPose(surface, () => ({ alpha: 0.74 }), 'setup-veil');
   const scrim = scene.children.getByName('title-home-scrim');
   if (scrim) renderPose(scrim, () => ({ alpha: 0 }), 'atelier-scrim');
 
@@ -876,8 +946,10 @@ export function dressTitlePolish(scene: MenuScene) {
       }
       u.lineStyle(1, 0x5c7e94, 0.28).strokeRoundedRect(px + 5, py + 5, pw - 10, ph - 10, 9);
 
-      plaque(1060, 15, 192, 54, 8, 0x081422, 0.88, 0xc9b079, 0.68, 1.2, 3, 3, 0.46);
-      grad(1062, 17, 188, 24, 0x1d354b, 0x081422, 0.36);
+      for (const tx of scene.menuExtraFocus.includes('opening') ? [1060, 860] : [1060]) {
+        plaque(tx, 15, 192, 54, 8, 0x081422, 0.88, 0xc9b079, 0.68, 1.2, 3, 3, 0.46);
+        grad(tx + 2, 17, 188, 24, 0x1d354b, 0x081422, 0.36);
+      }
 
       const hasRecap = scene.menuExtraFocus.includes('recap');
       const dx = hasRecap ? 488 : 676, dw = 1252 - dx, dy = 590, dh = 108;
@@ -900,7 +972,7 @@ export function dressTitlePolish(scene: MenuScene) {
       for (const child of scene.children.list) {
         const hit = child as Phaser.GameObjects.Rectangle;
         if (!hit.visible || !['title-run-action', 'title-utility-hit', 'title-engagement-hit'].includes(hit.name)) continue;
-        if (hit.getData('controlKind') === 'primary' || hit.getData('label') === 'Settings' || hit.fillAlpha > 0.2) continue;
+        if (hit.getData('controlKind') === 'primary' || hit.y < 80 || hit.fillAlpha > 0.2) continue;
         const inDock = hit.y > 630 && hit.x > 500;
         const bw = hit.width, bh = inDock ? 54 : hit.height, rad = inDock ? 8 : 6, bl = hit.x - bw / 2, bt = hit.y - bh / 2;
         u.fillStyle(inDock ? 0x0f2030 : 0x112334, inDock ? 0.82 : 0.9).fillRoundedRect(bl, bt, bw, bh, rad)
@@ -912,6 +984,17 @@ export function dressTitlePolish(scene: MenuScene) {
         drawBrackets(homeTrim, px + 4, py + 4, pw - 8, ph - 8, 12, 0xffe1a3, 0.82);
         drawDiamond(homeTrim, 260, py, 5, 5, 0xffe1a3, 0.92);
         drawBrackets(homeTrim, dx + 4, dy + 4, dw - 8, dh - 8, 10, 0xffe1a3, 0.72);
+        if (mode === 'full') {
+          // Periodic gold-leaf shimmer across the BIRD SQUAD display emblem and gentle canal puddle ripples
+          const lSweep = (now % 6400) / 6400;
+          if (lSweep < 0.28) {
+            const lp = lSweep / 0.28, lx = 118 + lp * 284, la = Math.sin(Math.PI * lp) * 0.34;
+            homeTrim.lineStyle(2.2, 0xfff3c4, la).lineBetween(lx - 18, ly + 48, lx + 22, ly - 44);
+          }
+          const rip = 0.5 + 0.5 * Math.sin(now * 0.0022);
+          homeTrim.lineStyle(1, 0x7be4f5, 0.16 + 0.12 * rip).strokeEllipse(796, 514, 72 + rip * 14, 15 + rip * 2);
+          homeTrim.lineStyle(1, 0x62d6ff, 0.14 + 0.1 * (1 - rip)).strokeEllipse(1042, 594, 56 + (1 - rip) * 12, 12);
+        }
         const prim = scene.children.list.find(c => c.name === 'title-run-action' && c.getData('controlKind') === 'primary') as Phaser.GameObjects.Rectangle | undefined;
         if (prim?.visible) {
           const hot = Boolean(prim.getData('hovered') || prim.getData('focused'));
@@ -930,14 +1013,24 @@ export function dressTitlePolish(scene: MenuScene) {
 
     ornament.clear().setVisible(scene.setupOpen && !overlayOpen);
     if (scene.setupOpen && !overlayOpen) {
-      drawDiamond(ornament, 640, 158, 5, 5, 0xd8bc77, 0.85);
+      // Frosted atelier outer frame keeping the living canal sunset visible around the border
+      homeUnderlay.fillStyle(0x050d18, 0.64).fillRoundedRect(46, 92, 1188, 608, 14);
+      if ('fillGradientStyle' in homeUnderlay) {
+        homeUnderlay.fillGradientStyle(0x162c40, 0x162c40, 0x06101c, 0x06101c, 0.42, 0.42, 0, 0).fillRect(48, 94, 1184, 96);
+      }
+      ornament.lineStyle(1.4, 0xd8bc77, 0.56).strokeRoundedRect(46, 92, 1188, 608, 14);
+      drawBrackets(ornament, 54, 100, 1172, 592, 16, 0xffe1a3, 0.76);
+      drawDiamond(ornament, 640, 92, 5.5, 5.5, 0xffe1a3, 0.92);
+      drawDiamond(ornament, 640, 149, 5, 5, 0xd8bc77, 0.85);
       drawDiamond(ornament, 640, 600, 5, 5, 0xd8bc77, 0.85);
       ornament.fillStyle(0xd8bc77, 0.78).fillRect(88, 434, 524, 2.5);
       ornament.lineStyle(1.3, 0xc9b079, 0.56).strokeRoundedRect(80, 432, 540, 128, 8);
       drawBrackets(ornament, 84, 436, 532, 120, 9, 0xd8bc77, 0.72);
+      // Engraved Ascension compass arc & tier gems
+      ornament.lineStyle(1.1, 0xd8bc77, 0.34).beginPath().arc(350, 514, 72, Math.PI * 1.15, Math.PI * 1.85, false).strokePath();
       for (let t = 0; t <= 5; t += 1) {
         const active = t <= scene.selectedDifficulty;
-        drawDiamond(ornament, 350 + (t - 2.5) * 15, 499, active ? 4.2 : 3.2, active ? 4.2 : 3.2, active ? 0xffe29a : 0x5d7e92, active ? 0.92 : 0.36);
+        drawDiamond(ornament, 350 + (t - 2.5) * 16, 499, active ? 4.6 : 3.2, active ? 4.6 : 3.2, active ? 0xffe29a : 0x5d7e92, active ? 0.95 : 0.38);
       }
       for (const [mx, rm, stops] of [[818, 'quick', 3], [1022, 'full', 4]] as const) {
         const sel = scene.selectedRunMode === rm, l = mx - 96;
@@ -961,9 +1054,21 @@ export function dressTitlePolish(scene: MenuScene) {
         if (!p.rect.visible) return;
         const c = LEADER_RAILS[idx] ?? 0xf2c97d, sel = p.id === scene.selectedLeaderId;
         const l = p.rect.x - p.rect.width / 2, t = p.rect.y - p.rect.height / 2, w = p.rect.width, h = p.rect.height;
+        // Arched tarot portrait niche & suit halo behind the Leader portrait
+        const archX = p.rect.x - 72, archY = 272;
+        homeUnderlay.fillStyle(c, p.unlocked ? (sel ? 0.18 : 0.1) : 0.04).fillCircle(archX, archY, 32);
+        ornament.lineStyle(1.1, c, p.unlocked ? (sel ? 0.72 : 0.42) : 0.18)
+          .beginPath().arc(archX, archY - 8, 28, Math.PI, 0, false).strokePath();
+        ornament.lineStyle(1, c, p.unlocked ? 0.28 : 0.14).lineBetween(p.rect.x - 36, t + 38, p.rect.x - 36, t + h - 10);
+        if (!p.unlocked) {
+          const lx = p.rect.x + w / 2 - 14, ly0 = t + 14;
+          ornament.lineStyle(1.3, 0x8ea4b4, 0.55).strokeRoundedRect(lx - 4.5, ly0 - 1, 9, 7, 1.5)
+            .beginPath().arc(lx, ly0 - 1, 3, Math.PI, 0, false).strokePath();
+        }
         ornament.fillStyle(c, p.unlocked ? (sel ? 0.95 : 0.58) : 0.22).fillRect(l + 8, t + 2, w - 16, 2.8);
-        ornament.lineStyle(sel ? 1.6 : 1, sel ? 0xffe29a : c, sel ? 0.85 : p.unlocked ? 0.34 : 0.16).strokeRoundedRect(l + 1, t + 1, w - 2, h - 2, 7);
-        if (sel) drawBrackets(ornament, l + 4, t + 4, w - 8, h - 8, 8, 0xffe1a3, 0.88);
+        ornament.lineStyle(sel ? 1.8 : 1, sel ? 0xffe29a : c, sel ? 0.92 : p.unlocked ? 0.38 : 0.18).strokeRoundedRect(l + 1, t + 1, w - 2, h - 2, 7);
+        drawDiamond(ornament, p.rect.x, t + 3.4, sel ? 4.2 : 3, sel ? 4.2 : 3, sel ? 0xffe29a : c, p.unlocked ? 0.9 : 0.3);
+        if (sel) drawBrackets(ornament, l + 4, t + 4, w - 8, h - 8, 9, 0xffe1a3, 0.92);
       });
     }
     const ring = scene.menuFocusRing;

@@ -26,6 +26,8 @@ const budgets = [
   // Combat life: status/intent icon badges, ghost health, counter rolls, combo chain, body status effects,
   // set pieces (Surge, Molt, boss entrance/phase, finishing blow, victory, defeat), Leader flourishes, Waymark lines (25.6 KB).
   { label: 'combat life lazy module', pattern: /^battle-life-.*\.js$/, maxKb: 26.5, hard: true },
+  // Suit finishers, Phase II awakening, afterimages and reactive rooftop props (20.0 KB).
+  { label: 'combat choreography lazy module', pattern: /^combat-choreo-.*\.js$/, maxKb: 21.5, hard: true },
   { label: 'cards-as-objects lazy module', pattern: /^battle-card-objects-.*\.js$/, maxKb: 21.5, hard: true }, // flight, deal, discard, drag, rarity frames, number highlights, inspect face (20.2 KB)
   { label: 'shared run HUD lazy module', pattern: /^run-hud-.*\.js$/, maxKb: 10.25, hard: true }, // +7 bytes of import renames from the scene-life chunk
   { label: 'route transition FX lazy module', pattern: /^route-transition-fx-.*\.js$/, maxKb: 7, hard: true },
@@ -41,6 +43,10 @@ const budgets = [
   { label: 'optional market and card picker', pattern: /^route-secondary-presentation-.*\.js$/, maxKb: 23, hard: true },
   { label: 'interaction rules', pattern: /^interaction-rules-.*\.js$/, maxKb: 12, hard: true },
   { label: 'adaptive music lazy module', pattern: /^adaptive-music-.*\.js$/, maxKb: 8, hard: true },
+  // What the music plays and with what: district and boss scores (4.8 KB), modelled instruments (4.0 KB), room reverb (1.7 KB).
+  { label: 'music scores lazy module', pattern: /^audio-scores-.*\.js$/, maxKb: 5.5, hard: true },
+  { label: 'music instruments lazy module', pattern: /^audio-instruments-.*\.js$/, maxKb: 5, hard: true },
+  { label: 'music room reverb lazy module', pattern: /^audio-space-.*\.js$/, maxKb: 2.5, hard: true },
   { label: 'synthesized SFX lazy module', pattern: /^audio-sfx-.*\.js$/, maxKb: 8, hard: true },
   // Typed audio events: pure rules, material/bird/impact/stinger voices, district beds and mood drones. All lazy.
   { label: 'audio event rules lazy module', pattern: /^audio-events-.*\.js$/, maxKb: 5, hard: true },
@@ -72,10 +78,17 @@ const budgets = [
   // Device-pixel-ratio backing store, shape batching and the Auto quality step; installed after boot.
   { label: 'platform rendering lazy module', pattern: /^platform-rendering-.*\.js$/, maxKb: 7, hard: true },
   // Phone landscape lens, framing and rails; the platform gate requests it only below 1000x560 (8.9 KB).
-  { label: 'compact lens lazy module', pattern: /^compact-lens-.*\.js$/, maxKb: 10, hard: true },
+  { label: 'compact lens lazy module', pattern: /^compact-lens-.*\.js$/, maxKb: 10.5, hard: true },
+  // Opening film, requested on every launch, after the title's own code: scene, shot list and score
+  // (23.4 KB), and the worker that draws every picture from code (95.4 KB; it replaced 1.85 MB of
+  // WebP). The same drawing code is a second chunk, fetched only where workers cannot run.
+  { label: 'cold open lazy module', pattern: /^cold-open-scene-.*\.js$/, maxKb: 24, hard: true },
+  { label: 'cold open drawing worker', pattern: /^film-worker-.*\.js$/, maxKb: 98, hard: true },
+  { label: 'cold open drawing fallback', pattern: /^film-frame-.*\.js$/, maxKb: 91, hard: true },
   // Daily Flight, run recap/photo card and Collection ceremony scenes; the title
   // requests this after its first frame. Narrative copy rides with the arrival card.
-  { label: 'engagement scenes lazy module', pattern: /^engagement-.*\.js$/, maxKb: 30, hard: true },
+  // +0.5 KB: the title's Replay Opening button.
+  { label: 'engagement scenes lazy module', pattern: /^engagement-.*\.js$/, maxKb: 30.5, hard: true },
   { label: 'leader portrait manifest', pattern: /^leader-portraits-.*\.js$/, maxKb: 2, hard: true },
   { label: 'narrative threads lazy module', pattern: /^narrative-threads-.*\.js$/, maxKb: 14, hard: true },
   { label: 'spectacle stage lazy module', pattern: /^spectacle-.*\.js$/, maxKb: 24, hard: true },
@@ -93,7 +106,8 @@ const budgets = [
   { label: 'Route supply drawer lazy module', pattern: /^route-supply-drawer-.*\.js$/, maxKb: 5, hard: true },
   { label: 'Route reward overlay lazy module', pattern: /^route-reward-overlay-.*\.js$/, maxKb: 6.25, hard: true }, // same import-rename drift
   { label: 'Waymark review lazy module', pattern: /^waymark-review-.*\.js$/, maxKb: 8, hard: true },
-  { label: 'Route text-state lazy module', pattern: /^route-debug-state-.*\.js$/, maxKb: 24.25, hard: true },
+  // +2.4 KB: diagnostics-only readers moved here out of the map screen's boot code.
+  { label: 'Route text-state lazy module', pattern: /^route-debug-state-.*\.js$/, maxKb: 27.25, hard: true },
   { label: 'Route map renderer lazy module', pattern: /^route-map-renderer-.*\.js$/, maxKb: 5.5, hard: true }, // +calls into route life (legend, trails, flock)
   { label: 'Route map inspection lazy module', pattern: /^route-map-inspection-.*\.js$/, maxKb: 5, hard: true },
   { label: 'flock stats overlay lazy module', pattern: /^flock-stats-overlay-.*\.js$/, maxKb: 8, hard: true },

@@ -31,7 +31,7 @@ export const KEYWORDS: Record<string, KeywordDef> = {
   'Open Sky': { c: '#ffe1a3', i: 5, gloss: 'vulnerable', def: 'An exposed state that increases incoming attack damage. It counts down after the enemy phase. Open Sky Guard prevents the exposure bonus for individual hits, not their base damage.' },
   'Open Sky Guard': { c: '#cfe3a3', i: 6, def: 'While exposed, each incoming hit consumes 1 Guard to prevent its Open Sky damage bonus. Base damage still applies. A multi-hit attack can consume several charges.' },
   Flow: { c: '#67d4e6', i: 7, def: 'Momentum built by playing cards. Full Flow creates Surge; taking unblocked damage resets Flow.' },
-  Surge: { c: '#8df4ff', i: 7, def: 'Full Flow. The flock gains +1 damage and +1 Cover until an unblocked hit breaks Flow.' },
+  Surge: { c: '#8df4ff', i: 7, def: 'Full Flow. The flock gains +2 damage and +2 Cover until an unblocked hit breaks Flow.' },
   Scatter: { c: '#ff7a6e', i: 7, def: 'Below 34% Cohesion, damage and Cover fall to 75% unless the flock has full Flow. Heal enough to Regroup.' },
   Hold: { c: '#9fd0e0', i: 7, def: 'The steady mid formation - neither broken nor surging.' },
   Wingbeat: { c: '#ffd97a', i: 8, gloss: 'energy', aliases: ['Wingbeats', 'Energy'], def: 'Your energy: the resource spent to play cards. Gain Wingbeat adds energy immediately, unless the effect explicitly says next turn. At the start of your turn, Wingbeats reset to 3 plus next-turn bonuses.' },
