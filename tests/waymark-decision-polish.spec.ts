@@ -3,7 +3,7 @@ import marks from '../data/game/alpha-route-marks.json' with { type: 'json' };
 import { waymarkBuildRead } from '../src/game/waymark-build-read';
 import { settleCanvas } from './helpers/settled-canvas';
 
-test('Waymark advice reads owned executable effects and distinguishes Basin stops', () => {
+test('Waymark advice reads owned executable effects and distinguishes Roost stops', () => {
   const cards = [{ text: 'Friendly prose.', upgraded: false, runtime: {
     effects: ['heal(2)'], moltEffects: [], upgrade: { effects: ['heal(4)', 'spendResonance(1)'] },
   } }];
@@ -12,7 +12,7 @@ test('Waymark advice reads owned executable effects and distinguishes Basin stop
   expect(advice('onResonanceSpent')).toContain('0 Resonance spenders');
   cards[0].upgraded = true;
   expect(advice('onResonanceSpent')).toContain('1 Resonance spender');
-  expect(advice('basinHeal')).toContain('Basin stops');
+  expect(advice('basinHeal')).toContain('Roost stops');
 });
 
 for (const remapped of [false, true]) test(`Waymark decisions are readable and inspection cannot claim, remapped=${remapped}`, async ({ page }, info) => {

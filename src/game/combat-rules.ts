@@ -1,6 +1,7 @@
 import type { EnemyMove } from './types';
 import { parseEffect } from './effects/effect-parser';
 import type { Flock, FlockState } from './shared/runtime-types';
+import { SURGE_STAT_BONUS } from './shared/encounter-scaling';
 
 const SCATTER_HP_RATIO = 0.34;
 
@@ -49,9 +50,6 @@ export function cardCoverOutcome(
   if (flock.frail > 0) cover = Math.max(0, Math.floor(cover * 0.75));
   return cover;
 }
-
-export const SURGE_STAT_BONUS = 1;
-
 
 export function intentCoverValue(intent: { effects: string[] }) {
   for (const effect of intent.effects) {

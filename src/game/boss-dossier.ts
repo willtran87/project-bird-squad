@@ -555,9 +555,9 @@ export function renderOutcomeFlightSummary(
     wordWrap: { width: 232, useAdvancedWrap: true },
   }).setOrigin(0.5).setResolution(2).setName('run-outcome-flight-seed');
   root.add(fitTextExcerpt(seedLabel, `FLIGHT ${options.seed}`, 2));
-  const labelY = 514;
+  const labelY = 509;
   let pendingCopy: ReturnType<typeof startOwnedCopy> | undefined;
-  const hit = quietButton(scene, { x: options.x, y: labelY, width: 244, label: 'COPY SEEDED FLIGHT',
+  const hit = quietButton(scene, { x: options.x, y: labelY, width: 212, label: 'Copy Flight Link',
     name: 'run-outcome-flight-link-hit', kind: 'secondary', focused: options.focused, onActivate: () => {
       if (pendingCopy) return;
       hit.setData({statusLabel: 'Copying…', status: 'loading'});
@@ -566,14 +566,14 @@ export function renderOutcomeFlightSummary(
         write: () => copySharedRouteLink(options.seed, options.runMode),
         complete: copied => {
           pendingCopy = undefined;
-          if (copied) hit.setData({fullLabel: 'LINK COPIED', status: 'idle'});
+          if (copied) hit.setData({fullLabel: 'Link Copied', status: 'idle'});
           else hit.setData({statusLabel: 'Copy failed · Retry', status: 'error'});
         },
         canceled: () => { pendingCopy = undefined; },
       });
     } }).setData('label', 'Copy route link');
   hit.once('destroy', () => pendingCopy?.cancel());
-  if (options.focused) root.add(scene.add.rectangle(options.x, labelY, 254, 64, 0x06151b, 0.03)
+  if (options.focused) root.add(scene.add.rectangle(options.x, labelY, 222, 64, 0x06151b, 0.03)
     .setStrokeStyle(3, 0x8df4ff, 0.98).setName('run-outcome-input-focus-ring')
     .setData('label', 'Copy seeded flight'));
   root.add([hit, hit.getData('labelObject').setName('run-outcome-flight-link-label')]);
@@ -653,13 +653,15 @@ export function renderOutcomeStats(
     mutedColor: string;
   }
 ) {
-  const startY = options.hasUnlocks ? 312 : 266;
-  const gap = 36;
+  // A defeat with unlocks also carries the Flight Review below: keep all three rows clear of it.
+  const crowded = options.hasUnlocks && !options.win;
+  const startY = crowded ? 304 : options.hasUnlocks ? 312 : 266;
+  const gap = crowded ? 32 : 36;
   const fontSize = '21px';
   const centerX = (options.labelX + options.valueX) / 2;
   stats.forEach((row, index) => {
     const y = startY + index * gap;
-    root.add(scene.add.rectangle(centerX, y + 17, 418, 1, 0xffffff, 0.08));
+    root.add(scene.add.rectangle(centerX, y + gap / 2 - 1, 418, 1, 0xffffff, 0.08));
     root.add(scene.add.text(options.labelX, y, row[0], {
       fontFamily: options.fontFamily, fontSize, color: options.mutedColor
     }).setOrigin(0, 0.5).setResolution(2).setName('run-outcome-stat-label'));

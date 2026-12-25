@@ -61,7 +61,7 @@ type MotionPreference = 'full' | 'system' | 'reduced';
 type CombatPace = 'cinematic' | 'standard' | 'snappy';
 type AnimationPace = 'relaxed' | 'standard' | 'fast';
 type TextPace = 'relaxed' | 'standard' | 'fast';
-type SettingsRowKind = 'toggle' | 'slider' | 'motion' | 'contrast' | 'graphics' | 'pace' | 'animationPace' | 'textPace' | 'controls' | 'screenReader' | 'colorCues' | 'screenShake' | 'flashEffects' | 'fastMode' | 'rumble';
+type SettingsRowKind = 'coldOpen' | 'toggle' | 'slider' | 'motion' | 'contrast' | 'graphics' | 'pace' | 'animationPace' | 'textPace' | 'controls' | 'screenReader' | 'colorCues' | 'screenShake' | 'flashEffects' | 'fastMode' | 'rumble';
 type FieldFrame = {
   cx: number;
   cy: number;
@@ -97,6 +97,8 @@ export interface SettingsOverlayOptions {
   onSetRumblePreference?: (value: 'on' | 'off') => void;
   onSetScreenReaderPreference: (value: ScreenReaderPreference) => void;
   onToggleFullscreen: () => void;
+  /** Title only. Resolves false when the film could not be opened. */
+  onReplayColdOpen?: () => Promise<boolean>;
 }
 
 export interface HowToPlayOverlayOptions {
@@ -407,9 +409,11 @@ function addSystemSettingsMotionSwitchFrame(
   width: number,
   height: number,
   options: FrameOptions,
-  dependencies: SystemOverlayDependencies,
+  _dependencies: SystemOverlayDependencies,
 ) {
-  return addUi(addTo, scene.add.rectangle(cx, cy, width, height, 0x152b39, 0)
+  return addUi(addTo, scene.add.rectangle(cx, cy, width, height, 0x112433, 0.62)
+    .setRounded(7)
+    .setStrokeStyle(1, options.tint ?? 0x5c7f92, 0.42)
     .setName('system-settings-value-surface'));
 }
 
@@ -423,7 +427,7 @@ function addHowToPlayGuideFrame(
   if (!scene.textures.exists(key)) return undefined;
   setTextureFilter(scene.textures.get(key), Phaser.Textures.FilterMode.LINEAR);
   const reduced = dependencies.prefersReducedMotion();
-  const alpha = reduced ? 0.14 : 0.2;
+  const alpha = reduced ? 0.24 : 0.32;
   const y = frame.cy + 16;
   const width = Math.min(frame.w + 112, 860);
   const height = Math.min(frame.h - 42, 456);
@@ -562,14 +566,14 @@ function renderSettingsVolumeSlider(
   const trackWidth = width - 78;
   const trackX = cx - trackWidth / 2 - 6;
   const fillWidth = Math.max(8, trackWidth * normalized);
-  const track = addUi(addTo, scene.add.rectangle(cx - 6, cy, trackWidth, 9, 0x243f4b, frame ? 0.28 : 0.72)
-    .setStrokeStyle(1, 0x243f4b, 0.64));
-  const fill = addUi(addTo, scene.add.rectangle(trackX + fillWidth / 2, cy, fillWidth, 7, accent, 0.82)
-    .setBlendMode(Phaser.BlendModes.NORMAL));
+  const track = addUi(addTo, scene.add.rectangle(cx - 6, cy, trackWidth, 10, 0x0c1b26, frame ? 0.56 : 0.88)
+    .setRounded(5).setStrokeStyle(1, 0x456678, 0.72));
+  const fill = addUi(addTo, scene.add.rectangle(trackX + fillWidth / 2, cy, fillWidth, 8, accent, 0.92)
+    .setRounded(4).setBlendMode(Phaser.BlendModes.NORMAL));
   const knobX = trackX + trackWidth * normalized;
-  const knob = addUi(addTo, scene.add.circle(knobX, cy, 9, 0x86b1be, 0.96)
-    .setStrokeStyle(2, accent, 0.96));
-  const glint = addUi(addTo, scene.add.circle(knobX, cy, 4, 0x0b1723, 0.86));
+  const knob = addUi(addTo, scene.add.circle(knobX, cy, 10, 0x0f2433, 0.98)
+    .setStrokeStyle(2.2, 0xffe29a, 0.98));
+  const glint = addUi(addTo, scene.add.circle(knobX, cy, 4.2, accent, 0.95));
   let lastStepped = Math.round(normalized * 20) / 20;
   const applyPointer = (pointer: Phaser.Input.Pointer, force = false) => {
     // The phone-landscape lens zooms the camera; read the slider in world space there.
@@ -842,7 +846,7 @@ export function renderSettingsMenuOverlay(
     fontFamily: UI_FONT, fontSize: UI_TYPE.secondary, color: UI_SOFT,
   }).setName('system-settings-apply-hint'));
 
-  addUi(addTo, scene.add.rectangle(640, 180, 944, 1, 0x334954));
+  addUi(addTo, scene.add.rectangle(673, 180, 1010, 1, 0x334954));
   const audioSnapshot = dependencies.audio.snapshot();
   const motion = dependencies.motionState();
   const contrast = dependencies.visualContrastState();
@@ -878,7 +882,8 @@ export function renderSettingsMenuOverlay(
   ];
   const storageKeys = ['audioMuted', 'musicVolume', 'sfxVolume', 'voiceVolume', 'ambienceVolume',
     'controlBindings', 'motionPreference', 'visualContrast', 'graphicsQuality', 'combatPace',
-    'animationPace', 'textPace', 'screenReader', 'colorCues', 'screenShake', 'flashEffects', 'fastMode', 'rumble'];
+    'animationPace', 'textPace', 'screenReader', 'colorCues', 'screenShake', 'flashEffects', 'fastMode', 'rumble', 'coldOpen'];
+  if (options.onReplayColdOpen) rows.push(['Opening Film', 'Replay', 'coldOpen']);
   const refreshSaveHint = () => {
     const failed = storageKeys.some(key => storageWriteFailed(`birdsquad.${key}`));
     applyHint.setText(failed ? 'Some settings are session-only. Change them again to retry saving.' : 'Changes apply immediately.')
@@ -903,10 +908,18 @@ export function renderSettingsMenuOverlay(
   let audioValueText: Phaser.GameObjects.Text | undefined;
   let audioToggleFrame: Phaser.GameObjects.Rectangle | undefined;
   let openControlsPanel = (_playSound = true) => {};
+  let coldOpenValueText: Phaser.GameObjects.Text | undefined;
+  const replayColdOpen = () => {
+    if (coldOpenValueText?.text === 'Opening…') return;
+    coldOpenValueText?.setText('Opening…');
+    void options.onReplayColdOpen?.().then((opened) => {
+      if (!opened && coldOpenValueText?.active) coldOpenValueText.setText('Unavailable');
+    });
+  };
   const controlsRowIndex = rows.findIndex(([, , kind]) => kind === 'controls');
   const sections = [
     { label: 'Audio', rows: [0, 1, 2, 3, 4] },
-    { label: 'Presentation', rows: [8, 9, 10, 11, 16] },
+    { label: 'Presentation', rows: [8, 9, 10, 11, 16, ...(options.onReplayColdOpen ? [18] : [])] },
     { label: 'Accessibility', rows: [6, 7, 12, 13, 14, 15] },
     { label: 'Controls', rows: [5, 17] },
   ];
@@ -930,6 +943,7 @@ export function renderSettingsMenuOverlay(
     flashEffects.reducedByMotion ? 'Reduced Motion limits flashes. Your chosen preference resumes with Full Motion.' : 'Reduce bright impact flashes without hiding the action result.',
     'Speeds enemy turns, card motion and set pieces. Rules and results stay the same. Hold Hustle for a one-off boost.',
     rumble.blockedByScreenShake ? 'Screen Shake is off, so controller and touch vibration stay off too.' : 'Controller and touch vibration on heavy hits, Surge and finishing blows.',
+    'Watch the opening film again. Skip it at any time.',
   ];
   const rowObjects: Phaser.GameObjects.GameObject[][] = rows.map(() => []);
   const sectionButtons: Phaser.GameObjects.Rectangle[] = [];
@@ -1105,6 +1119,7 @@ export function renderSettingsMenuOverlay(
     else if (focusIndex === 3) setVoiceVolume(voiceVolume + 0.05);
     else if (focusIndex === 4) setAmbienceVolume(ambienceVolume + 0.05);
     else if (kind === 'controls') openControlsPanel();
+    else if (kind === 'coldOpen') replayColdOpen();
     else if (kind === 'motion') setMotion(adjacentValue(['system', 'full', 'reduced'] as const, motionPreference, 1));
     else if (kind === 'contrast') setContrast(adjacentValue(['standard', 'high'] as const, contrastPreference, 1));
     else if (kind === 'graphics') setGraphics(adjacentValue(['auto', 'full', 'lean'] as const, graphicsPreference, 1));
@@ -1139,6 +1154,7 @@ export function renderSettingsMenuOverlay(
       setFocus(index);
       if (index === 0) toggleAudio();
       else if (kind === 'controls') openControlsPanel();
+      else if (kind === 'coldOpen') { dependencies.playUiSound('confirm'); replayColdOpen(); }
       else if (kind === 'motion') setMotion(adjacentValue(['system', 'full', 'reduced'] as const, motionPreference, 1));
       else if (kind === 'contrast') setContrast(adjacentValue(['standard', 'high'] as const, contrastPreference, 1));
       else if (kind === 'graphics') setGraphics(adjacentValue(['auto', 'full', 'lean'] as const, graphicsPreference, 1));
@@ -1281,6 +1297,7 @@ export function renderSettingsMenuOverlay(
         audioToggleFrame = toggleFrame;
       }
       if (kind === 'controls') controlsValueText = valueText;
+      if (kind === 'coldOpen') coldOpenValueText = valueText;
     }
     if (kind !== 'slider' && label !== 'Audio') addUi(addTo, scene.add.text(right - 28, y, '›', {
       fontFamily: UI_FONT, fontSize: '20px', color: UI_CYAN,
@@ -1315,9 +1332,9 @@ export function renderSettingsMenuOverlay(
       fontFamily: UI_FONT, fontSize: UI_TYPE.primary, fontStyle: UI_BOLD, color: UI_GOLD,
     }).setOrigin(0, 0.5));
   });
-  sectionDescription = addUi(addTo, scene.add.text(frame.left + 88, frame.top + 454, '', {
+  sectionDescription = addUi(addTo, scene.add.text(frame.left + 108, frame.top + 454, '', {
     fontFamily: UI_FONT, fontSize: UI_TYPE.secondary, color: UI_SOFT,
-    wordWrap: { width: 350 },
+    wordWrap: { width: 340 },
   }).setName('system-settings-section-description'));
   addUi(addTo, scene.add.text(frame.cx, frame.bottom - 26, '↑ / ↓ / Tab: move  ·  ← / →: adjust  ·  PgUp / PgDn or LB / RB: section', {
     fontFamily: UI_FONT, fontSize: UI_TYPE.secondary, color: UI_CYAN,
@@ -1680,7 +1697,7 @@ export function renderHowToPlayOverlay(
     fontFamily: TOKEN_DISPLAY_FONT, fontSize: '40px', color: UI_FIELD.text,
   }).setResolution(2));
   const termsPage = options.page === 'terms';
-  addUi(addTo, scene.add.text(170, 158, termsPage
+  addUi(addTo, scene.add.text(168, 158, termsPage
     ? 'Key terms, basics first. Each themed name has a plain gloss.'
     : 'Build a flock. Find your rhythm. Make every choice count.', {
     fontFamily: UI_FONT, fontSize: UI_TYPE.primary, color: UI_SOFT, wordWrap: { width: 940 },
@@ -1744,7 +1761,7 @@ function renderHowToPlayTerms(scene: Phaser.Scene, addTo: UiAdd, frame: FieldFra
   HOW_TO_PLAY_TERMS.forEach((term, index) => {
     const column = index % 3;
     const row = Math.floor(index / 3);
-    const left = frame.left + 102 + column * 340;
+    const left = frame.left + 108 + column * 340;
     const top = frame.top + 172 + row * 86;
     const key = iconKey(term.icon);
     let textLeft = left;
@@ -1776,7 +1793,7 @@ function renderHowToPlayTips(scene: Phaser.Scene, addTo: UiAdd, frame: FieldFram
   tips.forEach(([label, value], index) => {
     const y = frame.bottom - 124 + index * 30;
     const textAccent = index % 2 === 0 ? UI_CYAN : UI_GOLD;
-    addUi(addTo, scene.add.text(frame.cx - 458, y, label.toUpperCase(), {
+    addUi(addTo, scene.add.text(frame.left + 108, y, label, {
       fontFamily: UI_FONT,
       fontSize: UI_TYPE.secondary,
       fontStyle: UI_BOLD,
@@ -1784,7 +1801,7 @@ function renderHowToPlayTips(scene: Phaser.Scene, addTo: UiAdd, frame: FieldFram
       fixedWidth: 118,
       maxLines: 1,
     }).setOrigin(0, 0.5).setResolution(2).setName('how-to-play-tip-label'));
-    addUi(addTo, scene.add.text(frame.cx - 314, y, value, {
+    addUi(addTo, scene.add.text(frame.left + 234, y, value, {
       fontFamily: UI_FONT,
       fontSize: UI_TYPE.secondary,
       color: UI_FIELD.text,
@@ -1836,9 +1853,9 @@ function renderHowToPlayLoop(scene: Phaser.Scene, addTo: UiAdd, frame: FieldFram
   cards.forEach((card, index) => {
     const column = index % 3;
     const row = Math.floor(index / 3);
-    const x = frame.left + 250 + column * 340;
+    const x = frame.left + 256 + column * 340;
     const y = frame.top + 254 + row * 164;
-    addUi(addTo, scene.add.rectangle(x, y - 66, 272, 1, 0x334954).setName('how-to-play-topic-rule'));
+    addUi(addTo, scene.add.rectangle(x, y - 62, 296, 1, 0x334954).setName('how-to-play-topic-rule'));
     addUi(addTo, scene.add.text(x - 148, y - 48, card.title, {
       fontFamily: UI_FONT,
       fontSize: UI_TYPE.primary,

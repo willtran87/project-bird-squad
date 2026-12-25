@@ -71,6 +71,13 @@ function build(scene: RouteRead, index: number) {
   const line = districtArrivalLine(scene.runState?.seed ?? 'alpha', scene.runState?.leaderId, index);
   const thread = text(THREAD_Y, line, UI_FONT, 22, '#cfdbe2', 'italic').setOrigin(0.5, 0)
     .setWordWrapWidth(940, true).setLineSpacing(4).setName('district-arrival-card-thread');
+  // A line that wraps is split into even rows, never leaving one word on its own.
+  const rows = thread.getWrappedText().length;
+  for (let wrap = 900; rows > 1 && wrap > 940 / rows; wrap -= 40) {
+    if (thread.setWordWrapWidth(wrap, true).getWrappedText().length === rows) continue;
+    thread.setWordWrapWidth(wrap + 40, true);
+    break;
+  }
   const rule = scene.add.rectangle(width / 2, 420, 360, 2, accent, 0.9);
   const bars = [scene.add.rectangle(width / 2, 42, width, 84, 0x020409, 0.94), scene.add.rectangle(width / 2, height - 42, width, 84, 0x020409, 0.94)];
   card.add([

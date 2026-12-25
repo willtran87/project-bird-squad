@@ -3,6 +3,7 @@ import { bindChoiceHint } from '../choice-input-hints';
 import { controlBindingLabel } from '../input-bindings';
 import { fitTextExcerpt } from '../text-excerpt';
 import { quietButton } from '../quiet-ui';
+import { UI_DISPLAY_FONT } from '../ui-tokens';
 
 export interface ReturnChoiceState {
   source: string;
@@ -81,8 +82,8 @@ export function renderReturnChoiceOverlay(options: {
   target.add(scene.add.rectangle(panelX, panelY, panelWidth, panelHeight, 0x07101c, 0.99)
     .setStrokeStyle(1, gold, 0.65)
     .setName('combat-return-choice-panel'));
-  target.add(label(panelX, panelTop + 34, 'Return a card', 26, '#fff0b8', 'title').setFontStyle(boldFontStyle));
-  target.add(label(panelX, panelTop + 70, `Choose one from discard${choice.drawAfter > 0 ? `, then draw ${choice.drawAfter}` : ''}. This choice is required.`, 17, '#cfe7ee', 'source'));
+  target.add(label(panelX, panelTop + 34, 'Return a card', 30, '#ffe1a3', 'title').setFontFamily(UI_DISPLAY_FONT));
+  target.add(label(panelX, panelTop + 74, `Choose one from discard${choice.drawAfter > 0 ? `, then draw ${choice.drawAfter}` : ''}. This choice is required.`, 19, '#cfe7ee', 'source'));
 
   visibleIds.forEach((instanceId, visibleIndex) => {
     const absoluteIndex = start + visibleIndex;

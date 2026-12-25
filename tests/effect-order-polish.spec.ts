@@ -62,7 +62,7 @@ test('effect reader forecasts written-order gates without choosing or mutating c
   expect(results.statuses).toEqual(['resolves', 'resolves', 'not-met']);
   expect(results.energy).toBe(2); expect(results.unchanged).toBe(true);
   expect(results.sequence).toContain('2. RESOLVES'); expect(results.sequence).toContain('3. NOT MET');
-  expect(results.sequence).toContain('If full Cohesion: Draw 1.');
+  expect(results.sequence).toContain('If the flock has full Cohesion: Draw 1.');
   expect(results.sequence).not.toContain('fullCohesion');
   expect(results.choice).toEqual({ statuses: ['resolves', 'choose', 'after-choice'], damage: 0, required: true });
   expect(results.choiceSummary).toContain('later effects depend on your choice');

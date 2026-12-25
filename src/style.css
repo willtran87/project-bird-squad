@@ -98,6 +98,9 @@ html[data-layout="compact"] #game-container {
   margin: 0 auto;
 }
 
+/* The rail carries these two; floating, they would cover the first card. */
+html[data-layout="compact"] :is(#flyway-launch, #identity-call) { display: none; }
+
 .compact-rail {
   position: fixed;
   top: 0;

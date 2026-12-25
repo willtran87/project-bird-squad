@@ -178,20 +178,8 @@ export function birdTexture(scene: Phaser.Scene) {
     const ctx = canvas?.getContext();
     if (canvas && ctx) {
       ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.moveTo(20, 10);
-      ctx.quadraticCurveTo(22, 11, 22.2, 13);
-      ctx.quadraticCurveTo(30, 2.5, 39.2, 9.5);
-      ctx.quadraticCurveTo(30.5, 6.8, 22, 15.6);
-      ctx.lineTo(22.4, 19.4);
-      ctx.lineTo(20, 17.6);
-      ctx.lineTo(17.6, 19.4);
-      ctx.lineTo(18, 15.6);
-      ctx.quadraticCurveTo(9.5, 6.8, 0.8, 9.5);
-      ctx.quadraticCurveTo(10, 2.5, 17.8, 13);
-      ctx.quadraticCurveTo(18, 11, 20, 10);
-      ctx.closePath();
-      ctx.fill();
+      ctx.fill(new Path2D('M20 10Q22 11 22.2 13Q30 2.5 39.2 9.5Q30.5 6.8 22 15.6L22.4 19.4L20 17.6L17.6 19.4L18 15.6'
+        + 'Q9.5 6.8 .8 9.5Q10 2.5 17.8 13Q18 11 20 10Z'));
       canvas.refresh();
     }
   }

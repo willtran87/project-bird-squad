@@ -158,7 +158,7 @@ test('route and combat idle frames do no per-frame text re-measurement and repor
     const s = JSON.parse((window as any).render_game_to_text?.() ?? '{}');
     const b = (window as any).__birdSquadGame.scene.getScene('BattleScene');
     return s.scene === 'BattleScene' && s.assetReadiness?.fullArt && !s.combatIntro?.active && !s.combatAnimationPending
-      && b.battleActors && b.battleHandRendererModule && b.handCardRects.size === b.hand.length && !b.battleRenderQueued;
+      && b.battleActors && b.battleHandRendererModule && b.handCardRects.size === Math.min(5, b.hand.length) && !b.battleRenderQueued;
   }, undefined, { timeout: 60_000 });
   // Let the opening deal land so the sample is an idle player turn.
   await page.evaluate(() => (window as any).advanceTime(900));

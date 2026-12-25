@@ -57,23 +57,47 @@ export function renderOutcomeScene(raw: BattleScene) {
     scene.root.add(scene.add.rectangle(cx, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x020409, 0.82));
     const reportFrameLoaded = false;
     const surface = scene.add.rectangle(cx, panelY, panelW, panelH, 0x0d1420, 0.98)
-      .setStrokeStyle(1.4, accent, 0.44).setName('run-outcome-surface');
+      .setRounded(10).setStrokeStyle(1.6, accent, 0.56).setName('run-outcome-surface');
     scene.root.add(surface);
     const trim = scene.add.graphics().setName('run-outcome-corner-trim');
     if ('fillGradientStyle' in trim) {
-      trim.fillGradientStyle(win ? 0x22384e : 0x281822, win ? 0x22384e : 0x281822, 0x0d1420, 0x0d1420, 0.42, 0.42, 0, 0)
-        .fillRect(panelLeft + 1, panelTop + 1, panelW - 2, 130);
+      trim.fillGradientStyle(win ? 0x22384e : 0x281822, win ? 0x22384e : 0x281822, 0x0d1420, 0x0d1420, 0.46, 0.46, 0, 0)
+        .fillRect(panelLeft + 2, panelTop + 2, panelW - 4, 136);
     }
-    trim.lineStyle(1.5, accent, 0.72);
-    for (const [bx, by, sx, sy] of [[panelLeft + 10, panelTop + 10, 1, 1], [panelLeft + panelW - 10, panelTop + 10, -1, 1],
-      [panelLeft + 10, panelTop + panelH - 10, 1, -1], [panelLeft + panelW - 10, panelTop + panelH - 10, -1, -1]] as const) {
-      trim.lineBetween(bx, by, bx + sx * 16, by).lineBetween(bx, by, bx, by + sy * 16);
+    trim.lineStyle(1, 0xffe6a8, 0.16).strokeRoundedRect(panelLeft + 6, panelTop + 6, panelW - 12, panelH - 12, 8);
+    trim.lineStyle(1.6, accent, 0.82);
+    for (const [bx, by, sx, sy] of [[panelLeft + 12, panelTop + 12, 1, 1], [panelLeft + panelW - 12, panelTop + 12, -1, 1],
+      [panelLeft + 12, panelTop + panelH - 12, 1, -1], [panelLeft + panelW - 12, panelTop + panelH - 12, -1, -1]] as const) {
+      trim.lineBetween(bx, by, bx + sx * 20, by).lineBetween(bx, by, bx, by + sy * 20);
+    }
+    // District journey constellation along the header rail
+    const dTotal = runMapIndices(scene.runMode).length;
+    const dReached = win ? dTotal : runDistrictOrdinal(scene.runMode, activeMapIndex);
+    const railY = panelTop + 26, span = (dTotal - 1) * 52, startX = cx - span / 2;
+    trim.lineStyle(1.5, accent, 0.52).lineBetween(panelLeft + 42, railY, startX - 18, railY)
+      .lineBetween(startX + span + 18, railY, panelLeft + panelW - 42, railY);
+    for (let d = 0; d < dTotal; d += 1) {
+      const dx = startX + d * 52;
+      if (d < dTotal - 1) {
+        const segLit = win || d + 1 < dReached;
+        trim.lineStyle(2, segLit ? 0xffe29a : 0x4b6274, segLit ? 0.88 : 0.45).lineBetween(dx + 9, railY, dx + 43, railY);
+      }
+      const cleared = win || d + 1 < dReached;
+      const fallen = !win && d + 1 === dReached;
+      const nCol = cleared ? 0xffe29a : fallen ? 0xff7a6e : 0x4b6274;
+      trim.fillStyle(0x09121c, 0.96).fillCircle(dx, railY, 7.5);
+      trim.lineStyle(1.6, nCol, cleared || fallen ? 0.95 : 0.45).strokeCircle(dx, railY, 7.5);
+      if (cleared) {
+        trim.fillStyle(0xffe29a, 0.95).fillPoints([
+          new Phaser.Math.Vector2(dx, railY - 4.2), new Phaser.Math.Vector2(dx + 4.2, railY),
+          new Phaser.Math.Vector2(dx, railY + 4.2), new Phaser.Math.Vector2(dx - 4.2, railY),
+        ], true);
+      } else if (fallen) {
+        trim.lineStyle(1.8, 0xff9d8f, 0.95).lineBetween(dx - 3.2, railY - 3.2, dx + 3.2, railY + 3.2)
+          .lineBetween(dx + 3.2, railY - 3.2, dx - 3.2, railY + 3.2);
+      }
     }
     scene.root.add(trim);
-    scene.root.add([
-      scene.add.rectangle(cx, panelTop + 24, panelW - 64, 2, accent, 0.65),
-      scene.add.rectangle(cx, panelTop + 24, 9, 9, accent, 0.92).setRotation(Math.PI / 4),
-    ]);
     const unlockHighlights = scene.outcomeUnlockHighlights();
     const hasUnlocks = unlockHighlights.length > 0;
     scene.root.add(scene.add.text(cx, 170, memoryStorageSessionActive() ? 'Practice Complete' : win ? 'Run Complete' : 'Flock Scattered', {
@@ -138,6 +162,7 @@ export function renderOutcomeScene(raw: BattleScene) {
       boldStyle: UI_BOLD,
       mutedColor: UI_MUTED
     });
+    scene.events.emit('outcome-rendered', cx, hasUnlocks, win, summary?.routeMarks);
 
 
     if (hasUnlocks) scene.bossDossierModule?.renderOutcomeUnlockStrip(
@@ -145,7 +170,7 @@ export function renderOutcomeScene(raw: BattleScene) {
       scene.root,
       unlockHighlights,
       panelLeft + 286,
-      270,
+      win ? 270 : 262,
       438,
       win,
       {
@@ -164,8 +189,8 @@ export function renderOutcomeScene(raw: BattleScene) {
     const outcomeActions = scene.outcomeActions();
     const outcomeIndex = scene.normalizeCombatChoiceIndex();
     const compactCommands = outcomeActions.length > 2;
-    const commandSpacing = outcomeActions.length > 4 ? 184 : outcomeActions.length > 3 ? 214 : compactCommands ? 232 : 280;
-    const commandWidth = outcomeActions.length > 4 ? 174 : outcomeActions.length > 3 ? 190 : compactCommands ? 210 : 256;
+    const commandSpacing = outcomeActions.length > 4 ? 147 : outcomeActions.length > 3 ? 183 : compactCommands ? 232 : 280;
+    const commandWidth = outcomeActions.length > 4 ? 138 : outcomeActions.length > 3 ? 172 : compactCommands ? 210 : 256;
     outcomeActions.forEach((action, index) => {
       const x = cx + (index - (outcomeActions.length - 1) / 2) * commandSpacing;
       const style = action.id === 'replay'

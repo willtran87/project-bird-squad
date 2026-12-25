@@ -60,8 +60,12 @@ test('battle stage adds lighting and weather on its own layer without touching p
   expect(state.lights).toBeGreaterThanOrEqual(8);
   expect(state.emitters).toBeGreaterThanOrEqual(2);
   expect(state.animated).toBeGreaterThan(0);
-  // Automated browsers render on the CPU: shader passes must stay off there.
-  expect(state.backdropFiltered).toBe(false);
+  // Shader passes must stay off where the CPU draws them, as in CI.
+  const software = await page.evaluate(() => {
+    const gl = (window as any).__birdSquadGame.renderer.gl, info = gl.getExtension('WEBGL_debug_renderer_info');
+    return /swiftshader|llvmpipe|software|basic render/i.test(String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)));
+  });
+  expect(state.backdropFiltered).toBe(!software);
   expect(errors).toEqual([]);
 });
 

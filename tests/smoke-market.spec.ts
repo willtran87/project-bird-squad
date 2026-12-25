@@ -1397,9 +1397,11 @@ test('late markets sell premium boss-prep and route-scout services', async ({ pa
       if (ready) break;
       await wait(50);
     }
+    // The run HUD above the shelves labels its Scrap total with the same gear.
+    const HUD_BOTTOM = 80;
     const textureState = Object.fromEntries(serviceKeys.map((key) => [key, {
       loaded: scene.textures.exists(key),
-      rendered: scene.children.list.some((child: any) => child.texture?.key === key)
+      rendered: scene.children.list.some((child: any) => child.texture?.key === key && child.y > HUD_BOTTOM)
     }]));
     const shelfAssetKeys = scene.marketShelfArtAssets().map((asset: any) => asset?.key).filter(Boolean);
     if (bossIndex >= 0) scene.buyMarketUtility(bossIndex);

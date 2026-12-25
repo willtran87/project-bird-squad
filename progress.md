@@ -1,5 +1,56 @@
 Original prompt: make it happen, can you wire the found artifacts in an appropriate spot that I can view during the run, along with a tooltip to tell me what they do
 
+## 2026-12-24 — Cold open, combat retune and rebuilt music (in review; not published)
+- Branch `feat/game-wide-visual-polish`, pull request 39 into `main`.
+- Waymarks can turn gold, form family sets and pay salvage; Supplies can be
+  tempered. Rules: `docs/game/run-design-spec.md`.
+- New 17-shot opening film, "Nobody answers". Its pictures were first cut from
+  existing paintings, then replaced by animated pixel art drawn from code in a
+  worker (about 100 KB of code instead of 1.85 MB of pictures). It plays on every
+  load, without captions or a stop for input; Skip leaves it and Replay Opening
+  on the title plays it again. Lamps and calls glow without hard edges, every
+  call starts at a beak, and the score builds towards the first call. A two-shot
+  fight comes before the dawn: the Crow's flock strikes the sparrow, each Leader
+  answers with a blow in their colour, and the Crow meets the sparrow. Then the
+  light fades, the five land on one ledge, the sun comes up, and they leave from it.
+  Structure: `docs/project/runtime-architecture.md`.
+- Enemy scaling moved to one shared module and retuned by district; measured
+  results: `docs/game/balance-scaling-plan.md`. Combat choreography added and
+  `battle-scene.ts` split into modules.
+- Music rebuilt with procedural instruments, with loudness evened out between
+  districts.
+- Light Travel now works with five cards in hand (was four), so Leaders who draw
+  six can use it.
+- Supplies and Waymarks name map stops as the map does ("If you visited a Roost",
+  not "If visited basin"). Event choices, reward advice and arrival lines no
+  longer end in cut-off words or leave one word on its own line.
+- Card, Supply and Waymark rules read as sentences everywhere ("First use this
+  fight: Draw 1", "If your flock has 2+ Basins cards"). The wording has one
+  source, `src/game/shared/effect-text.ts`, and a test reads every condition in
+  the data.
+- On phones, Call, Flyway and Flight Stories sit in the side strip instead of
+  over the first card and the logo, together with the hand's page buttons. The
+  hand's pager says how many cards are left ("1 more →").
+- GitHub's Linux browsers render text up to 1px taller per line, which hid card
+  rules and crowded Run HUD labels. Those layouts now use fixed line heights.
+- Waymark set bonuses now do what their tooltips say (they were mostly shown but
+  not applied), and card previews include them. Tempo 4 draws a card, as written,
+  instead of its hidden extra Wingbeat. Battle-reward salvage pays by rarity.
+  Rules: `src/game/waymark-sets.ts`. Measured effect:
+  `docs/game/balance-scaling-plan.md`. Boss Prep has only two Waymarks, so its
+  unreachable 4 bonus was removed.
+- Retrying a lost turn in practice no longer repeats start-of-fight Waymarks.
+- With a controller or keyboard, a finished flight now opens on Replay. The focus
+  used to stay on the last card's hand position, so confirming could trigger
+  Practice, Main Menu or Copy instead.
+- CI jobs are split by measured test time (`tools/ci-tests.mjs`), the gate no
+  longer repeats tests on `full-ci` runs, and the Pages build check runs beside
+  the tests instead of after them.
+- Firefox hung on GitHub because it has no WebGL there. The canvas renderer throws
+  on a negative arc radius, which ends the game loop; the Cover dome drew one if
+  the clock paused as it opened. `tests/canvas-renderer.spec.ts` covers a fight
+  without WebGL, and `settleCanvas` reports why a canvas stalls.
+
 ## 2026-11-17 — Visual spectacle and modern polish (in progress; not published)
 - Accepted three lists ("visually stunning", "impact and coherence", "modern and
   polished"). Built on `codex/visual-spectacle` (PR #26) and

@@ -46,9 +46,9 @@ export const ROUTE_CONFIRM_ICON_SIZE = 36;
 
 export const ROUTE_CONFIRM_HIT_SIZE = 82;
 
-export const ROUTE_CONFIRM_LABEL_OFFSET_X = -86;
+export const ROUTE_CONFIRM_LABEL_OFFSET_X = -104;
 
-export const ROUTE_CONFIRM_LABEL_WIDTH = 128;
+export const ROUTE_CONFIRM_LABEL_WIDTH = 164;
 
 export const ROUTE_COMMIT_STREAK_TEXTURE = 'route-commit-streak';
 

@@ -47,7 +47,10 @@ export function decisionBrief(card: Bird, deck: Bird[]) {
     : /gainCover/.test(effects) && !/damage\(/.test(effects) ? 'No direct damage.'
     : !/gainCover|heal|gainOpenSkyGuard/.test(effects) ? 'No direct protection.'
     : 'Both cards must be drawn.';
-  const finish = (pairing: string, reason: string) => ({ primary, pairing, tradeoff,
+  // A reward face has room for about 28 letters; the full line is in the details.
+  const short = (pairing: string) => pairing.length > 28
+    ? pairing.replace(/^(\w+) (.+): .+$/, (_, when: string, partner: string) => `Combo ${when.toLowerCase()} ${partner}`) : pairing;
+  const finish = (pairing: string, reason: string) => ({ primary, pairing: short(pairing), tradeoff,
     details: [primary, pairing, reason, tradeoff,
       'Potential, not a promised draw. Uses normal rules, base costs and a three-Wingbeat turn; temporary discounts and conditional refunds are excluded. Molt replaces these rules.'].join('\n\n') });
   // A producer must leave enough Resonance for the consumer's actual threshold.
@@ -72,5 +75,5 @@ export function decisionBrief(card: Bird, deck: Bird[]) {
     if (partner) return finish(`${before ? 'After' : 'Before'} ${partner.name}: ${combo.name}`,
       `${combo.rule} Play consecutively while this combination is unused this turn. Roost resets the sequence. Both base costs fit, including only guaranteed Wingbeat refunds.`);
   }
-  return finish('No verified owned pairing.', 'No supported pairing fits the checked normal-form budget. This is not a verdict on the card; inspect its complete rules and other resource sources.');
+  return finish('No combo in your deck yet.', 'None of your cards sets this one up within a three-Wingbeat turn. That is not a verdict on the card; read its full rules before you decide.');
 }

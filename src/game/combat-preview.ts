@@ -45,6 +45,7 @@ export interface CombatPreviewConfig<CardT extends CardEffectCard, EnemyT extend
   moltPower: number;
   moltEntryEnergy?: number;
   moltEntryEffects?: string[];
+  onMoltEntry?: (context: CardEffectContext<CardT, EnemyT>) => void;
   afterCardEffects?: string[];
   rawCoverGain?: (amount: number) => number;
   pendingNestCoverBonus: number;
@@ -223,6 +224,7 @@ export function simulateCombatCardOutcome<
       const entering = !flock.molt;
       if (entering) energy += config.moltEntryEnergy ?? 0;
       flock.molt = true; flock.exposed = false; flock.exposedTurns = 0;
+      if (entering) config.onMoltEntry?.(context);
       if (entering) for (const effect of config.moltEntryEffects ?? []) resolveCardEffect(effect, config.card, config.enemyId, state, context);
     },
     gainOpenSkyGuard: (value) => { flock.openSkyGuard += value; },

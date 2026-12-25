@@ -98,7 +98,7 @@ async function openBattle(page: Page) {
   await expect.poll(() => page.evaluate(() => {
     const w = window as any, b = w.__birdSquadGame.scene.getScene('BattleScene');
     const ready = b.battleHandRendererModule && b.hand?.length && !b.combatIntroActive && !b.combatAnimationPending && !b.battleRenderQueued
-      && b.handCardRects?.size === b.hand.length;
+      && b.handCardRects?.size === Math.min(5, b.hand.length);
     if (!ready && w.__birdSquadGame.scene.isActive('BattleScene')) w.advanceTime?.(250);
     return Boolean(ready);
   }), { timeout: 90_000, intervals: [100] }).toBe(true);

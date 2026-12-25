@@ -32,7 +32,8 @@ test('Rooftop fallback preserves card art, readable rules and isolated inspectio
   const measure = () => page.evaluate(() => {
     const b = (window as any).__birdSquadGame.scene.getScene('BattleScene');
     const scale = b.game.canvas.getBoundingClientRect().width / 1280;
-    const texts = b.handLayer.list.filter((o: any) => o.type === 'Text');
+    const pager = ['combat-hand-previous', 'combat-hand-next'].map(name => b.handLayer.getByName(name)?.getData('labelObject'));
+    const texts = b.handLayer.list.filter((o: any) => o.type === 'Text' && o.name !== 'combat-hand-page-count' && !pager.includes(o));
     const rects = [...b.handCardRects.values()].map((r: any) => r.getBounds());
     return { readable: texts.every((o: any) => parseFloat(o.style.fontSize) * scale >= 14),
       primary: texts.filter((o: any) => ['combat-card-title', 'combat-card-readable-summary'].includes(o.name))

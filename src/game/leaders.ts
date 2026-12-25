@@ -28,18 +28,23 @@ export const flockLeaders: FlockLeader[] = [
     blurb: 'A bit of everything — the classic starting flock. Learn the ropes across all four suits.',
     signatureName: 'Four-Suit Rally',
     signatureText: 'The first card of each suit played each combat gains +1 Flow.',
-    startingDeckIds: ['major_00', 'wands_ace', 'wands_fledgling', 'swords_ace', 'swords_fledgling', 'cups_ace', 'cups_fledgling', 'pentacles_04', 'pentacles_fledgling', 'aviary_25'],
+    // Starter FPI parity (roadmap A6): every other Leader opens with two
+    // uncommons plus a 5+ suit Keystone; the four-suit flock cannot Keystone, so
+    // two flexible uncommons (Quill Outrider tempo strike + Basin Walkaway
+    // discard-to-heal/Cover adapter) keep it in the Leader FPI band while
+    // preserving two cards in every suit.
+    startingDeckIds: ['major_00', 'wands_ace', 'wands_fledgling', 'swords_ace', 'swords_outrider', 'cups_ace', 'cups_08', 'pentacles_04', 'pentacles_fledgling', 'aviary_25'],
   },
   {
     id: 'spark_caller',
     name: 'The Spark-Caller',
     bird: 'Lilac-breasted Roller',
     suit: 'Plumes',
-    blurb: 'Builds Resonance and rides the tempo — fast hands, faster plays. Surges a beat sooner.',
+    blurb: 'Builds Resonance and rides the tempo — fast hands, faster plays. Surges at 3 Flow instead of 5.',
     signatureName: 'Spark Echo',
     signatureText: 'The first Resonance spend each combat draws 1 card.',
-    startingDeckIds: ['wands_ace', 'wands_02', 'wands_03', 'wands_05', 'wands_fledgling', 'wands_outrider', 'major_19', 'aviary_28', 'swords_ace', 'pentacles_fledgling'],
-    flowMax: 4, // tempo archetype reaches Surge faster
+    startingDeckIds: ['wands_ace', 'wands_02', 'wands_03', 'wands_05', 'wands_fledgling', 'wands_outrider', 'major_19', 'pentacles_04', 'swords_ace', 'pentacles_fledgling'],
+    flowMax: 3, // tempo archetype: three good plays and the flock is Surging
   },
   {
     id: 'talon',

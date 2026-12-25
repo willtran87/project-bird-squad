@@ -413,15 +413,20 @@ test('starter Preens add new decisions instead of only larger numbers', async ({
   const result = await page.evaluate(async () => {
     const wait = (ms: number) => new Promise((res) => setTimeout(res, ms));
     const g = window.__birdSquadGame;
-    await window.__birdSquadStartScene!('BattleScene', { routeNodeId: 'm1_entry' });
-    g.scene.stop('MenuScene');
-    const scene: any = g.scene.getScene('BattleScene');
-    for (let i = 0; i < 40 && (!(scene.hand && scene.hand.length) || !scene.battleHandRendererModule); i += 1) await wait(50);
-
     const starterIds = [
       'major_00', 'wands_ace', 'wands_fledgling', 'swords_ace', 'swords_fledgling',
       'cups_ace', 'cups_fledgling', 'pentacles_04', 'pentacles_fledgling', 'aviary_25',
     ];
+    // An explicit deck: these cards are under test whichever Leader opens with them.
+    await window.__birdSquadStartScene!('BattleScene', { routeNodeId: 'm1_entry', runState: {
+      deck: starterIds.map((id) => ({ id })), leaderId: 'fledgling', difficulty: 0, seed: 'starter-preens', currentHp: 36,
+      scrap: 0, routeMarks: [], supplies: [], mapIndex: 0, completedRouteNodeIds: [], currentRouteNodeId: undefined,
+      routeLog: [], nextCombat: undefined, signalChoices: [], rewardEvents: [],
+    } });
+    g.scene.stop('MenuScene');
+    const scene: any = g.scene.getScene('BattleScene');
+    for (let i = 0; i < 40 && (!(scene.hand && scene.hand.length) || !scene.battleHandRendererModule); i += 1) await wait(50);
+
     const deck = [...scene.drawPile, ...scene.hand, ...scene.discardPile];
     const byId = (id: string) => deck.find((card: any) => card.id === id);
     const upgraded = (id: string) => ({ ...byId(id), upgraded: true });
@@ -1545,6 +1550,7 @@ test('new supplies and build-around Waymarks execute their scaling hooks', async
     s.spark = 0;
     enemy.hp = 20;
     s.pendingNestCoverBonus = 0;
+    s.flock.flow = 0; // The Molt set's Flow would complete a Surge and add 2 to this damage.
     s.checkSuitPlayedMarks('plumes');
     s.checkSuitPlayedMarks('quills');
     s.checkSuitPlayedMarks('nests');
@@ -1599,7 +1605,7 @@ test('new supplies and build-around Waymarks execute their scaling hooks', async
   expect(r.afterBell.hand).toBeGreaterThanOrEqual(r.handBeforeBell + 1);
   expect(r.afterBell.repeats).toBe(1);
   expect(r.afterMoltMarks.hand).toBeGreaterThanOrEqual(r.handBeforeMolt + 1);
-  expect(r.afterMoltMarks.block).toBe(6);
+  expect(r.afterMoltMarks.block).toBe(9); // Eave Bloom 6, plus 3 for owning two Molt Waymarks
   expect(r.afterSuitMarks.spark).toBe(1);
   expect(r.afterSuitMarks.hp).toBe(18);
   expect(r.afterSuitMarks.pendingNest).toBe(4);

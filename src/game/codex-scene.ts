@@ -25,6 +25,7 @@ function queueReserveEnemyArtAssets(
 import { codexLeaderArtAssets } from './leader-portrait-assets';
 import { supplySynergyTags } from './supply-synergy';
 import { itemKeywordSections } from './keyword-definitions';
+import { getRelicMasteryStore } from './relic-supply-impact';
 import { createCardJournalEditor } from './card-journal-editor';
 import { MIN_SUPPORTED_TOUCH_TARGET } from './theme';
 import { safeStorageGet, safeStorageSet, writeJournaledJson } from './safe-storage';
@@ -275,7 +276,7 @@ export class CodexScene extends Phaser.Scene {
   private static readonly GRID_BOTTOM = 658;
   private static readonly GRID_BOTTOM_FADE_HEIGHT = 72;
   private static readonly GRID_BOTTOM_FADE_STEPS = 8;
-  private static readonly CARD_TAB_START_X = 96;
+  private static readonly CARD_TAB_START_X = 112;
   private static readonly CARD_TAB_STEP = 136;
   private static readonly CARD_TAB_WIDTH = 128;
   private readonly tabs: Array<{ label: string; match: (c: Card) => boolean; view?: 'favorites' | 'targets' }> = [
@@ -2545,7 +2546,6 @@ export class CodexScene extends Phaser.Scene {
     const activeFlightEntries = Object.entries(this.activeFlightCardUsage?.cards ?? {})
       .map(([id, state]) => ({ id, state, playableQuantity: 1 }));
     const enemyAll = this.allCodexEnemies();
-    const reserveEnemyCount = this.allReserveEnemies().length;
     const encounterEnemyCount = this.allEncounterEnemies().length;
     const enemies = this.currentCodexEnemies();
     const waymarkAll = this.allWaymarks();
@@ -3199,9 +3199,14 @@ export class CodexScene extends Phaser.Scene {
             ? `${flockLeaders.filter((leader) => isLeaderUnlocked(loadAccount(), leader.id)).length} / ${flockLeaders.length} Flock Leaders rallied`
             : this.codexDataPending()
             ? `${encounterEnemyCount} enemies (loading reserves)`
-            : `${enemyAll.length} enemies (${encounterEnemyCount} playable / ${reserveEnemyCount} reserve)`;
-    if (!cardMode && !itemMode) this.root.add(this.add.text(42, 66, subtitle,
-      { fontFamily: UI_FONT, fontSize: '18px', color: UI_MUTED }).setResolution(2).setName('codex-section-summary'));
+            : `${enemyAll.length} enemies · ${encounterEnemyCount} appear in flights`;
+    if (!cardMode && !itemMode) {
+      const summary = this.add.text(42, 66, subtitle,
+        { fontFamily: UI_FONT, fontSize: '18px', color: UI_MUTED }).setResolution(2).setName('codex-section-summary');
+      // Enemies have a tab row here: the count takes its free right-hand end.
+      if (this.activeSection === 'enemies') summary.setPosition(GAME_WIDTH - 51, 107).setOrigin(1, 0);
+      this.root.add(summary);
+    }
     const codexStatus = this.codexDataFailed
       ? 'Extended Codex notes unavailable'
       : this.codexDataPending()
@@ -3292,7 +3297,7 @@ export class CodexScene extends Phaser.Scene {
       }
     } else if (itemMode) {
       this.itemTypeTabs.forEach((tab, i) => {
-        const tx = 72 + i * 132;
+        const tx = 112 + i * 132;
         const active = i === this.activeItemTypeTab;
         const tabItems = this.allCodexItems().filter(tab.match);
         const accent = tab.label === 'Supplies' ? 0xffb86b : tab.label === 'Waymarks' ? 0xc9a6ff : 0xd8a840;
@@ -3307,7 +3312,7 @@ export class CodexScene extends Phaser.Scene {
       const typeDef = this.activeItemTypeDef();
       const typeItems = this.allCodexItems().filter(typeDef.match);
       contextTabs.forEach((tab, i) => {
-        const tx = 62 + i * 108;
+        const tx = 102 + i * 108;
         const active = i === this.activeItemFilterTab;
         const tabItems = typeItems.filter(tab.match);
         const accent = tabItems[0]
@@ -3322,7 +3327,7 @@ export class CodexScene extends Phaser.Scene {
       });
     } else if (!leaderMode && !glossaryMode) {
       this.enemyTabs.forEach((tab, i) => {
-        const tx = 72 + i * 150;
+        const tx = 122 + i * 150;
         const active = i === this.activeEnemyTab;
         const tabEnemies = this.allCodexEnemies().filter(tab.match);
         const accent = tabEnemies[0] ? this.enemyAccent(tabEnemies[0]) : 0x7ab8d6;
@@ -3400,6 +3405,16 @@ export class CodexScene extends Phaser.Scene {
     });
   }
 
+  private renderReaderFade(x: number, width: number, viewTop: number, viewBottom: number) {
+    if (this.detailMaxScroll <= 0) return;
+    const fade = this.add.graphics(), ink = 0x0c1420;
+    if ('fillGradientStyle' in fade) {
+      if (this.detailScroll > 0) fade.fillGradientStyle(ink, ink, ink, ink, 1, 1, 0, 0).fillRect(x - 6, viewTop, width + 12, 22);
+      if (this.detailScroll < this.detailMaxScroll - 1) fade.fillGradientStyle(ink, ink, ink, ink, 0, 0, 1, 1).fillRect(x - 6, viewBottom - 28, width + 12, 28);
+    }
+    this.root.add(fade);
+  }
+
   private renderCodexCloseControl(x: number, y: number, onClick: () => void) {
     this.detailClosePoint = { x, y };
     const hit = quietButton(this, { x, y, width: 80, label: 'Back',
@@ -3439,23 +3454,53 @@ export class CodexScene extends Phaser.Scene {
     scrim.on('pointerdown', () => this.closeCollectionAtlas());
     this.root.add(scrim);
     this.root.add(this.add.rectangle(640, 356, 1200, 684, 0x09131f, 1)
-      .setStrokeStyle(1, UI_FIELD.cyan, 0.6).setInteractive().setName('codex-collection-atlas-panel'));
+      .setRounded(10).setStrokeStyle(1.4, 0xc9b079, 0.68).setInteractive().setName('codex-collection-atlas-panel'));
+    const atlasTrim = this.add.graphics().setName('codex-collection-atlas-trim');
+    if ('fillGradientStyle' in atlasTrim) {
+      atlasTrim.fillGradientStyle(0x1a3247, 0x1a3247, 0x09131f, 0x09131f, 0.38, 0.38, 0, 0).fillRect(42, 16, 1196, 108);
+    }
+    atlasTrim.fillStyle(0xd8bc77, 0.78).fillRect(64, 22, 1152, 2);
+    for (const [cx0, cy0, sx, sy] of [[52, 26, 1, 1], [1228, 26, -1, 1], [52, 686, 1, -1], [1228, 686, -1, -1]] as const) {
+      atlasTrim.lineStyle(1.6, 0xffe29a, 0.75).lineBetween(cx0, cy0, cx0 + sx * 16, cy0).lineBetween(cx0, cy0, cx0, cy0 + sy * 16);
+    }
+    this.root.add(atlasTrim);
     text('Collection Atlas', 64, 45, 900, 30, 'title', UI_GOLD).setFontFamily(TOKEN_DISPLAY_FONT).setFontStyle(UI_BOLD);
     text('A permanent record of cards brought home from your flights.', 64, 86, 1060, 18, 'intro', UI_SOFT);
     text(atlas.overall.owned + ' collected  ·  ' + atlas.overall.discovered + ' encountered  ·  ' + atlas.overall.total + ' total',
       64, 123, 850, 22, 'totals', '#dffbff');
     text(atlas.overall.stage, 1216, 125, 280, 18, 'stage', UI_GOLD).setOrigin(1, 0);
-    this.root.add(this.add.rectangle(64, 160, 1152, 4, 0x263748, 1).setOrigin(0, 0.5));
+    this.root.add(this.add.rectangle(64, 160, 1152, 5, 0x1d2e3d, 1).setOrigin(0, 0.5));
+    if (atlas.overall.discovered > atlas.overall.owned) this.root.add(this.add.rectangle(64, 160,
+      1152 * atlas.overall.discovered / Math.max(1, atlas.overall.total), 5, 0x5ca8c2, 0.5).setOrigin(0, 0.5));
     if (atlas.overall.owned > 0) this.root.add(this.add.rectangle(64, 160,
-      1152 * atlas.overall.owned / Math.max(1, atlas.overall.total), 4, UI_FIELD.gold, 1).setOrigin(0, 0.5));
+      1152 * atlas.overall.owned / Math.max(1, atlas.overall.total), 5, UI_FIELD.gold, 1).setOrigin(0, 0.5));
     this.renderCodexCloseControl(1190, 60, () => this.closeCollectionAtlas());
 
+    const famColors: Record<string, number> = {
+      major: 0xe8b830, aviary: 0xe8c24a, plumes: 0xff9d4d, quills: 0xc9a6ff, basins: 0x6fd0e6, nests: 0x8fd6a0, snags: 0xff7a6e,
+    };
     text('Sets · collected / total', 64, 163, 552, 18, 'sets-heading', UI_CYAN);
     atlas.families.forEach((family, index) => {
       const y = ATLAS_ROW_Y + index * ATLAS_ROW_STEP;
       const selected = index === atlas.selectedIndex;
-      const row = this.add.rectangle(ATLAS_ROW_X, y, ATLAS_ROW_WIDTH, 58, selected ? 0x173148 : 0x0b1826, 1);
+      const fCol = famColors[family.id] ?? UI_FIELD.cyan;
+      const row = this.add.rectangle(ATLAS_ROW_X, y, ATLAS_ROW_WIDTH, 58, selected ? 0x173148 : 0x0b1826, 1)
+        .setRounded(6).setStrokeStyle(1, selected ? 0x8df4ff : fCol, selected ? 0.85 : 0.28);
       this.root.add(row);
+      const barTrack = this.add.graphics();
+      barTrack.fillStyle(fCol, selected ? 0.95 : 0.72).fillRoundedRect(65, y - 27, 4, 54, 2);
+      barTrack.fillStyle(fCol, 0.9).fillPoints([
+        new Phaser.Math.Vector2(76, y - 14 - 4), new Phaser.Math.Vector2(76 + 4, y - 14),
+        new Phaser.Math.Vector2(76, y - 14 + 4), new Phaser.Math.Vector2(76 - 4, y - 14),
+      ], true);
+      barTrack.fillStyle(0x06101a, 0.9).fillRoundedRect(88, y + 23, 508, 3.5, 1.5);
+      if (family.discovered > 0) {
+        barTrack.fillStyle(0x64b8d0, 0.45).fillRoundedRect(88, y + 23, Math.max(4, 508 * (family.discovered / Math.max(1, family.total))), 3.5, 1.5);
+      }
+      if (family.owned > 0) {
+        barTrack.fillStyle(fCol, 0.95).fillRoundedRect(88, y + 23, Math.max(4, 508 * (family.owned / Math.max(1, family.total))), 3.5, 1.5);
+      }
+      this.root.add(barTrack);
       const hit = this.add.rectangle(ATLAS_ROW_X, y, ATLAS_ROW_WIDTH, 58, 0, 0.001)
         .setInteractive({ useHandCursor: true }).setName('codex-collection-atlas-family-hit')
         .setData('family', family.id).setData('index', index);
@@ -3463,17 +3508,26 @@ export class CodexScene extends Phaser.Scene {
       hit.on('pointerout', () => row.setFillStyle(selected ? 0x173148 : 0x0b1826, 1));
       hit.on('pointerdown', () => this.selectCollectionAtlasFamily(index));
       this.root.add(hit);
-      text(family.name, 82, y - 25, 400, 22, 'family-name', selected ? UI_GOLD : '#dffbff').setFontStyle(UI_BOLD);
-      text(family.stage + ' · ' + family.discovered + ' encountered', 82, y + 3, 510, 18, 'family-stage', UI_SOFT);
+      text(family.name, 88, y - 25, 394, 22, 'family-name', selected ? UI_GOLD : '#dffbff').setFontStyle(UI_BOLD);
+      text(family.stage + ' · ' + family.discovered + ' encountered', 88, y + 1, 504, 18, 'family-stage', UI_SOFT);
       text(family.owned + '/' + family.total, 598, y - 24, 100, 22, 'family-count', family.complete ? UI_GOLD : '#b8e8f4').setOrigin(1, 0);
     });
     text('Permanent cards. No rotation, season, or store gate.\nMilestones grant badges, never power.',
       64, 651, 552, 18, 'availability', UI_SOFT);
 
+    const rarColors = [0xaebec9, 0x6fd0e6, 0xf2c97d, 0xdf9eff] as const;
     text('Rarity · collected / total', 672, 183, 544, 18, 'rarity-heading', UI_CYAN);
     atlas.rarities.forEach((rarity, index) => {
-      const y = 214 + index * 36;
-      text(rarity.name, 672, y, 160, 20, 'rarity-name', '#dffbff');
+      const y = 214 + index * 36, rCol = rarColors[index] ?? 0x8df4ff;
+      atlasTrim.fillStyle(rCol, 0.92).fillPoints([
+        new Phaser.Math.Vector2(678, y + 11 - 4.5), new Phaser.Math.Vector2(678 + 4.5, y + 11),
+        new Phaser.Math.Vector2(678, y + 11 + 4.5), new Phaser.Math.Vector2(678 - 4.5, y + 11),
+      ], true);
+      atlasTrim.fillStyle(0x06101a, 0.9).fillRoundedRect(690, y + 27, 526, 3, 1.5);
+      if (rarity.owned > 0) {
+        atlasTrim.fillStyle(rCol, 0.92).fillRoundedRect(690, y + 27, Math.max(4, 526 * (rarity.owned / Math.max(1, rarity.total))), 3, 1.5);
+      }
+      text(rarity.name, 690, y, 150, 20, 'rarity-name', '#dffbff');
       text(rarity.stage, 856, y + 2, 240, 18, 'rarity-stage', UI_SOFT);
       text(rarity.owned + '/' + rarity.total, 1216, y, 100, 20, 'rarity-count',
         rarity.complete ? UI_GOLD : '#b8e8f4').setOrigin(1, 0);
@@ -3494,12 +3548,17 @@ export class CodexScene extends Phaser.Scene {
       ...atlas.milestones.filter(m => m.complete).reverse()].slice(0, 3);
     featured.forEach((milestone, index) => {
       const y = 498 + index * 60;
+      const mCol = milestone.complete ? 0xf2c97d : 0x56829a;
       this.root.add(this.add.rectangle(944, y + 23, 544, 56, 0x0b1826, 1)
+        .setRounded(6).setStrokeStyle(1, mCol, milestone.complete ? 0.65 : 0.28)
         .setName('codex-collection-milestone-row').setData('milestoneId', milestone.id).setData('complete', milestone.complete));
-      text(milestone.name, 682, y, 360, 20, 'milestone-name', milestone.complete ? UI_GOLD : '#dffbff');
+      const mTrim = this.add.graphics();
+      mTrim.fillStyle(mCol, milestone.complete ? 0.95 : 0.55).fillRoundedRect(673, y - 4, 4, 54, 2);
+      this.root.add(mTrim);
+      text(milestone.name, 686, y, 360, 20, 'milestone-name', milestone.complete ? UI_GOLD : '#dffbff');
       text(milestone.complete ? 'Earned' : milestone.current + '/' + milestone.target, 1206, y, 100, 20,
         'milestone-count', milestone.complete ? UI_GOLD : '#b8e8f4').setOrigin(1, 0);
-      text(milestone.complete ? milestone.reward : milestone.description, 682, y + 25, 524, 18,
+      text(milestone.complete ? milestone.reward : milestone.description, 686, y + 25, 520, 18,
         'milestone-description', UI_SOFT);
     });
   }
@@ -3652,45 +3711,27 @@ export class CodexScene extends Phaser.Scene {
         : `Tab: Focus   |   ${controlBindingLabel('previous')} / ${controlBindingLabel('next')}: Navigate   |   ${controlBindingLabel('confirm')}: Select   |   ${controlBindingLabel('back')}: Back`;
     const width = this.savedCollectionViewsOpen || this.collectionAtlasOpen ? 1168 : readOnlyDetail ? 530 : detail ? 1180 : this.activeSection === 'cards' ? 1240 : 710;
     this.root.add(this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT - 13, width, 22, 0x05070c, 0.86)
-      .setStrokeStyle(1, UI_FIELD.cyan, 0.34)
       .setName('codex-input-hint-backdrop'));
     this.root.add(this.add.text(GAME_WIDTH / 2, GAME_HEIGHT - 13, label, {
       fontFamily: UI_FONT,
       fontSize: '18px',
-      fontStyle: UI_BOLD,
-      color: '#a9d9e8',
-      stroke: '#05070c',
-      strokeThickness: 2,
+      color: '#9fb6c4',
     }).setResolution(2).setOrigin(0.5).setName('codex-input-hint'));
   }
 
   private renderCodexScrollCue(x: number, y: number, atTop: boolean) {
     this.root.add(this.add.rectangle(x, y, 104, 30, 0x07101c, 0.96)
-      .setStrokeStyle(1, UI_FIELD.cyan, 0.45).setName('codex-scroll-cue-frame'));
-    this.root.add(this.add.text(x, y, atTop ? 'TOP' : 'SCROLL', {
-      fontFamily: UI_FONT,
-      fontSize: '18px',
-      fontStyle: UI_BOLD,
-      color: atTop ? '#f5d38a' : UI_MUTED,
-      align: 'center',
-      fixedWidth: 82,
-      stroke: '#000000',
-      strokeThickness: 2
+      .setName('codex-scroll-cue-frame'));
+    this.root.add(this.add.text(x, y, atTop ? 'Top ↑' : 'More ↓', {
+      fontFamily: UI_FONT, fontSize: '19px', color: atTop ? '#f5d38a' : UI_SOFT, resolution: 2,
     }).setOrigin(0.5));
   }
 
   private renderCodexGridScrollCue(x: number, y: number, atEnd: boolean) {
     this.root.add(this.add.rectangle(x, y, 132, 30, 0x07101c, 0.96)
-      .setStrokeStyle(1, UI_FIELD.cyan, 0.5).setName('codex-grid-scroll-cue-frame'));
-    this.root.add(this.add.text(x, y, atEnd ? 'UP' : 'SCROLL', {
-      fontFamily: UI_FONT,
-      fontSize: '18px',
-      fontStyle: UI_BOLD,
-      color: atEnd ? '#f5d38a' : UI_MUTED,
-      align: 'center',
-      fixedWidth: 104,
-      stroke: '#000000',
-      strokeThickness: 2
+      .setName('codex-grid-scroll-cue-frame'));
+    this.root.add(this.add.text(x, y, atEnd ? 'Back up ↑' : 'More ↓', {
+      fontFamily: UI_FONT, fontSize: '19px', color: atEnd ? '#f5d38a' : UI_SOFT, resolution: 2,
     }).setOrigin(0.5));
   }
 
@@ -3768,7 +3809,7 @@ export class CodexScene extends Phaser.Scene {
     const term = this.glossaryTerms.find((entry) => entry.term === id);
     if (!term) return;
     const left = 220, right = 1060, top = 80, bottom = 640;
-    const tx = left + 36, wrap = right - tx - 36, viewTop = 148, viewBottom = 568;
+    const tx = left + 36, wrap = right - tx - 36, viewTop = 148, viewBottom = 562;
     const close = () => this.closeCodexDetail();
     this.root.add(this.add.rectangle(640, 360, GAME_WIDTH, GAME_HEIGHT, 0x05070c, 0.84)
       .setInteractive().on('pointerdown', close));
@@ -3805,7 +3846,7 @@ export class CodexScene extends Phaser.Scene {
     if (this.detailMaxScroll > 0) {
       for (const [x, delta, label, name] of [[right - 264, -1, 'Earlier ↑', 'back'], [right - 100, 1, 'More ↓', 'more']] as const) {
         const enabled = delta < 0 ? this.detailScrollTarget > 0 : this.detailScrollTarget < this.detailMaxScroll;
-        const hit = quietButton(this, { x, y: bottom - 34, width: 144, label, enabled,
+        const hit = quietButton(this, { x, y: bottom - 41, width: 144, label, enabled,
           name: `codex-glossary-scroll-${name}`, onActivate: () => {
           this.detailScrollTarget = clamp(this.detailScrollTarget + delta * (viewBottom - viewTop) * 0.7, 0, this.detailMaxScroll);
         } });
@@ -3846,19 +3887,35 @@ export class CodexScene extends Phaser.Scene {
   }
 
   private drawLockedCardBack(layer: Phaser.GameObjects.Container, card: Card, cx: number, cy: number, aw: number, ah: number, accent: number) {
-    layer.add(this.add.rectangle(cx, cy, aw, ah, 0x08101b, 0.98).setStrokeStyle(1, 0x1b2c3e, 0.9));
-    layer.add(this.add.rectangle(cx, cy, aw - 18, ah - 18, 0x0d1420, 0.68).setStrokeStyle(1, accent, 0.46));
-    const lockedIcon = addUiIconImage(this, 'codex-locked-card-medallion', cx, cy - 4, 28);
+    layer.add(this.add.rectangle(cx, cy, aw, ah, 0x08111c, 0.98).setRounded(8).setStrokeStyle(1.4, accent, 0.36));
+    layer.add(this.add.rectangle(cx, cy, aw - 16, ah - 16, 0x0c1826, 0.82).setRounded(6).setStrokeStyle(1, accent, 0.56));
+    const foil = this.add.graphics();
+    foil.fillStyle(accent, 0.06).fillCircle(cx, cy - 10, 46);
+    foil.lineStyle(1, accent, 0.32).strokeCircle(cx, cy - 10, 36).strokeCircle(cx, cy - 10, 26);
+    for (let k = 0; k < 8; k += 1) {
+      const a = (k * Math.PI) / 4, r0 = 26, r1 = k % 2 === 0 ? 41 : 34;
+      foil.lineStyle(1, accent, k % 2 === 0 ? 0.45 : 0.24)
+        .lineBetween(cx + Math.cos(a) * r0, cy - 10 + Math.sin(a) * r0, cx + Math.cos(a) * r1, cy - 10 + Math.sin(a) * r1);
+    }
+    const il = cx - aw / 2 + 12, ir = cx + aw / 2 - 12, it = cy - ah / 2 + 12, ib = cy + ah / 2 - 12;
+    for (const [bx, by, sx, sy] of [[il, it, 1, 1], [ir, it, -1, 1], [il, ib, 1, -1], [ir, ib, -1, -1]] as const) {
+      foil.lineStyle(1.4, 0xffe29a, 0.48).lineBetween(bx, by, bx + sx * 10, by).lineBetween(bx, by, bx, by + sy * 10);
+    }
+    foil.fillStyle(accent, 0.72)
+      .fillTriangle(cx, it - 3, cx + 3.5, it + 0.5, cx, it + 4).fillTriangle(cx, it - 3, cx - 3.5, it + 0.5, cx, it + 4)
+      .fillTriangle(cx, ib - 4, cx + 3.5, ib - 0.5, cx, ib + 3).fillTriangle(cx, ib - 4, cx - 3.5, ib - 0.5, cx, ib + 3);
+    layer.add(foil);
+    const lockedIcon = addUiIconImage(this, 'codex-locked-card-medallion', cx, cy - 10, 28);
     if (lockedIcon) {
-      layer.add(lockedIcon.setAlpha(0.42).setTint(0x7f93a8).setName('codex-undiscovered-medallion'));
+      layer.add(lockedIcon.setAlpha(0.68).setTint(accent).setName('codex-undiscovered-medallion'));
     } else {
-      layer.add(this.add.circle(cx, cy - 4, 20, 0x142334).setStrokeStyle(1, accent, 0.4));
+      layer.add(this.add.circle(cx, cy - 10, 20, 0x142334).setStrokeStyle(1.2, accent, 0.55));
     }
     layer.add(this.add.text(cx, cy + 54, 'Find in flight', {
       fontFamily: UI_FONT,
       fontSize: '18px',
       fontStyle: UI_BOLD,
-      color: UI_MUTED,
+      color: '#9db4c6',
       align: 'center',
       fixedWidth: aw - 34,
     }).setResolution(2).setOrigin(0.5));
@@ -4449,7 +4506,7 @@ export class CodexScene extends Phaser.Scene {
     ];
     sections.push(...itemKeywordSections(sections));
     this.renderItemDossier({
-      kind: 'Supply', name: supply.name, accent: this.supplyAccent(supply),
+      id, kind: 'Supply', name: supply.name, accent: this.supplyAccent(supply),
       meta: `${this.supplyCategoryLabel(supply)} · ${supply.rarity} · Single use`,
       art: supplyArtAssets[id], glyph: this.supplyGlyph(supply),
       sections,
@@ -4458,12 +4515,12 @@ export class CodexScene extends Phaser.Scene {
 
   /** One measured, clipped reader for passive items and consumables; inspection never uses either. */
   private renderItemDossier(item: {
-    kind: 'Supply' | 'Waymark'; name: string; accent: number; meta: string;
+    id: string; kind: 'Supply' | 'Waymark'; name: string; accent: number; meta: string;
     art?: RuntimeImageAsset; glyph: string;
     sections: Array<{ title: string; text: string; secondary?: boolean }>;
   }) {
     const left = 180, right = 1100, top = 48, bottom = 672;
-    const tx = 440, wrap = right - tx - 32, viewTop = 92, viewBottom = 608;
+    const tx = 440, wrap = right - tx - 32, viewTop = 92, viewBottom = 594;
     const close = () => this.closeCodexDetail();
     this.root.add(this.add.rectangle(640, 360, GAME_WIDTH, GAME_HEIGHT, 0x05070c, 0.84)
       .setInteractive().on('pointerdown', close));
@@ -4481,6 +4538,19 @@ export class CodexScene extends Phaser.Scene {
         fontFamily: UI_FONT, fontSize: '48px', color: UI_BODY,
       }).setOrigin(0.5));
     }
+    const mastery = getRelicMasteryStore();
+    const wins = item.kind === 'Waymark' ? (mastery.waymarksWon[item.id] ?? 0) : (mastery.suppliesWon[item.id] ?? 0);
+    const uses = item.kind === 'Waymark' ? (mastery.waymarksPicked[item.id] ?? 0) : (mastery.suppliesUsed[item.id] ?? 0);
+    const stampPlate = this.add.rectangle(308, 362, 206, 62, wins > 0 ? 0x162418 : 0x09131e, 0.94)
+      .setRounded(8).setStrokeStyle(1.3, wins > 0 ? 0xffe29a : item.accent, wins > 0 ? 0.88 : 0.45)
+      .setName('codex-item-mastery-stamp');
+    const stampTitle = this.add.text(308, 349, wins > 0 ? `★ Mastered (${wins} Win${wins === 1 ? '' : 's'})` : 'Flight Record', {
+      fontFamily: UI_FONT, fontSize: '18px', fontStyle: UI_BOLD, color: wins > 0 ? UI_GOLD : '#bcd0dc', resolution: 2,
+    }).setOrigin(0.5);
+    const stampSub = this.add.text(308, 374, item.kind === 'Waymark' ? `Claimed ${uses}×` : `Deployed ${uses}×`, {
+      fontFamily: UI_FONT, fontSize: '18px', color: UI_MUTED, resolution: 2,
+    }).setOrigin(0.5);
+    this.root.add([stampPlate, stampTitle, stampSub]);
     // Phaser 4's WebGL renderer does not support legacy GeometryMask. Use the
     // same opaque reading-window curtains as card dossiers, owned by this render.
     const reader = this.add.container(0, 0).setName('codex-item-reader');
@@ -4494,7 +4564,7 @@ export class CodexScene extends Phaser.Scene {
       reader.add(node); yy += node.height;
       return node;
     };
-    text(item.name, 28, UI_GOLD, true, 'codex-item-title'); yy += 10;
+    text(item.name, 30, UI_GOLD, false, 'codex-item-title').setFontFamily(TOKEN_DISPLAY_FONT); yy += 10;
     text(item.meta, 19, UI_MUTED); yy += 26;
     for (const section of item.sections) {
       if (!section.text) continue;
@@ -4510,28 +4580,21 @@ export class CodexScene extends Phaser.Scene {
       .setInteractive().on('pointerdown', close));
     this.root.add(this.add.rectangle(0, bottom, GAME_WIDTH, GAME_HEIGHT - bottom, 0x070a11, 1).setOrigin(0)
       .setInteractive().on('pointerdown', close));
-    if (this.detailMaxScroll > 0) {
-      const fade = this.add.graphics();
-      if ('fillGradientStyle' in fade) {
-        if (this.detailScroll > 0) fade.fillGradientStyle(0x0c1420, 0x0c1420, 0x0c1420, 0x0c1420, 1, 1, 0, 0).fillRect(tx, viewTop, wrap, 22);
-        if (this.detailScroll < this.detailMaxScroll - 1) fade.fillGradientStyle(0x0c1420, 0x0c1420, 0x0c1420, 0x0c1420, 0, 0, 1, 1).fillRect(tx, viewBottom - 24, wrap, 24);
-      }
-      this.root.add(fade);
-    }
-    this.root.add(this.add.rectangle(tx, top, wrap, viewTop - top, 0x0c1420, 1).setOrigin(0)
+    this.renderReaderFade(tx, wrap, viewTop, viewBottom);
+    this.root.add(this.add.rectangle(tx - 6, top, wrap + 12, viewTop - top, 0x0c1420, 1).setOrigin(0)
       .setInteractive().setName('codex-item-reader-clip-top'));
-    this.root.add(this.add.rectangle(tx, viewBottom, wrap, bottom - viewBottom, 0x0c1420, 1).setOrigin(0)
+    this.root.add(this.add.rectangle(tx - 6, viewBottom, wrap + 12, bottom - viewBottom, 0x0c1420, 1).setOrigin(0)
       .setInteractive().setName('codex-item-reader-clip-bottom'));
     this.root.add(this.add.rectangle(640, 360, right - left, bottom - top, 0x0c1420, 0)
       .setStrokeStyle(1, item.accent, 0.8));
     if (this.detailMaxScroll > 0) {
-      this.root.add(this.add.text(tx, bottom - 36,
+      this.root.add(this.add.text(tx, bottom - 50,
         this.detailScroll >= this.detailMaxScroll - 1 ? 'End of entry' : 'Scroll · ↑ / ↓', {
           fontFamily: UI_FONT, fontSize: '19px', color: UI_MUTED,
         }).setResolution(2).setName('codex-item-scroll-hint'));
       for (const [x, delta, label, name] of [[856, -1, 'Earlier ↑', 'back'], [1012, 1, 'More ↓', 'more']] as const) {
         const enabled = delta < 0 ? this.detailScrollTarget > 0 : this.detailScrollTarget < this.detailMaxScroll;
-        const hit = quietButton(this, { x, y: bottom - 30, width: 144, label, enabled,
+        const hit = quietButton(this, { x, y: bottom - 41, width: 144, label, enabled,
           name: `codex-item-scroll-${name}`, onActivate: () => {
           this.detailScrollTarget = clamp(this.detailScrollTarget + delta * (viewBottom - viewTop) * 0.7, 0, this.detailMaxScroll);
         } });
@@ -4561,7 +4624,7 @@ export class CodexScene extends Phaser.Scene {
     ];
     sections.push(...itemKeywordSections(sections));
     this.renderItemDossier({
-      kind: 'Waymark', name: mark.name, accent: this.waymarkAccent(mark),
+      id, kind: 'Waymark', name: mark.name, accent: this.waymarkAccent(mark),
       meta: `${this.waymarkFamilyLabel(mark)} · ${mark.rarity} · ${mark.source}`,
       art: waymarkArtAssets[id], glyph: waymarkGlyph(mark),
       sections,
@@ -4618,7 +4681,7 @@ export class CodexScene extends Phaser.Scene {
     const unlocked = isLeaderUnlocked(account, leader.id);
     const wins = account.winsByLeader[leader.id] ?? 0;
     const left = 150, right = 1130, top = 48, bottom = 672;
-    const tx = 560, wrap = right - tx - 32, viewTop = 96, viewBottom = 608;
+    const tx = 560, wrap = right - tx - 32, viewTop = 96, viewBottom = 594;
     const accent = this.leaderAccent(leader);
     const accentText = `#${accent.toString(16).padStart(6, '0')}`;
     const close = () => this.closeCodexDetail();
@@ -4644,7 +4707,7 @@ export class CodexScene extends Phaser.Scene {
     let yy = viewTop - this.detailScroll;
     const text = (value: string, size: number, color: string, name: string, style = 'normal') => {
       const node = this.add.text(tx, yy, value, {
-        fontFamily: style === 'italic' ? TOKEN_DISPLAY_FONT : UI_FONT,
+        fontFamily: style === 'italic' || name === 'title' ? TOKEN_DISPLAY_FONT : UI_FONT,
         fontSize: `${size}px`, fontStyle: style, color, lineSpacing: 5,
         wordWrap: { width: wrap, useAdvancedWrap: true },
       }).setResolution(2).setName(`codex-leader-${name}`);
@@ -4655,7 +4718,7 @@ export class CodexScene extends Phaser.Scene {
       text(title, 19, '#a9c5d5', `${name}-heading`, UI_BOLD); yy += 8;
       text(value, primary ? 22 : 19, primary ? '#e4edf5' : UI_BODY, name, italic ? 'italic' : 'normal'); yy += 24;
     };
-    text(leader.name, 28, UI_GOLD, 'title', UI_BOLD); yy += 10;
+    text(leader.name, 30, UI_GOLD, 'title'); yy += 10;
     text(lore.epithet, 18, '#d9c8ff', 'epithet', 'italic'); yy += 12;
     text(`${leader.bird} · ${leader.suit} Leader · ${unlocked ? `${wins} career ${wins === 1 ? 'win' : 'wins'}` : 'Locked'}`,
       18, UI_MUTED, 'meta'); yy += 24;
@@ -4678,10 +4741,11 @@ export class CodexScene extends Phaser.Scene {
       .setInteractive().on('pointerdown', close));
     this.root.add(this.add.rectangle(0, bottom, GAME_WIDTH, GAME_HEIGHT - bottom, 0x070a11, 1).setOrigin(0)
       .setInteractive().on('pointerdown', close));
-    this.root.add(this.add.rectangle(tx, top, wrap, viewTop - top, 0x0c1420, 1).setOrigin(0)
+    this.root.add(this.add.rectangle(tx - 6, top, wrap + 12, viewTop - top, 0x0c1420, 1).setOrigin(0)
       .setInteractive().setName('codex-leader-reader-clip-top'));
-    this.root.add(this.add.rectangle(tx, viewBottom, wrap, bottom - viewBottom, 0x0c1420, 1).setOrigin(0)
+    this.root.add(this.add.rectangle(tx - 6, viewBottom, wrap + 12, bottom - viewBottom, 0x0c1420, 1).setOrigin(0)
       .setInteractive().setName('codex-leader-reader-clip-bottom'));
+    this.renderReaderFade(tx, wrap, viewTop, viewBottom);
     this.root.add(this.add.rectangle(640, 360, right - left, bottom - top, 0x0c1420, 0)
       .setStrokeStyle(1, accent, 0.8));
     this.root.add(this.add.text(left + 28, top + 22, 'FLOCK LEADER', {
@@ -4690,7 +4754,7 @@ export class CodexScene extends Phaser.Scene {
     if (this.detailMaxScroll > 0) {
       for (const [x, delta, label, name] of [[856, -1, 'Earlier ↑', 'back'], [1012, 1, 'More ↓', 'more']] as const) {
         const enabled = delta < 0 ? this.detailScrollTarget > 0 : this.detailScrollTarget < this.detailMaxScroll;
-        const hit = quietButton(this, { x, y: bottom - 30, width: 144, label, enabled,
+        const hit = quietButton(this, { x, y: bottom - 41, width: 144, label, enabled,
           name: `codex-leader-scroll-${name}`, onActivate: () => {
           this.detailScrollTarget = clamp(this.detailScrollTarget + delta * (viewBottom - viewTop) * 0.7, 0, this.detailMaxScroll);
         } });
@@ -5205,7 +5269,7 @@ export class CodexScene extends Phaser.Scene {
 
     // Title block.
     const title = this.add.text(tx, yy, displayName(card), {
-      fontFamily: UI_FONT, fontSize: '27px', fontStyle: UI_BOLD, color: UI_GOLD, resolution: 2, wordWrap: { width: wrap - 40 }
+      fontFamily: TOKEN_DISPLAY_FONT, fontSize: '29px', color: UI_GOLD, resolution: 2, wordWrap: { width: wrap - 40 }
     });
     title.setName('codex-card-detail-title'); this.root.add(title);
     yy += Math.max(38, title.height + 7);
@@ -5512,7 +5576,7 @@ export class CodexScene extends Phaser.Scene {
     this.renderCardTagControl(784, 664, card);
     this.renderCardShowcaseControl(1072, 664, card);
     if (flightDeckAction) this.renderCardFlightDeckControl(right - 232, 64, card);
-    this.renderCodexCloseControl(right - 36, 64, closeDetail);
+    this.renderCodexCloseControl(right - 52, 66, closeDetail);
     if (this.cardJournalInput && this.cardJournalEditingId === card.id) {
       this.renderCardJournalPrompt();
     }
@@ -5567,9 +5631,9 @@ export class CodexScene extends Phaser.Scene {
       this.root.add(label);
       yy += label.height + 8;
     };
-    const para = (t: string, opts: { color?: string; size?: number; italic?: boolean; bold?: boolean } = {}) => {
+    const para = (t: string, opts: { color?: string; size?: number; italic?: boolean; bold?: boolean; title?: boolean } = {}) => {
       const o = this.add.text(tx, yy, t, {
-        fontFamily: opts.italic ? TOKEN_DISPLAY_FONT : TOKEN_FONT,
+        fontFamily: opts.italic || opts.title ? TOKEN_DISPLAY_FONT : TOKEN_FONT,
         fontSize: `${Math.max(21, opts.size ?? 21)}px`,
         fontStyle: opts.bold ? 'bold' : opts.italic ? 'italic' : 'normal',
         color: opts.color ?? '#cfe0ef',
@@ -5580,9 +5644,9 @@ export class CodexScene extends Phaser.Scene {
       yy += o.height;
     };
 
-    para(enemy.name, { size: 28, bold: true, color: UI_GOLD });
+    para(enemy.name, { size: 30, title: true, color: UI_GOLD });
     yy += 10;
-    para(`${enemy.source === 'encounter' ? 'Playable encounter' : enemy.species} · ${enemy.district} · ${enemy.role}`, { color: UI_MUTED });
+    para(`${enemy.source === 'encounter' ? 'Appears in flights' : enemy.species} · ${enemy.district} · ${enemy.role}`, { color: UI_MUTED });
     yy += 24;
 
     heading(enemy.source === 'encounter' ? 'COMBAT ROLE' : 'VARIETY ROLE', '#8df4ff');
@@ -5645,6 +5709,7 @@ export class CodexScene extends Phaser.Scene {
     this.root.add(this.add.rectangle(0, mBottom, GAME_WIDTH, GAME_HEIGHT - mBottom, 0x070a11, 1).setOrigin(0, 0).setInteractive().on('pointerdown', closeDetail));
     this.root.add(this.add.rectangle(curtainX, mTop + 1, curtainW, viewTop - mTop - 1, 0x0c1420, 1).setOrigin(0, 0).setInteractive());
     this.root.add(this.add.rectangle(curtainX, viewBottom, curtainW, mBottom - viewBottom - 1, 0x0c1420, 1).setOrigin(0, 0).setInteractive());
+    this.renderReaderFade(tx, wrap, viewTop, viewBottom);
     this.root.add(this.add.rectangle(px, py, MW, MH, 0x000000, 0).setStrokeStyle(2, accent, 1));
     this.root.add(this.add.text(left + 28, mTop + 18, 'ENEMY FIELD NOTES', {
       fontFamily: UI_FONT, fontSize: '19px', fontStyle: UI_BOLD, color: UI_MUTED,

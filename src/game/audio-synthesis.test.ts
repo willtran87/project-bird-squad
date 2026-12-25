@@ -3,7 +3,9 @@ import { AdaptiveMusicSequencer } from './adaptive-music';
 import { AMBIENCE_BEDS, AMBIENCE_CROSSFADE_S, DistrictAmbience, MOOD_DRONES } from './audio-ambience';
 import { AMBIENCE_OVERLAY_SCALE, LEADER_CALLS, SUIT_CALLS, ambienceLevel, callDurationS, duckProfile, type BirdAudioEvent, type BirdAudioEventMap } from './audio-events';
 import { playAudioCue, playAudioEvent, type SynthAudioCue } from './audio-sfx';
-import { createFakeAudioContext } from './audio-test-context';
+import { bankFor } from './audio-instruments';
+import { planStep, scoreFor } from './audio-scores';
+import { createFakeAudioContext, type FakeNode } from './audio-test-context';
 
 /**
  * Structural checks only. A fake AudioContext records which nodes each sound
@@ -377,46 +379,89 @@ describe('adaptive music layers (structure only)', () => {
     return { fake, music };
   };
   const phrase = (ms = 360 * 4) => vi.advanceTimersByTime(ms);
+  /** One bar of the Rooftop battle score: eight steps, two orchestration phrases. */
+  const street = scoreFor('battle', 0);
+  const bar = () => vi.advanceTimersByTime(street.stepMs * 8);
+  /** The one brightness stage every stem runs through on its way to the level bus. */
+  const brightness = (nodes: FakeNode[], master: FakeNode) => {
+    const into = (target: FakeNode, kind: string) => nodes.find((node) => node.kind === kind && node.outputs.includes(target))!;
+    return into(into(into(master, 'gain'), 'gain'), 'filter');
+  };
 
   it('adds stems on Surge and strips back on Scatter at the next phrase', () => {
     const { fake, music } = start();
     vi.advanceTimersByTime(140);
     expect(music.snapshot()).toMatchObject({ pattern: 'street-beat', active: true, layers: ['pulse', 'harmony', 'bass'] });
     fake.reset();
-    phrase();
+    bar();
     const calm = fake.sources().length;
     music.setFlightState('surge', 0, 'surging', 'street');
     // Mid-phrase the old orchestration keeps playing.
     expect(music.snapshot().layers).toEqual(['pulse', 'harmony', 'bass']);
-    phrase();
+    bar();
     fake.reset();
-    phrase();
+    bar();
     const surge = fake.sources().length;
     expect(music.snapshot()).toMatchObject({ flightState: 'surge', formation: 'surging' });
     expect(music.snapshot().layers).toEqual(expect.arrayContaining(['shimmer', 'lead', 'hat']));
     music.setFlightState('planning', 0, 'scattered', 'street');
-    phrase();
+    bar();
     fake.reset();
-    phrase();
+    bar();
     const scatter = fake.sources().length;
     expect(music.snapshot().layers).toEqual(['pulse']);
     expect(surge).toBeGreaterThan(calm);
     expect(scatter).toBeLessThan(calm);
-    // One lead voice per step and nothing else.
-    expect(scatter).toBe(4);
+    // The bar's keyboard part and nothing else.
+    const keyboard = [0, 1, 2, 3, 4, 5, 6, 7].flatMap((step) => planStep(street, step, ['pulse']));
+    expect(keyboard.length).toBeGreaterThan(0);
+    expect(scatter).toBe(keyboard.length);
   });
 
-  it('darkens the lead filter on Scatter and opens it on Surge', () => {
+  it('darkens the whole mix on Scatter and opens it on Surge', () => {
     const cutoff = (formation: 'scattered' | 'holding' | 'surging') => {
       const { fake, music } = start();
+      vi.advanceTimersByTime(140);
       music.setFlightState('planning', 0, formation, 'street');
-      phrase(140 + 360 * 4);
-      fake.reset();
-      phrase(360);
-      return fake.nodes.filter((node) => node.kind === 'filter')[0].frequency.events[0].value;
+      bar();
+      const stage = brightness(fake.nodes, fake.masterNode);
+      // No stem goes round the stage: every note reaches the bus through it.
+      const stems = fake.nodes.filter((node) => node.outputs.includes(stage));
+      expect(stems.length).toBeGreaterThanOrEqual(music.snapshot().layers!.length);
+      const bus = stage.outputs[0];
+      expect(fake.nodes.filter((node) => node.outputs.includes(bus))).toEqual([stage]);
+      return stage.frequency.last().value;
     };
     expect(cutoff('scattered')).toBeLessThan(cutoff('holding'));
     expect(cutoff('holding')).toBeLessThan(cutoff('surging'));
+  });
+
+  it('never renders more than one instrument note in a step, and stands in for the rest', async () => {
+    // High Roost opens on four horn and cello notes at once, the most expensive in the game.
+    const fake = createFakeAudioContext();
+    const music = new AdaptiveMusicSequencer();
+    music.setFlightState('surge', 3, 'surging', 'street');
+    music.start(fake.ctx, fake.master, 'battle', 1);
+    await vi.dynamicImportSettled();
+    expect(music.snapshot().instruments).toBe('ready');
+    const score = scoreFor('battle', 3);
+    let before = 0;
+    for (let step = 0; step < 32; step += 1) {
+      fake.reset();
+      vi.advanceTimersByTime(step ? score.stepMs : 140);
+      const { renders = 0, layers = [] } = music.snapshot();
+      expect(renders - before).toBeLessThanOrEqual(1);
+      before = renders;
+      // Nothing is dropped, except a drum whose sample is not ready: it has no stand-in.
+      const notes = planStep(score, step, layers);
+      const drums = notes.filter((note) => note.voice === 'kick' || note.voice === 'tom').length;
+      expect(fake.sources().length).toBeGreaterThanOrEqual(notes.length - (step < 16 ? drums : 0));
+    }
+    // Once round the four bars, every note has its sample.
+    const bank = bankFor(fake.ctx);
+    const settled = bank.renders;
+    vi.advanceTimersByTime(score.stepMs * 32);
+    expect(bank.renders).toBe(settled);
   });
 
   it('intensifies for elites and bosses', () => {

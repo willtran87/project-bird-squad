@@ -7,7 +7,7 @@ import type { AnimationPace, CombatPace, MotionPreference, TextPace } from './ru
 import { COMBAT_INTRO_MIN_DISMISS_MS } from './layout-constants';
 import { FAST_MODE_TIME_SCALE, normalizeFastMode, normalizeRumble, type FastModePreference, type RumblePreference } from '../pace-rules';
 
-const SETTINGS_CONTROL_LABELS = ['Audio', 'Music', 'SFX', 'Card Voices', 'Ambience', 'Controls', 'Motion', 'Contrast', 'Effects', 'Combat Pace', 'Animation Pace', 'Text Pace', 'Screen Reader', 'Color Cues', 'Screen Shake', 'Flashes', 'Fast Mode', 'Rumble'] as const;
+const SETTINGS_CONTROL_LABELS = ['Audio', 'Music', 'SFX', 'Card Voices', 'Ambience', 'Controls', 'Motion', 'Contrast', 'Effects', 'Combat Pace', 'Animation Pace', 'Text Pace', 'Screen Reader', 'Color Cues', 'Screen Shake', 'Flashes', 'Fast Mode', 'Rumble', 'Opening Film'] as const;
 
 
 export function settingsFocusState(scene: Phaser.Scene, open: boolean) {

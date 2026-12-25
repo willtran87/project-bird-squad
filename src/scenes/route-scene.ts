@@ -48,7 +48,7 @@ import { suitAccentColor } from '../game/shared/combat-status';
 import { activateRenderedAudioToggleControl, addWaymarkWithCapacity, audioToggleWaveBurstState, clamp, playUiSound, renderAudioToggleControl, renderCloseControl, renderConfirmRunExitOverlay, renderFieldPanel, renderPauseMenuOverlay, renderPauseToggleControl, renderSettingsMenuOverlay, renderUnifiedRunHud } from '../game/shared/ui-helpers';
 import { compactEffectGrammar, compactSentenceText, formatEffects } from '../game/shared/effect-text';
 import { aggregateFlockStats, buildFlockStatRows, cardStatRows, cardStatTotalRows, getInspectedEntry, inspectedCardPayload, targetLabel } from '../game/shared/card-stats';
-import { formatWaymarkTrigger, nonCombatLesson, rewardProfileForRouteNode, routeEffectSummary, routeEffectSummaryWithPreview, routeEventAccent, routeEventLandmarkLine, routeMarkEffects, routeMarkEffectText, routeMarkFamilyLabel, routeNodeRecovery, routeNodeResolutionText, routeNodeTitle, routeNodeTypeLabel, supplyAccent, waymarkSynergyTags } from '../game/shared/route-text';
+import { formatWaymarkTrigger, nonCombatLesson, routeEffectSummary, routeEffectSummaryWithPreview, routeEventAccent, routeEventLandmarkLine, routeMarkEffects, routeMarkEffectText, routeMarkFamilyLabel, routeNodeRecovery, routeNodeResolutionText, routeNodeTitle, routeNodeTypeLabel, supplyAccent } from '../game/shared/route-text';
 import { getEncounterEnemiesByPayload } from '../game/shared/enemy-moves';
 import type { Capstone } from '../game/signature-capstones';
 import type { FlywayPage, FlywaySceneHost, PreenCandidateCard, WaymarkSceneHost } from '../game/shared/scene-hosts';
@@ -129,7 +129,7 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
   marketFocusArmedId?: string;
   marketDecisionPreview: MarketDecisionPreview = [];
   marketBuildObservations: string[] = [];
-  private routeChoiceHover?: Phaser.GameObjects.Container;
+  routeChoiceHover?: Phaser.GameObjects.Container;
   cardReviewScroll = 0;
   deckReviewFilter: DeckReviewFilter = 'all';
   deckReviewSort: DeckReviewSort = 'run';
@@ -192,7 +192,7 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
   routeAssetReadiness = new SceneAssetReadinessTracker();
   routeMapBackdrop?: RuntimeImageAsset;
   supplyFeedback: SupplyFeedback[] = [];
-  private marketPurchaseFlourishBursts = 0;
+  marketPurchaseFlourishBursts = 0;
   marketPurchaseFlourishReplay?: { x: number; y: number; accent: number; expiresAt: number };
   districtAdvanceNotice?: RunState['districtAdvanceNotice'];
   districtAdvanceFlourishBursts = 0;
@@ -223,6 +223,7 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
   waymarkReviewModule?: WaymarkReviewModule;
   waymarkReviewLoading = false;
   waymarkReviewFailed = false;
+  relicImpact?: typeof import('../game/relic-supply-impact');
   private routeDebugStateModule?: RouteDebugStateModule;
   private savedDeckModule?: SavedDeckModule;
   controllerButtonsDown = new Set<string>();
@@ -422,6 +423,12 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
 
   create() {
     loadFlyway(this);
+    void import('../game/relic-supply-impact').then((m) => {
+      if (this.sys.isActive()) {
+        this.relicImpact = m;
+        if (this.routeEssentialAssetsReady && !this.routeCommitPending) this.renderAll();
+      }
+    }).catch(() => undefined);
     syncSceneAnimationPace(this);
     birdAudio.setMood('route');
     birdAudio.play('district.enter', { district: activeMapIndex });
@@ -1449,6 +1456,7 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
         (cardId) => this.openRouteCollectionGoals(cardId),
       );
     }
+    this.relicImpact?.renderRouteRelicAndSupplyHud(this, currentMap().nodes);
   }
 
   private openRouteCollectionGoals(openCardId?: string) {
@@ -1632,23 +1640,6 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
     return this.selectedNodeId === bossId || this.selectableNodeIds.has(bossId);
   }
 
-  districtAdvanceTitlePlaqueState() {
-    const key = uiIconAssets['district-advance-title-plaque'].key;
-    const count = countTextureInGameObjects(this.children.list, key);
-    return {
-      loaded: this.textures.exists(key),
-      rendered: count > 0,
-      count,
-      notice: this.districtAdvanceNotice
-        ? {
-            fromMapName: this.districtAdvanceNotice.fromMapName,
-            toMapName: this.districtAdvanceNotice.toMapName,
-            toMapIndex: this.districtAdvanceNotice.toMapIndex
-          }
-        : undefined
-    };
-  }
-
   private renderDistrictAdvanceFlourish() {
     this.routeMapRendererModule?.renderDistrictAdvanceFlourish(this);
   }
@@ -1696,9 +1687,9 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
       map: { x: 32, y: 112, w: 1208, h: 590, cx: 636, cy: 407 },
       // Top clears the banner row (ends at y 179) for a four-lane column; left
       // leaves a gutter for the node legend.
-      graph: { left: 104, right: 1158, top: 177, bottom: 647 },
-      // The commit target's left edge (cx - 150) stays 8px clear of the
-      // penultimate column's bottom lane (x <= 965, hit radius 38) at four lanes.
+      graph: { left: 104, right: 1158, top: 177, bottom: 631 },
+      // The commit target's top edge (cy - 41) stays 8px clear of the bottom
+      // lane (y <= 575, hit radius 38), which can reach over its left end.
       confirm: { cx: 1162, cy: 662, w: 260, h: 42 },
       footer: { x: 62, y: 612, w: 848, h: 56, cx: 486, cy: 640 }
     };
@@ -1746,6 +1737,13 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
     }).setName('route-supply-feedback-hint');
   }
 
+  /** Longer districts pack more columns: shrink the medallions, not the paths between them. */
+  nodeRadius(boss: boolean) {
+    const { left, right } = this.routeLayout().graph;
+    const columnGap = (right - left - 252) / (Math.max(2, currentMap().columns.length) - 1);
+    return Math.round(boss ? clamp(columnGap * 0.6, 54, ROUTE_BOSS_NODE_RADIUS) : clamp(columnGap * 0.39, 36, ROUTE_NODE_RADIUS));
+  }
+
   private renderRouteMap() {
     if (!this.pauseOverlayOpen && !this.settingsOverlayOpen && !this.confirmExitOpen
       && !this.deckOverlayOpen && !this.flockOverlayOpen && !this.waymarkDrawerOpen && !this.supplyDrawerOpen) {
@@ -1757,6 +1755,7 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
     }
     const onChosenPath = new Set(this.runState.completedRouteNodeIds);
     const previewEdges = this.routePreviewEdges();
+    const nodeRadius = this.nodeRadius(false), bossRadius = this.nodeRadius(true);
     const nodes = currentMap().nodes.map((node) => {
       const { x, y } = this.nodePosition(node);
       const boss = node.type === 'boss';
@@ -1765,8 +1764,9 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
         type: node.type,
         x,
         y,
-        radius: boss ? ROUTE_BOSS_NODE_RADIUS : ROUTE_NODE_RADIUS,
-        iconSize: boss ? ROUTE_BOSS_NODE_ICON_SIZE : ROUTE_NODE_ICON_SIZE,
+        radius: boss ? bossRadius : nodeRadius,
+        iconSize: Math.round(boss ? bossRadius * ROUTE_BOSS_NODE_ICON_SIZE / ROUTE_BOSS_NODE_RADIUS
+          : nodeRadius * ROUTE_NODE_ICON_SIZE / ROUTE_NODE_RADIUS * 1.06),
         completed: onChosenPath.has(node.id),
         current: this.runState.currentRouteNodeId === node.id,
         selected: this.selectedNodeId === node.id,
@@ -2139,7 +2139,7 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
   private renderRouteNodeFallback(node: RouteNode, selectable: boolean) {
     const { x, y } = this.nodePosition(node);
     const isBoss = node.type === 'boss';
-    const radius = isBoss ? ROUTE_BOSS_NODE_RADIUS : ROUTE_NODE_RADIUS;
+    const radius = this.nodeRadius(isBoss);
     const iconSize = isBoss ? ROUTE_BOSS_NODE_ICON_SIZE : ROUTE_NODE_ICON_SIZE;
     const hitTarget = this.add.circle(x, y, radius + 10, selectable ? 0x123846 : 0x07101a, selectable ? 0.72 : 0.34)
       .setStrokeStyle(selectable ? 2 : 1, selectable ? UI_FIELD.cyan : 0x345466, selectable ? 0.9 : 0.3)
@@ -2243,67 +2243,6 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
     return marker;
   }
 
-  routeRewardBadges(node: RouteNode): Array<{ id: string; icon: string; color: number; text: string; label: string }> {
-    const addUnique = (badges: Array<{ id: string; icon: string; color: number; text: string; label: string }>, badge: { id: string; icon: string; color: number; text: string; label: string }) => {
-      if (!badges.some((entry) => entry.id === badge.id)) badges.push(badge);
-    };
-    const badges: Array<{ id: string; icon: string; color: number; text: string; label: string }> = [];
-    const defs = {
-      waymark: { id: 'waymark', icon: 'W', color: 0xc9a6ff, text: '#efe4ff', label: 'Waymark' },
-      card: { id: 'card', icon: 'C', color: 0xd8a840, text: '#fff0b8', label: 'Card' },
-      supply: { id: 'supply', icon: 'S', color: 0xffb86b, text: '#ffe7c9', label: 'Supply' },
-      preen: { id: 'preen', icon: 'P', color: 0x24d0d6, text: '#dffbff', label: 'Preen' },
-      heal: { id: 'heal', icon: '+', color: 0x8fd6a0, text: '#e4fbe9', label: 'Heal' },
-      scrap: { id: 'scrap', icon: '$', color: 0x8df4ff, text: '#dffbff', label: 'Scrap' }
-    };
-    const fromEffect = (effect: string) => {
-      const parsed = parseEffect(effect);
-      if (!parsed) return;
-      switch (parsed.name) {
-        case 'gainRouteMark':
-          addUnique(badges, defs.waymark);
-          break;
-        case 'addCard':
-          addUnique(badges, defs.card);
-          break;
-        case 'gainSupply':
-        case 'gainSupplyChoice':
-          addUnique(badges, defs.supply);
-          break;
-        case 'preenCard':
-          addUnique(badges, defs.preen);
-          break;
-        case 'heal':
-        case 'healCohesion':
-        case 'healMissingPct':
-          addUnique(badges, defs.heal);
-          break;
-        case 'gainScrap':
-          addUnique(badges, defs.scrap);
-          break;
-      }
-    };
-
-    const profile = rewardProfileForRouteNode(node);
-    if (profile) {
-      if (node.type === 'rival' || node.type === 'boss' || profile.routeMarkGuaranteed) addUnique(badges, defs.waymark);
-      if (node.type === 'rival' || node.type === 'boss') addUnique(badges, defs.card);
-      if (node.type === 'rival' || node.type === 'boss' || profile.preenGuaranteed) addUnique(badges, defs.preen);
-      return badges;
-    }
-
-    if (node.type === 'market') {
-      [defs.scrap, defs.card, defs.waymark, defs.supply].forEach((badge) => addUnique(badges, badge));
-      return badges;
-    }
-    if (node.type === 'cache') {
-      [defs.scrap, defs.waymark, defs.supply, defs.card, defs.heal].forEach((badge) => addUnique(badges, badge));
-      return badges;
-    }
-    this.nodeChoiceList(node).forEach((choice) => choice.effects.forEach(fromEffect));
-    return badges;
-  }
-
   private showNodeTooltip(node: RouteNode, x: number, anchorY: number) {
     if (this.flockOverlayOpen || this.pauseOverlayOpen || this.settingsOverlayOpen || this.nodeChoiceOpen || this.marketOpen) return;
     this.children.getByName('route-node-tooltip')?.destroy();
@@ -2318,23 +2257,29 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
     const dismiss = () => container.destroy(true);
     this.input.once(Phaser.Input.Events.GAME_OUT, dismiss);
     container.once(Phaser.GameObjects.Events.DESTROY, () => this.input.off(Phaser.Input.Events.GAME_OUT, dismiss));
-    container.add(this.add.rectangle(cx, top + height / 2, width, height, 0x07121c, 0.98)
-      .setStrokeStyle(1, 0x7ab8d6, 0.65).setName('route-node-tooltip-frame'));
-    const addLine = (text: string, y: number, name: string, color: string, lines: number, size = 18) => {
+    const tooltipFrame = this.add.rectangle(cx, top + height / 2, width, height, 0x07121c, 0.98)
+      .setStrokeStyle(1, 0x7ab8d6, 0.65).setName('route-node-tooltip-frame');
+    container.add(tooltipFrame);
+    const addLine = (text: string, y: number, name: string, color: string, lines: number, size = 19) => {
       const label = this.add.text(cx - width / 2 + 20, top + y, '', {
         fontFamily: UI_FONT, fontSize: `${size}px`, color,
         fontStyle: size > 18 ? UI_BOLD : undefined,
         wordWrap: { width: width - 40, useAdvancedWrap: true },
       }).setResolution(2).setName(name);
       container.add(fitTextExcerpt(label, text, lines));
+      return y + label.height;
     };
-    addLine(detail.title, 16, 'route-node-title', UI_GOLD, 1, 22);
-    addLine(`GAIN  ${decision.benefit}`, 52, 'route-node-gain', '#bff4d0', 2);
-    addLine(`${detail.bossPrep ? 'TEST' : 'RISK'}  ${decision.risk}`, 106,
+    let next = addLine(detail.title, 16, 'route-node-title', UI_GOLD, 1, 22);
+    next = addLine(`GAIN  ${decision.benefit}`, next + 10, 'route-node-gain', '#bff4d0', 2);
+    next = addLine(`${detail.bossPrep ? 'TEST' : 'RISK'}  ${decision.risk}`, next + 8,
       detail.bossPrep ? 'route-boss-prep-test' : 'route-node-risk', '#ffc7b5', 2);
     if (detail.bossPrep) {
-      addLine(`PLAN  ${detail.bossPrep.hints[0] ?? detail.bossPrep.thesis}`, 162, 'route-boss-prep-plan', '#e7eef7', 3);
+      next = addLine(`PLAN  ${detail.bossPrep.hints[0] ?? detail.bossPrep.thesis}`, next + 8, 'route-boss-prep-plan', '#e7eef7', 3);
     }
+    // Shrink the frame to its copy and keep it resting just above the stop.
+    const fitted = Math.min(height, Math.ceil(next + 18));
+    tooltipFrame.setSize(width, fitted).setY(top + fitted / 2);
+    if (top + height + 12 <= anchorY) container.setY(height - fitted);
     return container;
   }
 
@@ -2347,7 +2292,7 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
     const { left: leftX, right: rightX, top, bottom } = this.routeLayout().graph;
     const colCount = Math.max(1, columns.length);
     const safeLeft = leftX + 132;
-    const safeRight = rightX - 102;
+    const safeRight = rightX - 120;
     const baseX = colCount > 1 ? safeLeft + (node.column * (safeRight - safeLeft)) / (colCount - 1) : (leftX + rightX) / 2;
     const topPad = ROUTE_NODE_ICON_SIZE / 2 + ROUTE_NODE_FOCUS_PAD + ROUTE_NODE_LAYOUT_PAD;
     const bottomPad = ROUTE_NODE_ICON_SIZE / 2 + ROUTE_NODE_FOCUS_PAD + ROUTE_NODE_LAYOUT_PAD;
@@ -2362,21 +2307,16 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
     const iconSize = node.type === 'boss' ? ROUTE_BOSS_NODE_ICON_SIZE : ROUTE_NODE_ICON_SIZE;
     const horizontalPad = iconSize / 2 + ROUTE_NODE_FOCUS_PAD + 8;
     const verticalPad = iconSize / 2 + ROUTE_NODE_FOCUS_PAD + 2;
-    const x = clamp(baseX, leftX + horizontalPad, rightX - horizontalPad);
+    // The boss stands a little apart, at the end of the flyway, inside the frame rail.
+    const x = clamp(node.type === 'boss' ? rightX - 32 - ROUTE_NODE_FOCUS_PAD - this.nodeRadius(true) : baseX, leftX + horizontalPad, rightX - horizontalPad);
     const y = clamp(baseY, top + verticalPad, bottom - verticalPad);
     return { x, y };
   }
 
   nodeVisualBounds(node: RouteNode) {
     const { x, y } = this.nodePosition(node);
-    const iconSize = node.type === 'boss' ? ROUTE_BOSS_NODE_ICON_SIZE : ROUTE_NODE_ICON_SIZE;
-    const horizontal = iconSize / 2 + ROUTE_NODE_FOCUS_PAD;
-    return {
-      left: x - horizontal,
-      right: x + horizontal,
-      top: y - iconSize / 2 - ROUTE_NODE_FOCUS_PAD,
-      bottom: y + iconSize / 2 + ROUTE_NODE_FOCUS_PAD
-    };
+    const reach = this.nodeRadius(node.type === 'boss') + ROUTE_NODE_FOCUS_PAD;
+    return { left: x - reach, right: x + reach, top: y - reach, bottom: y + reach };
   }
 
   private getEntryNode() {
@@ -2414,16 +2354,6 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
 
   routeCommitDelayMs() {
     return prefersReducedMotion() ? 0 : Math.round(ROUTE_COMMIT_STREAK_DELAY_MS / animationPaceTimeScale());
-  }
-
-  routeCommitStreakState() {
-    const count = countTextureInGameObjects(this.children.list, ROUTE_COMMIT_STREAK_TEXTURE);
-    return {
-      loaded: this.textures.exists(ROUTE_COMMIT_STREAK_TEXTURE),
-      rendered: count > 0,
-      count,
-      bursts: this.routeCommitStreakBursts
-    };
   }
 
   private routeCommitStreakFx(routeNodeId: string) {
@@ -2570,11 +2500,17 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
     return total;
   }
 
+  private waymarkSetTier(family: 'route' | 'economy') {
+    return this.relicImpact?.activeFamilyTier(this.runState.routeMarks, family, this.runState.flyway?.capstone) ?? 0;
+  }
+
   private applyRouteMarkTrigger(trigger: string) {
+    let idx = 0;
     for (const id of this.runState.routeMarks ?? []) {
       const mark = alphaRouteMarkLibrary.get(id);
       if (!mark || mark.trigger !== trigger) continue;
       routeMarkEffects(mark).forEach((effect) => this.resolveRouteEffect(effect));
+      this.relicImpact?.handleRouteMarkTriggered(this, this.runState.startedAtMs, this.runState.seed, this.runState.routeMarks.length, mark, idx++);
       this.runState.routeLog.push(`${mark.name}: ${mark.description}`);
     }
     this.runState.routeLog = this.runState.routeLog.slice(-8);
@@ -3005,6 +2941,13 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
         this.runState.routeLog.push(`Basin Waymarks add ${bonusHeal} Cohesion.`);
       }
       this.applyRouteMarkTrigger('basinHeal');
+    }
+    if (pending.nodeType === 'basin' || pending.nodeType === 'nest') {
+      const runKey = this.relicImpact?.makeRelicRunKey(this.runState.startedAtMs, this.runState.seed);
+      const tempered = runKey && this.relicImpact ? this.relicImpact.temperPackedSupplies(runKey, this.runState.supplies) : [];
+      if (tempered.length > 0) {
+        this.runState.routeLog.push(`Packed Supplies tempered (+) at ${routeNodeTypeLabel(pending.nodeType)}.`);
+      }
     }
     if (pending.nodeType === 'cache') this.applyRouteMarkTrigger('cacheChoice');
     if (pending.nodeType === 'signal') {
@@ -3856,18 +3799,6 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
     });
   }
 
-  private showRewardWaymarkDetail(mark: RuntimeRouteMark, anchorX: number, anchorY: number) {
-    this.showMarketItemDetail({
-      title: mark.name,
-      kicker: `${routeMarkFamilyLabel(mark.family)} Waymark / ${mark.rarity} / ${mark.source}`,
-      body: mark.description,
-      meta: `Trigger: ${formatWaymarkTrigger(mark.trigger, routeMarkEffects(mark))}\nEffect: ${routeMarkEffectText(mark)}`,
-      accent: UI_FIELD.gold,
-      anchorX,
-      anchorY
-    });
-  }
-
   private showRewardSupplyDetail(supply: RuntimeSupply, anchorX: number, anchorY: number) {
     this.showMarketItemDetail({
       title: supply.name,
@@ -3962,6 +3893,7 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
       grantCard: (selector) => this.grantCard(selector),
       preenFirstAvailableCard: () => this.preenFirstAvailableCard(),
       releaseFirstReleasable: (count) => this.releaseFirstReleasable(count),
+      suppliesPrimed: this.waymarkSetTier('route') >= 2,
       random: this.routeRewardRng(this.runState, salt),
       scaleRouteHeal: (n) => scaledRouteHeal(n, this.runState.difficulty),
     };
@@ -3999,15 +3931,22 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
     const id = this.runState.supplies[index];
     const supply = id ? alphaSupplyLibrary.get(id) : undefined;
     if (!supply || supply.timing === 'combat') return;
-    supply.effects.forEach((effect) => this.resolveRouteEffect(effect));
+    const runKey = this.relicImpact?.makeRelicRunKey(this.runState.startedAtMs, this.runState.seed);
+    const tempered = Boolean(runKey && this.relicImpact?.isSupplyTempered(runKey, id));
+    const allEffects = [...supply.effects, ...(tempered && this.relicImpact ? this.relicImpact.temperedBonusEffectsForSupply(supply) : [])];
+    allEffects.forEach((effect) => this.resolveRouteEffect(effect));
+    this.relicImpact?.recordSupplyUsedGlobal(id);
+    const canteen = runKey && this.relicImpact ? this.relicImpact.consumeTemperedOrCanteenSupply(runKey, id) : undefined;
     this.recordRouteSupplyFeedback(supply);
-    this.runState.supplies.splice(index, 1);
+    if (!canteen?.retainForSecondSip) {
+      this.runState.supplies.splice(index, 1);
+    }
     const remainingUsable = this.routeUsableSupplyIndices();
     this.supplyDrawerFocusIndex = remainingUsable[0] ?? 0;
     this.supplyDrawerArmedIndex = undefined;
     this.supplyDrawerInputActive = true;
     (this.runState.suppliesUsed ??= []).push(id);
-    this.runState.routeLog.push(`Used ${supply.name}: ${supply.description}`);
+    this.runState.routeLog.push(`Used ${supply.name}${tempered ? '+' : ''}: ${supply.description}`);
     this.runState.routeLog = this.runState.routeLog.slice(-8);
     this.renderAll();
   }
@@ -4434,21 +4373,6 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
     return [...rows.values()].slice(0, 5);
   }
 
-  routeChoiceChangeAmountText(row: { before: string; after: string }) {
-    const leadingNumber = (value: string) => {
-      const match = /^([+-]?\d+)/.exec(value);
-      return match ? Number(match[1]) : undefined;
-    };
-    const before = leadingNumber(row.before);
-    const after = leadingNumber(row.after);
-    if (before !== undefined && after !== undefined && before !== after) {
-      const delta = after - before;
-      return `${delta > 0 ? '+' : ''}${delta}`;
-    }
-    if (/^[+-]\d+/.test(row.after)) return row.after;
-    return row.after;
-  }
-
   eventChoices() {
     const node = currentMap().nodes.find((candidate) => candidate.id === this.nodeChoiceNodeId);
     return node ? this.nodeChoiceList(node).map((choice, index) => node.type === 'cache'
@@ -4732,50 +4656,8 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
     this.add.rectangle(x, y - height / 2 + 2, w - 28, 1.5, 0xf2d398, 0.34);
   }
 
-  routeChoiceDecisionFrameState() {
-    const key = uiIconAssets['route-choice-decision-frame'].key;
-    const count = this.children.list.filter((child) => (
-      ('texture' in child && (child as Phaser.GameObjects.Image).texture?.key === key) || child.name === 'route-choice-decision-frame'
-    )).length;
-    return {
-      loaded: this.textures.exists(key),
-      rendered: count > 0,
-      count
-    };
-  }
-
-  routeEventTitlePlaqueState() {
-    const key = uiIconAssets['route-event-title-plaque'].key;
-    const count = this.children.list.filter((child) => child.name === 'route-event-title-plaque').length;
-    return {
-      loaded: this.textures.exists(key),
-      rendered: count > 0,
-      count
-    };
-  }
-
-  routeChoiceOptionFrameState() {
-    const key = uiIconAssets['route-choice-option-frame'].key;
-    const count = this.children.list.filter((child) => child.name === 'route-choice-option-frame').length;
-    return {
-      loaded: this.textures.exists(key),
-      rendered: count > 0,
-      count
-    };
-  }
-
   routeChoiceDetailFrameState() {
     const key = uiIconAssets['route-choice-detail-frame'].key;
-    const count = countTextureInGameObjects(this.routeChoiceHover?.list ?? [], key);
-    return {
-      loaded: this.textures.exists(key),
-      rendered: count > 0,
-      count
-    };
-  }
-
-  routeChoicePreviewRowFrameState() {
-    const key = uiIconAssets['route-choice-preview-row-frame'].key;
     const count = countTextureInGameObjects(this.routeChoiceHover?.list ?? [], key);
     return {
       loaded: this.textures.exists(key),
@@ -4817,7 +4699,7 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
       color: choice.locked ? '#a9b3bb' : '#f3e6c9', resolution: 2,
       wordWrap: { width: w - 162 }, maxLines: 1
     }).setName('route-choice-title');
-    const summary = choice.locked ? choice.lockedText ?? 'Locked' : routeEffectSummary(choice.effects);
+    const summary = choice.locked ? choice.lockedText ?? 'Locked' : routeEffectSummary(choice.effects).replaceAll(' / ', ', ');
     const detail = this.add.text(left + 54, y - h / 2 + (h >= 84 ? 36 : 33), summary, {
       fontFamily: UI_FONT, fontSize: '19px', color: choice.locked ? '#e5a59c' : '#b8cdd2',
       resolution: 2, wordWrap: { width: w - 162, useAdvancedWrap: true }, maxLines: h >= 84 ? 2 : 1, lineSpacing: 0
@@ -4826,6 +4708,14 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
     // time while keeping the full copy in the adjacent read-only detail view.
     fitTextExcerpt(title, choice.text, 1);
     fitTextExcerpt(detail, summary, h >= 84 ? 2 : 1);
+    if (detail.getData('truncated')) {
+      // "Heal 3" and "Supply" say enough when the full words would be cut off.
+      const brief = summary.replace(/\b(Heal \d+) Cohesion/g, '$1').replace(/\b(?:Pack|Gain) a (Supply|Waymark)/g, '$1'), lines = h >= 84 ? 2 : 1;
+      fitTextExcerpt(detail, brief, lines);
+      // When a line must be cut short, cut a gain rather than the price.
+      const price = (part: string) => (/(^|\s)-\d|Snag/.test(part) ? 0 : 1);
+      if (!choice.locked && detail.getData('truncated')) fitTextExcerpt(detail, brief.split(', ').sort((a, b) => price(a) - price(b)).join(', '), lines);
+    }
     const titleOverflow = Boolean(title.getData('truncated'));
     const detailOverflow = Boolean(detail.getData('truncated'));
     bg.setData('hasOverflowDetail', titleOverflow || detailOverflow).setData('focused', focused);
@@ -5016,17 +4906,6 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
     const layout = this.marketShelfLayout();
     const serviceCount = this.marketUtilityShelf.filter((listing) => listing.id !== 'supply').length;
     return { x: layout.utilityX + 300, y: layout.serviceBaseY + serviceCount * 58 };
-  }
-
-  marketPurchaseFlourishState() {
-    const key = uiIconAssets['market-purchase-flourish'].key;
-    const count = this.children.list.filter((child) => ('texture' in child && (child as Phaser.GameObjects.Image).texture?.key === key) || child.name === 'market-purchase-flourish').length;
-    return {
-      loaded: this.textures.exists(key),
-      rendered: count > 0,
-      count,
-      bursts: this.marketPurchaseFlourishBursts
-    };
   }
 
   private renderMarketPurchaseFeedback(x: number, y: number, accent = UI_FIELD.gold) {
@@ -5334,6 +5213,7 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
   private createMarketWaymarkShelf(rng: () => number): MarketWaymarkListing[] {
     const picked = new Set<string>();
     const listings: MarketWaymarkListing[] = [];
+    const econDiscount = this.waymarkSetTier('economy') >= 2 ? 0.85 : 1;
     for (const slot of alphaMarketConfig.routeMarkSlots) {
       const pool = MARKET_ROUTE_MARK_IDS
         .filter((id) => !this.hasRouteMark(id) && !picked.has(id))
@@ -5344,17 +5224,20 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
       picked.add(id);
       listings.push({
         id,
-        price: priceInBand(slot.price, rarityStep(mark.rarity))
+        price: Math.max(40, Math.round(priceInBand(slot.price, rarityStep(mark.rarity)) * econDiscount))
       });
     }
     return listings;
   }
 
   private marketWaymarkWeight(id: string) {
-    const rarity = alphaRouteMarkLibrary.get(id)?.rarity ?? 'common';
-    if (rarity === 'rare') return 24 + activeMapIndex * 5;
-    if (rarity === 'uncommon') return 58 + activeMapIndex * 4;
-    return 100;
+    const mark = alphaRouteMarkLibrary.get(id);
+    const rarity = mark?.rarity ?? 'common';
+    const famCount = mark ? this.runState.routeMarks.filter((oid) => alphaRouteMarkLibrary.get(oid)?.family === mark.family).length : 0;
+    const resonanceBonus = famCount === 1 || famCount === 3 ? 35 : 0;
+    if (rarity === 'rare') return 24 + activeMapIndex * 5 + resonanceBonus;
+    if (rarity === 'uncommon') return 58 + activeMapIndex * 4 + resonanceBonus;
+    return 100 + resonanceBonus;
   }
 
   private createMarketUtilityShelf(rng: () => number): MarketUtilityListing[] {
@@ -5550,7 +5433,9 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
   private addRouteMark(markId: string) {
     const result = addWaymarkWithCapacity(this.runState.routeMarks, markId);
     this.runState.routeMarks = result.routeMarks;
-    if (result.replaced) {
+    if (this.relicImpact) {
+      this.relicImpact.handleRouteAddMark(this, this.runState, markId, result.replaced);
+    } else if (result.replaced) {
       const gained = alphaRouteMarkLibrary.get(markId)?.name ?? 'Waymark';
       const replaced = alphaRouteMarkLibrary.get(result.replaced)?.name ?? 'older Waymark';
       this.runState.routeLog.push(`${gained} replaces ${replaced}.`);
@@ -5748,11 +5633,12 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
     this.renderAll();
   }
 
-  private openWaymarkDrawer() {
+  openWaymarkDrawer(selectId?: string) {
     const marks = this.ownedRouteMarkDefs();
     this.waymarkDrawerOpen = true;
-    this.routeWaymarkScroll = 0;
-    this.routeWaymarkSelectedId = marks[0]?.id;
+    const targetIdx = selectId ? marks.findIndex((m) => m.id === selectId) : -1;
+    this.routeWaymarkScroll = targetIdx >= 0 ? Math.max(0, Math.floor(targetIdx / 3) - 1) : 0;
+    this.routeWaymarkSelectedId = targetIdx >= 0 ? selectId : marks[0]?.id;
     this.routeWaymarkPinnedId = undefined;
     this.waymarkReviewFailed = false;
     this.deckOverlayOpen = false;
@@ -5777,7 +5663,7 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
     });
   }
 
-  private openSupplyDrawer(inputActive = false) {
+  openSupplyDrawer(inputActive = false) {
     const usable = this.routeUsableSupplyIndices();
     this.supplyDrawerOpen = true;
     this.supplyDrawerFocusIndex = usable[0] ?? 0;
@@ -5932,25 +5818,8 @@ export class RouteScene extends Phaser.Scene implements FlywaySceneHost, Waymark
   }
 
   private routeWaymarkReviewEntry(mark: RuntimeRouteMark): SceneWaymarkReviewEntry {
-    return ownedWaymarkReviewEntry(mark);
-  }
-
-  routeWaymarkTextEntry(mark: RuntimeRouteMark) {
-    return {
-      id: mark.id,
-      name: mark.name,
-      family: routeMarkFamilyLabel(mark.family),
-      rarity: mark.rarity,
-      source: mark.source,
-      trigger: formatWaymarkTrigger(mark.trigger, routeMarkEffects(mark)),
-      description: mark.description,
-      effects: routeMarkEffects(mark).map((effect, index) => ({
-        order: index + 1,
-        text: formatEffects([effect]),
-        grammar: effect,
-      })),
-      tags: waymarkSynergyTags(mark),
-    };
+    const base = ownedWaymarkReviewEntry(mark);
+    return this.relicImpact ? this.relicImpact.decorateWaymarkEntry(base, this.runState.startedAtMs, this.runState.seed, this.runState.routeMarks, this.runState.flyway?.capstone, mark.family) : base;
   }
 
 

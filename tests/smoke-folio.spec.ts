@@ -2488,8 +2488,8 @@ test('owned Folio launches the exact saved deck across pointer keyboard and cont
 test('owned starter templates create reversible Folios across pointer keyboard and controller without granting cards', async ({ page }) => {
   test.setTimeout(180_000);
   const starters = {
-    fledgling: ['major_00', 'wands_ace', 'wands_fledgling', 'swords_ace', 'swords_fledgling', 'cups_ace', 'cups_fledgling', 'pentacles_04', 'pentacles_fledgling', 'aviary_25'],
-    spark_caller: ['wands_ace', 'wands_02', 'wands_03', 'wands_05', 'wands_fledgling', 'wands_outrider', 'major_19', 'aviary_28', 'swords_ace', 'pentacles_fledgling'],
+    fledgling: ['major_00', 'wands_ace', 'wands_fledgling', 'swords_ace', 'swords_outrider', 'cups_ace', 'cups_08', 'pentacles_04', 'pentacles_fledgling', 'aviary_25'],
+    spark_caller: ['wands_ace', 'wands_02', 'wands_03', 'wands_05', 'wands_fledgling', 'wands_outrider', 'major_19', 'pentacles_04', 'swords_ace', 'pentacles_fledgling'],
     talon: ['swords_ace', 'swords_02', 'swords_03', 'swords_04', 'swords_fledgling', 'swords_08', 'major_18', 'aviary_29', 'pentacles_04', 'cups_03'],
   };
   const discovered = [...new Set(Object.values(starters).flat())];
@@ -2594,9 +2594,9 @@ test('owned starter templates create reversible Folios across pointer keyboard a
     runMode: 'full',
   });
   expect(fledglingOption).toMatchObject({ ownedCount: 10, missingCount: 0, unlocked: true, available: true });
-  expect(sparkOption).toMatchObject({ unlocked: true, available: false, reason: 'Claim 6 starter cards' });
-  expect(sparkOption.missingIds).toHaveLength(6);
-  expect(sparkOption.missingNames).toHaveLength(6);
+  expect(sparkOption).toMatchObject({ unlocked: true, available: false, reason: 'Claim 5 starter cards' });
+  expect(sparkOption.missingIds).toHaveLength(5);
+  expect(sparkOption.missingNames).toHaveLength(5);
   expect(talonOption).toMatchObject({ unlocked: false, available: false, reason: 'Leader locked' });
   const modalTargets = await page.evaluate(() => {
     const profile: any = window.__birdSquadGame.scene.getScene('ProfileScene');

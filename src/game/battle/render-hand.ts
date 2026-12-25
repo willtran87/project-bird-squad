@@ -199,18 +199,30 @@ export const HAND_RULE_PANEL_HEIGHT = 110;
 export const HAND_ART_WINDOW = 90;
 export const HAND_COMPACT_ART_WINDOW = 54;
 const HAND_RULE_TOP_PAD = 5;
+const HAND_RULE_LINE_GAP = 1;
+/** One line of a 21px card name. */
+const CARD_TITLE_LINE = 24;
 
 /** Choose phrasing, type size and panel height so the face shows every
  * effect: full wording, then the compact dialect at shrinking sizes, then
- * taller panels. Only later-resolving clauses may ever yield to "Inspect". */
+ * taller panels. Only later-resolving clauses may ever yield to "Inspect".
+ *
+ * Linux and double-density screens can measure every line a pixel taller. Judged by
+ * that, a full card would drop a text size there and lay out differently from the same
+ * card elsewhere. So lines keep a fixed pitch: taller ones are drawn closer together,
+ * and the text still ends inside its panel. */
 export function fitHandFaceRules(label: Phaser.GameObjects.Text, readable: string, panelHeights: number[]) {
   const full = actionFirstHandRules(readable);
   const compact = compactHandRules(readable);
   const fitsAt = (size: number, panel: number, tidy = false) => (text: string) => {
+    const pitch = Math.round(size * 1.1) + HAND_RULE_LINE_GAP;
     label.setFontSize(size).setText(text);
+    const gap = Math.min(HAND_RULE_LINE_GAP, pitch - label.getTextMetrics().fontSize);
+    if (label.lineSpacing !== gap) label.setLineSpacing(gap);
+    const lines = label.getWrappedText();
     // At roomy sizes, also refuse a stranded one-word line ("Gain" / "1 Resonance.").
-    const stranded = tidy && label.getWrappedText().some(line => /^\S+$/.test(line.trim()));
-    return !stranded && label.height <= panel - HAND_RULE_TOP_PAD - 2;
+    const stranded = tidy && lines.some(line => /^\S+$/.test(line.trim()));
+    return !stranded && Math.min(label.height, lines.length * pitch - HAND_RULE_LINE_GAP) <= panel - HAND_RULE_TOP_PAD - 2;
   };
   const heights = [...new Set(panelHeights)].sort((a, z) => a - z);
   const candidates: Array<[number, number, string, string]> = [[21, heights[0], full, 'full']];
@@ -229,15 +241,15 @@ export function fitHandFaceRules(label: Phaser.GameObjects.Text, readable: strin
     if (!tidy) continue;
     // A wrap that strands a one-word condition ("… if / Resonance.") reads as a
     // loose keyword. Break before the "if" instead when that fits tidily.
-    const bound = text.replace(/ if (\S+)$/gm, `${String.fromCharCode(10)}if $1`);
+    const bound = text.replace(/ if (\S+)$/gm, '\nif $1');
     if (bound !== text && fitsAt(size, panel, true)(bound)) return { text: bound, fontSize: size, panelHeight: panel, omitted: 0, tier };
   }
-  const floor = HAND_RULE_FONT_TIERS[HAND_RULE_FONT_TIERS.length - 1];
-  const tallest = heights[heights.length - 1];
+  const floor = HAND_RULE_FONT_TIERS.at(-1)!;
+  const tallest = heights.at(-1)!;
   const deferred = fitDeferredHandRules(compact, fitsAt(floor, tallest));
   if (deferred) return { ...deferred, fontSize: floor, panelHeight: tallest, tier: 'deferred-omitted' };
   // Nothing may hide: grow the panel to the text rather than clip a rule.
-  label.setFontSize(floor).setText(compact);
+  fitsAt(floor, tallest)(compact);
   return { text: compact, fontSize: floor, panelHeight: Math.ceil(label.height) + HAND_RULE_TOP_PAD + 2, omitted: 0, tier: 'overflow' };
 }
 
@@ -421,7 +433,8 @@ function renderCard(
     wordWrap: { width: cardWidth - 48, useAdvancedWrap: true }, maxLines: 2, resolution: 2,
   }).setName('combat-card-title');
   fitCardText(title, card.name, 2);
-  const bannerHeight = Math.max(38, Math.ceil(title.height) + 8);
+  // A fixed line height, for the same reason as in fitHandFaceRules: the banner decides how much room the rules get.
+  const bannerHeight = Math.max(38, Math.min(2, title.getWrappedText().length) * CARD_TITLE_LINE + 8);
   target.add(scene.add.rectangle(centerX, top + CARD_ART_INSET + bannerHeight / 2, cardWidth - CARD_ART_INSET * 2, bannerHeight, 0x081624, 0.94)
     .setName('combat-card-title-panel'));
   target.add(scene.add.rectangle(centerX, top + CARD_ART_INSET + bannerHeight, cardWidth - CARD_ART_INSET * 2, 2, card.accent, card.canPay ? 0.9 : 0.4)
@@ -432,7 +445,7 @@ function renderCard(
   // raise its rules panel, but never into the 90px art window under the title.
   const summary = scene.add.text(left + 7, 0, '', {
     fontFamily,
-    fontSize: '21px', resolution: 2, lineSpacing: 1,
+    fontSize: '21px', resolution: 2, lineSpacing: HAND_RULE_LINE_GAP,
     color: card.canPay ? '#e5edf0' : '#a8b6bf',
     align: 'left',
     wordWrap: { width: cardWidth - 14, callback: (text: string, label: Phaser.GameObjects.Text) =>

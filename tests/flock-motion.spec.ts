@@ -80,7 +80,7 @@ test('Flock Motion five canonical action styles are bounded and reduced motion k
     const actor = await page.evaluate(({ id }) => {
       const b = (window as any).__birdSquadGame.scene.getScene('BattleScene'), card = b.allDeckCards().find((c: any) => c.id === id);
       if (!card) throw Error(`Missing representative ${id}`);
-      b.hand = [card, ...b.hand.filter((c: any) => c.id !== id)].slice(0, 5); b.energy = 99; b.enemies[0].hp = b.enemies[0].maxHp = 1000; b.renderAll();
+      b.hand = [card, ...b.hand.filter((c: any) => c.id !== id)]; b.energy = 99; b.enemies[0].hp = b.enemies[0].maxHp = 1000; b.renderAll();
       const audioBefore = (window as any).__birdSquadAudio().cueRequests.card ?? 0;
       b.playCard(card, b.enemies[0].id, { resolveDelayMs: 800 });
       const a = b.fxLayer.getByName('combat-card-cast-ghost'), start = { x: a.x, y: a.y };

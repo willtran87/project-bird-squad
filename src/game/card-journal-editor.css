@@ -4,12 +4,14 @@
   transform: translate(-50%, -50%);
   padding: 0;
   max-width: none;
-  border: 1.5px solid #c9b079;
+  border: 1.5px solid #d8bc77;
   border-radius: 12px;
-  background: linear-gradient(180deg, #0d1a28 0%, #08111b 100%);
+  background:
+    radial-gradient(120% 60% at 50% 0%, rgba(141, 244, 255, 0.08) 0%, transparent 65%),
+    linear-gradient(180deg, #112233 0%, #08121d 100%);
   color: #edf2f7;
   font: 18px/1.45 BirdSquadUI, ui-sans-serif, system-ui, -apple-system, sans-serif;
-  box-shadow: 0 22px 68px rgba(0, 0, 0, 0.72), inset 0 0 0 1px rgba(242, 211, 152, 0.18);
+  box-shadow: 0 26px 76px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 242, 204, 0.26), inset 0 0 0 1px rgba(216, 188, 119, 0.18);
   overflow: hidden;
 }
 #codex-card-journal-editor[open] { display: grid; grid-template-rows: minmax(0, 1fr) auto; }

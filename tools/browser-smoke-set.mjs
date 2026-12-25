@@ -1,5 +1,5 @@
 // The release smoke and district-upgrade specs that must pass in every
-// browser. CI runs them in Firefox and WebKit (tools/run-cross-browser-smoke.mjs);
+// browser. CI runs them in Firefox and WebKit (tools/ci-tests.mjs);
 // the Chromium pass is part of the PR gate (playwright.gate.config.ts) and of
 // the full regression on main.
 export const browserSmokeFiles = [

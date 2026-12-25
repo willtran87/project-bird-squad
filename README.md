@@ -5,11 +5,18 @@ streetwise bird crew, singleton deckbuilding, and risky Molt turns.
 
 ## Supported Displays
 
-The playable build supports desktop browsers and landscape tablets with a
-viewport of at least 1000x560 CSS pixels. Portrait and compact phone displays
-show a branded platform gate and pause the Phaser loop without discarding the
-current run. Rotating or returning to a supported display resumes the same game
-state.
+The playable build supports desktop browsers, landscape tablets and phones held
+in landscape. Below 1000x560 CSS pixels it plays through a compact lens that
+magnifies the same layout. Portrait screens and windows below 560x320 show a
+branded platform gate and pause the Phaser loop without discarding the current
+run. Rotating or returning to a supported display resumes the same game state.
+
+## Opening Film
+
+Every time the game loads, it plays the 17-shot cold open, animated pixel art
+drawn entirely from code, before the title. Skip it with the Skip button,
+Escape, or a controller's B button. Watch it again with **Replay Opening** on
+the title, or **Settings → Opening Film**.
 
 ## Safe Practice
 
@@ -39,7 +46,8 @@ The short version:
 - visual identity: `docs/art/art-bible.md`
 - runtime data: `data/game/`
 - card identity data: `data/cards/`
-- progress and handoff notes: `docs/project/progress.md`
+- progress and handoff notes: `progress.md` (newest first); June and July 2026
+  history is in `docs/project/progress.md`
 
 ## Project Map
 
@@ -56,7 +64,7 @@ The short version:
 | `data/game/` | Runtime-ready cards, enemies, encounters, route maps, items, economy, and district content. |
 | `docs/game/` | Playable design, core gameplay, run rules, and Alpha scope. |
 | `docs/art/` | Art bible, prompt rules, species/style/suit direction. |
-| `docs/project/` | Runtime architecture, progress log, performance notes, and repo stewardship notes. |
+| `docs/project/` | Runtime architecture, the June and July 2026 progress log, performance notes, and repo stewardship notes. |
 | `docs/README.md` | Documentation index and ownership guide. |
 | `tools/` | Local validation scripts, reference material, and future project tooling. Not runtime code. |
 | `tests/` | Playwright smoke tests driven by the text-state harness. |
@@ -79,24 +87,32 @@ npm run preview
 
 | Command | Tests | Time at 3 workers | Use |
 | --- | --- | --- | --- |
-| `npm run test:e2e:gate` | about 220 | about 15 min | Every change: ordered-sequence smoke set, feature, save/resume and typography specs |
-| `npm run test:e2e:standard` | about 1,220 | about 1.8 h | Before merging large work: everything except the long specs |
+| `npm run test:e2e:gate` | about 185 | about 15 min | Every change: ordered-sequence smoke set, feature, save/resume and typography specs |
+| `npm run test:e2e:standard` | about 1,150 | about 1.8 h | Before merging large work: everything except the long specs |
 | `npm run test:e2e:long` | 57 | about 50 min | Nightly: full start-to-finish flights and catalog sweeps |
-| `npm run test:e2e` | all 1,277 | about 2.5 h | Before a release |
+| `npm run test:e2e` | all 1,210 | about 2.5 h | Before a release |
 
 Each run builds first. Set `BIRD_SQUAD_REUSE_BUILD=1` to serve the existing
 `.artifacts/build` when it already matches the source, and
 `BIRD_SQUAD_WORKERS=<n>` to change the default of 3 workers. Files are split
 across workers, so tests must not depend on each other's state.
 
-In CI the game is built once per run and every test job serves that build,
-with two workers per job:
+In CI the game is built once per run and every test job serves that build. The
+Pages build check (unit tests, validators and size budgets) runs beside the
+tests, so those failures show within minutes:
 
-| When | What runs |
+| When | What else runs |
 | --- | --- |
-| Pull request | The gate (4 shards), including the release smoke set in Chromium, and the Pages build check: about 10-12 min |
-| Push to `main` | The full Chromium regression (16 single-worker shards), campaign journeys (3), and the release smoke set in Firefox and WebKit; GitHub Pages deploys only when all of it passes |
-| Nightly, manual runs, PRs labelled `full-ci` | Everything above plus the long live-control reference flights |
+| Pull request | The gate, including the release smoke set in Chromium (10 jobs) |
+| Push to `main` | The full Chromium regression (10 jobs), campaign journeys (4), and the release smoke set in Firefox (1) and WebKit (3); GitHub Pages deploys only when all of it passes |
+| Nightly, manual runs, PRs labelled `full-ci` | The same as `main` plus the long live-control reference flights (2). The gate is left out because the regression and campaigns already contain every gate test |
+
+`tools/ci-tests.mjs` gives each job an equal share of test time, using the
+durations in `tools/ci-test-times.json`, and fails a job if any of its tests has
+no result. A test without a recorded time still runs. When jobs drift apart,
+refresh the times from a finished `full-ci` or gate run:
+`node tools/ci-tests.mjs times <run id>`. GitHub runs 20 jobs at once, so adding
+jobs beyond that makes a run slower.
 
 The release smoke set lives in `tools/browser-smoke-set.mjs`;
 `npm run test:cross-browser` runs it locally in every browser.
@@ -105,7 +121,7 @@ The release smoke set lives in `tools/browser-smoke-set.mjs`;
 
 - Put gameplay implementation in `src/`.
 - Put durable design decisions in `docs/game/` or `docs/art/`.
-- Put project progress and handoff notes in `docs/project/`.
+- Put project progress and handoff notes at the top of `progress.md`.
 - Put card/source data in `data/cards/` and runtime-ready game data in
   `data/game/`, not in docs.
 - Keep card definitions canonical in one place. Docs may summarize card data,

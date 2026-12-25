@@ -84,7 +84,7 @@ export function waymarkBuildRead(
       .replace(/([a-z])([A-Z])/g, '$1 $2')
       .toLowerCase();
     const known: Record<string, [string, string]> = {
-      basinHeal: ['Improves healing at Basin stops', '+ BASIN RECOVERY'],
+      basinHeal: ['Improves healing at Roost stops', '+ ROOST RECOVERY'],
       afterMarketPurchase: ['Rewards later Market purchases', '+ MARKET BUY'],
       afterStreetEncounter: ['Rewards later Street victories', '+ STREET WIN'],
       cacheChoice: ['Rewards later Cache choices', '+ CACHE'],

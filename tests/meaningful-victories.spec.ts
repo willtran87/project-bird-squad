@@ -52,8 +52,8 @@ test('Meaningful Victories reward benefits are complete and do not invent pairin
     expect(primaryBenefit(card)).not.toMatch(/\.\.\.|…/);
     expect(primaryBenefit(card)).toMatch(/[.]$/);
     const brief=decisionBrief(card,[]);
-    expect(brief.pairing).toBe('No verified owned pairing.');
-    expect(brief.details).toContain('No supported pairing fits');
+    expect(brief.pairing).toBe('No combo in your deck yet.');
+    expect(brief.details).toContain('None of your cards sets this one up');
   }
 });
 

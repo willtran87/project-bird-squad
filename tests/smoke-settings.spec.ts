@@ -751,7 +751,7 @@ test('reinforced color cues persist and add suit shapes plus labels to combat de
         .map((child: any) => ({ label: child.getData('label'), shape: child.getData('shape') })),
     };
   });
-  expect(handCues.cues).toHaveLength(handCues.hand);
+  expect(handCues.cues).toHaveLength(Math.min(5, handCues.hand));
   expect(handCues.cues.every((cue: any) => cue.label && cue.shape)).toBe(true);
   await page.screenshot({ path: '.artifacts/test-results/color-cues/reinforced-hand.png' });
 
@@ -1383,7 +1383,9 @@ test('grouped Settings isolate hidden controls and preserve focus and values acr
       await clickNamedGameObject(page, sceneKey, `system-settings-section-${index}-hit`);
       await expect.poll(async () => (await snapshot()).focus?.section).toBe(section.label);
       const current = await snapshot();
-      expect(current.visible.sort((a, b) => a - b)).toEqual([...section.rows].sort((a, b) => a - b));
+      // The title alone also offers the Opening Film replay.
+      const rows = sceneKey === 'MenuScene' && section.label === 'Presentation' ? [...section.rows, 18] : section.rows;
+      expect(current.visible.sort((a, b) => a - b)).toEqual([...rows].sort((a, b) => a - b));
       expect(current.enabled.sort((a, b) => a - b)).toEqual(current.visible);
       expect(current.bounds.every((box) => box.left >= 640 && box.right <= 1180 && box.top >= 190 && box.bottom <= 590)).toBe(true);
       current.bounds.forEach((box, index) => {
@@ -1472,7 +1474,7 @@ test('settings are fully navigable by keyboard and standard gamepad controls', a
   expect(beforeOpenListeners).toBe(1);
   expect(opened.listenerCount).toBe(2);
   expect(opened.focusRings).toBe(1);
-  expect(opened.rowTargets).toBe(18);
+  expect(opened.rowTargets).toBe(19);
   expect(opened.ring).toMatchObject({ index: 0, label: 'Audio' });
 
   const initialMusic = opened.state.audio.musicVolume;
@@ -1615,10 +1617,10 @@ test('keyboard bindings persist, swap conflicts, and apply live across scenes', 
 
   await page.keyboard.press('s');
   await expect.poll(async () => (await controlsSnapshot()).state.settingsOpen).toBe(true);
-  // 18 rows since Fast Mode (Presentation) and Rumble (Controls) joined Settings.
+  // 19 rows on the title: the Opening Film replay (Presentation) is offered only there.
   await expect.poll(async () => {
     const snapshot = await controlsSnapshot();
-    return snapshot.settingsFocusRings === 1 && snapshot.settingsRows === 18;
+    return snapshot.settingsFocusRings === 1 && snapshot.settingsRows === 19;
   }).toBe(true);
   await page.keyboard.press('PageUp');
   await expect.poll(async () => (await controlsSnapshot()).state.settingsFocus).toMatchObject({ index: 5, label: 'Controls' });
@@ -1712,7 +1714,7 @@ test('keyboard bindings persist, swap conflicts, and apply live across scenes', 
   await expect.poll(async () => (await controlsSnapshot()).state.settingsOpen).toBe(true);
   await expect.poll(async () => {
     const snapshot = await controlsSnapshot();
-    return snapshot.settingsFocusRings === 1 && snapshot.settingsRows === 18;
+    return snapshot.settingsFocusRings === 1 && snapshot.settingsRows === 19;
   }).toBe(true);
   await page.keyboard.press('PageUp');
   await page.keyboard.press('Enter');

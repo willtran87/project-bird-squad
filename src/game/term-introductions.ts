@@ -37,7 +37,7 @@ export const TERM_INTRODUCTIONS: ReadonlyArray<{ term: string; line: string }> =
   { term: 'Resonance', line: 'Resonance: a banked combo charge. Bank it now, spend it on payoffs.' },
   { term: 'Open Sky', line: 'Open Sky (vulnerable): the flock takes extra attack damage while exposed.' },
   { term: 'Molt', line: 'Molt: for one turn cards cost 1 less and use their Molt side. Roost leaves Open Sky.' },
-  { term: 'Surge', line: 'Surge: full Flow adds +1 damage and +1 Cover until an unblocked hit.' },
+  { term: 'Surge', line: 'Surge: full Flow adds +2 damage and +2 Cover until an unblocked hit.' },
   { term: 'Scatter', line: 'Scatter: low Cohesion weakens damage and Cover. Heal or fill Flow to recover.' },
   { term: 'Fouled', line: 'Fouled (poison): costs Cohesion at the start of each turn, then fades by 1.' },
   { term: 'Retain', line: 'Retain: keep cards in hand through Roost to set up a later turn.' },
