@@ -37,12 +37,8 @@ export function renderStorageRecoveryNotice(
 ): void {
   const recovered = notice.outcome === 'recovered';
   const accent = recovered ? 0x8fd6a0 : 0xf0c36f;
-  scene.add.rectangle(872, 574, 744, 100, 0x05070c, 0.94)
-    .setStrokeStyle(1, accent, 0.74)
-    .setName('storage-recovery-notice');
-  scene.add.rectangle(514, 574, 4, 64, accent, 0.92)
-    .setName('storage-recovery-notice');
-  scene.add.text(882, 574, notice.text, {
+  // Sits above the title's bottom dock (its frame starts at 590) and grows upward with the message.
+  const text = scene.add.text(882, 0, notice.text, {
     fontFamily,
     fontSize: '19px',
     fontStyle,
@@ -52,4 +48,13 @@ export function renderStorageRecoveryNotice(
     align: 'center',
     wordWrap: { width: 684, useAdvancedWrap: true },
   }).setResolution(2).setOrigin(0.5).setName('storage-recovery-notice');
+  const height = Math.max(64, text.height + 32), y = 576 - height / 2;
+  text.setY(y);
+  const plate = scene.add.rectangle(872, y, 744, height, 0x05070c, 0.94)
+    .setStrokeStyle(1, accent, 0.74)
+    .setName('storage-recovery-notice');
+  const rail = scene.add.rectangle(514, y, 4, height - 32, accent, 0.92)
+    .setName('storage-recovery-notice');
+  scene.children.moveBelow(plate as Phaser.GameObjects.GameObject, text);
+  scene.children.moveBelow(rail as Phaser.GameObjects.GameObject, text);
 }

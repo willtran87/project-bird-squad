@@ -1,5 +1,15 @@
 Original prompt: make it happen, can you wire the found artifacts in an appropriate spot that I can view during the run, along with a tooltip to tell me what they do
 
+## 2026-12-25 — Menu edges and overlaps (not published)
+- Every main menu and screen was captured at 1280×720, 1000×560 and phone size,
+  then respaced wherever something crossed a frame or sat on something else.
+- Three were faults, not spacing: the district contract covered Inspect map, the
+  Pause button's picture was never loaded, and Roost's outline ran off the screen.
+  `tests/menu-containment.spec.ts` guards them.
+- `tests/screen-geometry-sweep.spec.ts` passes for every screen and size. Two tests
+  time out on a busy computer with or without this work: `smoke-combat.spec.ts:2650`
+  and `codex-collection-dialogs.spec.ts:62`.
+
 ## 2026-12-24 — Cold open, combat retune and rebuilt music (in review; not published)
 - Branch `feat/game-wide-visual-polish`, pull request 39 into `main`.
 - Waymarks can turn gold, form family sets and pay salvage; Supplies can be

@@ -207,7 +207,7 @@ export class RecapScene extends Phaser.Scene {
       label(this, colX, top + 26, win ? 'FLIGHT COMPLETE' : 'FLOCK SCATTERED', 20, accentText, 'bold').setLetterSpacing(3).setName('recap-kicker'),
       label(this, 470, top + 27, when, 19, C.muted).setOrigin(1, 0).setName('recap-when'),
       display(this, colX, top + 54, headline, 38).setName('recap-headline'),
-      label(this, colX, top + 108, closing, 20, C.soft, 'italic').setWordWrapWidth(650, true).setLineSpacing(4).setMaxLines(2).setName('recap-closing'),
+      label(this, colX, top + 108, closing, 20, C.soft, 'italic').setWordWrapWidth(570, true).setLineSpacing(4).setMaxLines(2).setName('recap-closing'),
       this.add.rectangle(140, top + 172, 660, 1, LINE),
       this.add.rectangle(140, 152, 660, 1, LINE),
     ]);
@@ -265,7 +265,7 @@ export class RecapScene extends Phaser.Scene {
 
     // The wordmark makes the saved picture stand on its own.
     if (this.textures.exists('title-bird') && this.textures.exists('title-squad')) {
-      card.add([fit(this.add.image(352, 214, 'title-bird'), 96, 44), fit(this.add.image(436, 216, 'title-squad'), 96, 40)]);
+      card.add([fit(this.add.image(338, 208, 'title-bird'), 96, 44), fit(this.add.image(422, 210, 'title-squad'), 96, 40)]);
     } else {
       card.add(label(this, 470, 204, 'BIRD SQUAD', 20, C.gold, 'bold').setOrigin(1, 0).setLetterSpacing(3));
     }

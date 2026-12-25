@@ -313,21 +313,22 @@ export function renderBattleBeatBadge(context: BattleHudRenderContext) {
 function renderCommandStrip(context: BattleHudRenderContext) {
   const { scene, root } = context;
   renderCombatLog(context);
-  const x = 1196;
+  // 156 wide at 1192: the seal outline stays inside the screen edge.
+  const x = 1192;
   const y = 470;
   const busy = context.beat.active;
-  const hit = quietButton(scene, { x, y, width: 164, label: busy ? 'Enemy turn' : context.roostLabel ?? 'Roost',
+  const hit = quietButton(scene, { x, y, width: 156, label: busy ? 'Enemy turn' : context.roostLabel ?? 'Roost',
     name: 'combat-roost-hit', kind: 'primary', enabled: !busy, onActivate: context.onRoost });
-  hit.setDisplaySize(164, 92);
+  hit.setDisplaySize(156, 92);
   // The busy explanation is visible below; attaching a pointer tooltip would
   // re-register a deliberately disabled control with the input manager.
   if (!busy) context.attachTooltip(hit, 'End Turn', context.roostDetail ?? 'Roost and let enemies act.');
 
   root.add([hit, hit.getData('labelObject').setY(y - 26).setName('combat-roost-label')]);
-  if (!busy) root.add(scene.add.rectangle(x, y - 10, 136, 1, 0x0b151f, 0.24));
+  if (!busy) root.add(scene.add.rectangle(x, y - 10, 128, 1, 0x0b151f, 0.24));
   root.add(scene.add.text(x, y + 14, busy ? 'Enemies act\nHand returns' : context.roostPreview ?? 'Enemies act next', {
     fontFamily: context.fontFamily, fontSize: UI_TYPE.secondary, color: busy ? '#a2b1ba' : '#0b151f', resolution: 2,
-    wordWrap: { width: 152 }, align: 'center',
+    wordWrap: { width: 144 }, align: 'center',
   }).setOrigin(0.5).setName('combat-roost-preview'));
   return renderBattleBeatBadge(context);
 }

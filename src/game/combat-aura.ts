@@ -1680,7 +1680,7 @@ export function paintSelectionTether(
     const outOfPlays = Boolean(scene.hand && scene.effectiveCost && scene.hand.every(c => scene.effectiveCost!(c) > (scene.energy ?? 0)));
     const seal = snap.roostSeal;
     roostHit.setData('roostSeal', seal);
-    const rw = Math.max(170, roostHit.width || 170), rh = Math.max(98, roostHit.height || 98);
+    const rw = roostHit.displayWidth + 6, rh = roostHit.displayHeight + 6;
     const rl = roostHit.x - rw / 2, rt = roostHit.y - rh / 2;
     const sealCol = seal === 'lethal' ? 0xff5247 : seal === 'caution' ? 0xffa654 : 0x7ee6a8;
     const borderAlpha = seal === 'lethal' ? 0.52 + 0.38 * pulse : outOfPlays ? 0.38 + 0.34 * pulse : seal === 'caution' ? 0.42 : 0.34;
@@ -1691,7 +1691,7 @@ export function paintSelectionTether(
       g.lineStyle(1.3, 0x5c3d10, 0.62).lineBetween(cx, cy, cx + sx0 * 9, cy).lineBetween(cx, cy, cx, cy + sy0 * 9);
     }
     for (const side of [-1, 1] as const) {
-      const dx = roostHit.x + side * 66, dy = roostHit.y - 10;
+      const dx = roostHit.x + side * 62, dy = roostHit.y - 10;
       g.fillStyle(0x5c3d10, 0.7).fillTriangle(dx, dy - 3, dx + 3, dy, dx, dy + 3).fillTriangle(dx, dy - 3, dx - 3, dy, dx, dy + 3);
     }
     const sx = roostHit.x + rw / 2 - 14, sy = roostHit.y - rh / 2 + 14;

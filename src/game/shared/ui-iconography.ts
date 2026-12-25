@@ -150,10 +150,12 @@ export function renderCollectionGoalStrip(
   width: number,
   name: string,
   onOpen: (cardId?: string) => void,
+  /** Something drawn with this map view: once it is gone, a late strip would land on another screen. */
+  anchor?: Phaser.GameObjects.GameObject,
 ) {
   const goal = collectionGoalSummary();
   void loadCollectionGoalStripModule().then((module) => {
-    if (!scene.sys.settings.active || scene.children.list.some((child) => child.name === name)) return;
+    if (!scene.sys.settings.active || (anchor && !anchor.active) || scene.children.list.some((child) => child.name === name)) return;
     module.renderCollectionGoalStrip(scene, x, y, width, name, goal, onOpen, {
       addIcon: (target, iconX, iconY) => addUiIconImage(target, 'codex-medallion', iconX, iconY, 13),
       playConfirm: () => playUiSound('confirm'),

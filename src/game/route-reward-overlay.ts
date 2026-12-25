@@ -54,7 +54,7 @@ export function renderRouteRewardOverlay(scene: RouteScene) {
   if (pending.previewItem) scene.queueRouteRewardItemArtLoad();
   scene.renderRouteEventBackdrop(node, 0.86);
   const profile = ROUTE_SET_PIECE_PROFILES[pending.nodeType as keyof typeof ROUTE_SET_PIECE_PROFILES];
-  const { frame } = panel(scene, { name: 'route-reward-panel', x: GAME_WIDTH / 2, y: GAME_HEIGHT / 2 + 8, width: 940, height: 558, accent, fill: 0x07101a });
+  const { frame } = panel(scene, { name: 'route-reward-panel', x: GAME_WIDTH / 2, y: GAME_HEIGHT / 2 + 8, width: 940, height: 558, accent, fill: 0x07101a, corners: false });
   decisionText(scene, frame.left + 36, frame.top + 28,
     hasCardChoices ? 'Choose a Reward' : hasSupplyChoices ? 'Choose a Supply' : isDecline ? `Leave ${routeNodeTypeLabel(pending.nodeType)}` : pending.nodeType === 'cache' ? 'Open This Drawer' : 'Review This Choice',
     868, UI_TYPE.title, UI_GOLD).setFontStyle(UI_BOLD).setName('route-decision-title');

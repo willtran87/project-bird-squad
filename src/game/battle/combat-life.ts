@@ -545,6 +545,8 @@ export class CombatLife {
       w.hp.set(enemy.id, enemy.hp); w.phase.set(enemy.id, enemy.phase);
     }
     if (w.mode === 'battle' && mode !== 'battle') {
+      // The boss title card must not linger behind the report panel.
+      if (this.zoomPiece) this.finish(this.zoomPiece);
       if (REWARD_MODES.includes(mode)) this.victory();
       else if (mode === 'defeat') this.defeat();
     }

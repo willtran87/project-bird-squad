@@ -4279,8 +4279,8 @@ export function renderProfileScene(
     onBack: () => scene.scene.start('MenuScene'),
     onSave: () => openSaveData(scene, state, dependencies),
   });
-  if (state.badgeView === 'showcase') renderCardShowcase(scene, 416, 42, showcaseEntries);
-  if (state.badgeView === 'folios') renderSavedFlightFolios(scene, state, dependencies, 416, 42,
+  if (state.badgeView === 'showcase') renderCardShowcase(scene, 421, 42, showcaseEntries);
+  if (state.badgeView === 'folios') renderSavedFlightFolios(scene, state, dependencies, 421, 42,
     savedDecks, visibleSavedDecks, savedDeckVisibleStart, activeDecks.length, archivedDecks.length);
   if (state.saveDataOpen) renderSaveDataOverlay(scene, state, dependencies, playtestMode, playtestRuns.length);
   if (state.flightLogOpen) renderFlightLogOverlay(scene, state, dependencies, flightHistory);
@@ -4288,6 +4288,7 @@ export function renderProfileScene(
     renderSavedDeckTemplatePicker(scene, state, dependencies, savedDeckTemplates);
   }
   if (state.savedDeckCodeInput) renderSavedDeckCodePrompt(scene);
+  if (state.savedDeckRenameInput && !state.savedDeckOrganizerOpen) folioEditorCurtain(scene, 'Rename Folio');
   if (state.savedDeckOrganizerOpen && savedDeckOrganizer) {
     renderSavedDeckOrganizer(scene, state, dependencies, savedDeckOrganizer);
   }
@@ -4340,9 +4341,14 @@ function profileModalFrame(scene: Phaser.Scene, cx: number, cy: number, w: numbe
   return surface;
 }
 
+/** Full-page readers share one frame, tall enough that the hint line under the actions stays inside its trim. */
+function profilePageFrame(scene: Phaser.Scene, name: string) {
+  return profileModalFrame(scene, 640, 361, 1160, 682, name);
+}
+
 function folioReaderShell(scene: Phaser.Scene, kind: string, title: string, deck: SavedDeckRecord, hint?: string) {
   scene.add.rectangle(640, 360, 1280, 720, 0x02050a, 0.94).setInteractive().setName(`profile-folio-${kind}-scrim`);
-  profileModalFrame(scene, 640, 360, 1160, 656, `profile-folio-${kind}-frame`);
+  profilePageFrame(scene, `profile-folio-${kind}-frame`);
   folioReaderText(scene, 92, 58, title, 1096, 32, UI_FIELD.warm).setName(`profile-folio-${kind}-title`);
   const name = folioReaderText(scene, 92, 102, `${deck.name} · Revision ${deck.revision}`, 1096);
   name.setName(`profile-folio-${kind}-deck-name`);
@@ -4643,7 +4649,7 @@ function renderSavedDeckLab(
 
 function folioToolShell(scene: Phaser.Scene, prefix: string, title: string, subtitle: string, context: string, hint: string) {
   scene.add.rectangle(640, 360, 1280, 720, 0x02050a, 0.94).setInteractive().setName(`${prefix}-scrim`);
-  profileModalFrame(scene, 640, 360, 1160, 656, `${prefix}-frame`);
+  profilePageFrame(scene, `${prefix}-frame`);
   folioReaderText(scene, 92, 58, title, 1096, 32, UI_FIELD.warm).setName(`${prefix}-title`);
   const name = folioReaderText(scene, 92, 102, subtitle, 1096).setName(`${prefix}-deck-name`);
   fitTextExcerpt(name, subtitle, 1);
@@ -4978,9 +4984,9 @@ function renderSavedFlightFolios(
   const templateHit = fieldButton(
     scene,
     () => {},
-    x + 86,
+    x + 75,
     top + 259,
-    170,
+    184,
     MIN_SUPPORTED_TOUCH_TARGET,
     'New',
     !textInputOpen,
@@ -4992,9 +4998,9 @@ function renderSavedFlightFolios(
   const organizeHit = fieldButton(
     scene,
     () => {},
-    x + 279,
+    x + 275,
     top + 259,
-    170,
+    184,
     MIN_SUPPORTED_TOUCH_TARGET,
     'Organize',
     allDecks.length > 0 && !textInputOpen,
@@ -5006,9 +5012,9 @@ function renderSavedFlightFolios(
   const libraryHit = fieldButton(
     scene,
     () => {},
-    x + 472,
+    x + 475,
     top + 259,
-    170,
+    184,
     MIN_SUPPORTED_TOUCH_TARGET,
     state.savedDeckArchiveView ? `Active ${activeCount}` : `Archive ${archivedCount}`,
     !textInputOpen,
@@ -5020,9 +5026,9 @@ function renderSavedFlightFolios(
   const importHit = fieldButton(
     scene,
     () => {},
-    x + 665,
+    x + 675,
     top + 259,
-    170,
+    184,
     MIN_SUPPORTED_TOUCH_TARGET,
     'Import',
     activeCount < SAVED_DECK_LIMIT && !textInputOpen,
@@ -5066,7 +5072,7 @@ function renderSavedFlightFolios(
 
   visibleDecks.forEach((deck, visibleIndex) => {
     const index = visibleStart + visibleIndex;
-    const y = top + 340 + visibleIndex * 82;
+    const y = top + 344 + visibleIndex * 82;
     const selected = index === state.savedDeckIndex;
     const leader = flockLeaders.find((candidate) => candidate.id === deck.leaderId)?.name ?? deck.leaderId;
     const cardNames = deck.cards.slice(0, 3).map((saved) => (
@@ -5079,7 +5085,7 @@ function renderSavedFlightFolios(
     );
     const sleeve = SAVED_DECK_SLEEVES.find((candidate) => candidate.id === (deck.sleeve ?? 'field'))
       ?? SAVED_DECK_SLEEVES[0];
-    const hit = scene.add.rectangle(x + 375, y, 750, 76, selected ? 0x183451 : 0x0d1522, 0.95)
+    const hit = scene.add.rectangle(x + 375, y, 784, 92, selected ? 0x183451 : 0x0d1522, 0.95)
       .setRounded(8)
       .setStrokeStyle(selected ? 2.5 : 1.2, selected ? UI_FIELD.cyan : deck.favorite ? UI_FIELD.gold : UI_FIELD.violet, selected ? 0.98 : 0.56)
       .setInteractive({ useHandCursor: true })
@@ -5090,21 +5096,21 @@ function renderSavedFlightFolios(
       state.focus = 'folios';
       selectSavedDeck(scene, state, dependencies, index);
     });
-    scene.add.text(x + 20, y - 39, `${deck.favorite ? '★ ' : ''}${deck.name}`, {
+    scene.add.text(x + 4, y - 38, `${deck.favorite ? '★ ' : ''}${deck.name}`, {
       fontFamily: UI_FONT,
       fontSize: '22px',
       fontStyle: UI_BOLD,
       color: deck.favorite ? UI_GOLD : UI_FIELD.warm,
       fixedWidth: 655,
     }).setResolution(2).setName('profile-folio-name').setData('deckId', deck.id);
-    scene.add.rectangle(x + 720, y - 21, 24, 32, sleeve.primary, 1)
+    scene.add.rectangle(x + 740, y - 18, 24, 32, sleeve.primary, 1)
       .setStrokeStyle(2, sleeve.accent, 0.92)
       .setName('profile-folio-sleeve-preview')
       .setData('deckId', deck.id)
       .setData('sleeveId', sleeve.id);
-    scene.add.line(x + 720, y - 21, -7, -10, 7, 10, sleeve.accent, 0.88).setLineWidth(2);
-    scene.add.circle(x + 720, y - 21, 3, sleeve.ink, 0.96);
-    scene.add.text(x + 20, y - 9, `${leader.toUpperCase()}  ·  ${deck.cards.length} CARDS  ·  ${deck.cards.filter((card) => card.upgraded).length} PREENED  ·  REV ${deck.revision}`, {
+    scene.add.line(x + 740, y - 18, -7, -10, 7, 10, sleeve.accent, 0.88).setLineWidth(2);
+    scene.add.circle(x + 740, y - 18, 3, sleeve.ink, 0.96);
+    scene.add.text(x + 4, y - 8, `${leader.toUpperCase()}  ·  ${deck.cards.length} CARDS  ·  ${deck.cards.filter((card) => card.upgraded).length} PREENED  ·  REV ${deck.revision}`, {
       fontFamily: UI_FONT,
       fontSize: '18px',
       fontStyle: UI_BOLD,
@@ -5112,8 +5118,8 @@ function renderSavedFlightFolios(
       fixedWidth: 680,
     }).setResolution(2);
     scene.add.text(
-      x + 20,
-      y + 17,
+      x + 4,
+      y + 16,
       deck.description
         ? `${folderLabel.toUpperCase()}  /  ${deck.description}`
         : deck.folder || tagLabels.length > 0
@@ -5181,7 +5187,7 @@ function renderSavedFlightFolios(
           : state.savedDeckStatus === 'failed'
             ? 'SAVE FAILED  ·  ORIGINAL FOLIO KEPT'
             : 'IMMUTABLE REVISIONS  ·  FORK BEFORE EXPERIMENTING';
-  scene.add.text(x + 375, top + 620, status, {
+  scene.add.text(x + 375, top + 405, status, {
     fontFamily: UI_FONT,
     fontSize: '18px',
     fontStyle: UI_BOLD,
@@ -5202,9 +5208,9 @@ function renderSavedFlightFolios(
   const favorite = fieldButton(
     scene,
     () => {},
-    x + 125,
-    top + 450,
-    230,
+    x + 108,
+    top + 452,
+    250,
     MIN_SUPPORTED_TOUCH_TARGET,
     selected?.favorite ? 'Unfavorite' : 'Favorite',
     Boolean(selected) && !textInputOpen,
@@ -5217,8 +5223,8 @@ function renderSavedFlightFolios(
     scene,
     () => {},
     x + 375,
-    top + 450,
-    230,
+    top + 452,
+    250,
     MIN_SUPPORTED_TOUCH_TARGET,
     'Rename',
     Boolean(selected) && !textInputOpen,
@@ -5230,9 +5236,9 @@ function renderSavedFlightFolios(
   const archive = fieldButton(
     scene,
     () => {},
-    x + 625,
-    top + 450,
-    230,
+    x + 642,
+    top + 452,
+    250,
     MIN_SUPPORTED_TOUCH_TARGET,
     selected?.archived ? 'Restore' : 'Archive',
     Boolean(selected)
@@ -5246,9 +5252,9 @@ function renderSavedFlightFolios(
   const duplicate = fieldButton(
     scene,
     () => {},
-    x + 125,
-    top + 518,
-    230,
+    x + 108,
+    top + 519,
+    250,
     MIN_SUPPORTED_TOUCH_TARGET,
     'Fork Copy',
     Boolean(selected) && activeCount < SAVED_DECK_LIMIT && !textInputOpen,
@@ -5261,8 +5267,8 @@ function renderSavedFlightFolios(
     scene,
     () => {},
     x + 375,
-    top + 518,
-    230,
+    top + 519,
+    250,
     MIN_SUPPORTED_TOUCH_TARGET,
     `Copy BSF${SAVED_DECK_CODE_VERSION}`,
     Boolean(selected) && !textInputOpen,
@@ -5276,9 +5282,9 @@ function renderSavedFlightFolios(
   const lab = fieldButton(
     scene,
     () => {},
-    x + 625,
-    top + 518,
-    230,
+    x + 642,
+    top + 519,
+    250,
     MIN_SUPPORTED_TOUCH_TARGET,
     'Flight Lab',
     Boolean(selected) && !textInputOpen,
@@ -5384,7 +5390,7 @@ function renderFlightLogOverlay(
   const quantity = (count: number, noun: string) => `${count} ${noun}${count === 1 ? '' : 's'}`;
   scene.add.rectangle(640, 360, 1280, 720, 0x020408, 0.94)
     .setInteractive().setName('profile-flight-log-blocker');
-  profileModalFrame(scene, 640, 360, 1160, 656, 'profile-flight-log-panel');
+  profilePageFrame(scene, 'profile-flight-log-panel');
   const text = (x: number, y: number, value: string, width: number, size = 21, color = UI_FIELD.text) =>
     scene.add.text(x, y, value, { fontFamily: UI_FONT, fontSize: size, color, resolution: 2,
       wordWrap: { width, useAdvancedWrap: true }, lineSpacing: 3 });
@@ -5486,7 +5492,7 @@ function renderSavedDeckTemplatePicker(
     fledgling: 0xf2c97d, spark_caller: 0xff9d4d, talon: 0xd8e0ea, tidewarden: 0x7ab8d6, roostkeeper: 0x8fd6a0,
   };
   scene.add.rectangle(640, 360, 1280, 720, 0x02050a, 0.94).setInteractive().setName('profile-folio-template-blocker');
-  profileModalFrame(scene, 640, 360, 1160, 656, 'profile-folio-template-frame');
+  profilePageFrame(scene, 'profile-folio-template-frame');
   folioReaderText(scene, 92, 58, 'Build a starter Folio', 1096, 32, UI_FIELD.warm).setName('profile-folio-template-title');
   folioReaderText(scene, 92, 110, 'Use cards you already own. Building a Folio never grants cards or changes collection history.',
     1096, UI_TYPE.secondary, UI_SOFT).setName('profile-folio-template-subtitle');

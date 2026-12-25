@@ -51,13 +51,15 @@ for (const scene of ['RouteScene', 'BattleScene']) test(`${scene} retains the li
   expect(screenReaderSummary(state)).toContain('Retry Main Menu');
   for (const [width, height] of [[1000, 560]]) {
     await page.setViewportSize({ width, height }); await settleCanvas(page);
-    const bounds = await page.evaluate(scene => {
+    // Resizing redraws the overlay, so wait until both parts are back.
+    const gap = await (await page.waitForFunction(scene => {
       const s = (window as any).__birdSquadGame.scene.getScene(scene);
       const list: any[] = [], visit = (o: any) => { list.push(o); o.list?.forEach(visit); };
       s.children.list.forEach(visit);
-      return list.find(o => o.name === 'pause-status').getBounds();
-    }, scene);
-    expect(bounds.y + bounds.height).toBeLessThan(234); // Above first detail row at y=246.
+      const status = list.find(o => o.name === 'pause-status'), rows = list.filter(o => o.name === 'pause-detail-label');
+      return status && rows.length ? { value: Math.min(...rows.map(o => o.getBounds().top)) - status.getBounds().bottom } : false;
+    }, scene)).jsonValue() as { value: number };
+    expect(gap.value).toBeGreaterThanOrEqual(8); // The message stays above the first detail row.
     await page.screenshot({ path: info.outputPath(`save-failed-${width}.png`) });
   }
   if (scene === 'RouteScene') {

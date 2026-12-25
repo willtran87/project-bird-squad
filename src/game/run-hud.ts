@@ -8,12 +8,12 @@ import { renderPracticeBadge, practiceHudOffset } from './practice-session';
 export function renderRouteDistrictBanner(scene: Phaser.Scene, title: string) {
   // Name first, then what the chosen stop offers: the guidance sits below.
   const [ordinal, name] = title.split(' · ');
-  scene.add.rectangle(382, 101, 650, 42, 0x0b1a27, 0.97).setName('route-district-banner');
-  scene.add.rectangle(57, 101, 4, 42, UI_FIELD.brass, 0.95).setOrigin(0, 0.5);
-  scene.add.text(78, 101, name ?? title, {
+  scene.add.rectangle(382, 105, 650, 42, 0x0b1a27, 0.97).setName('route-district-banner');
+  scene.add.rectangle(57, 105, 4, 42, UI_FIELD.brass, 0.95).setOrigin(0, 0.5);
+  scene.add.text(78, 105, name ?? title, {
     fontFamily: TOKEN_DISPLAY_FONT, fontSize: '25px', color: UI_GOLD, resolution: 2, maxLines: 1,
   }).setOrigin(0, 0.5).setName('route-district-name');
-  if (name) scene.add.text(690, 102, ordinal!, {
+  if (name) scene.add.text(690, 106, ordinal!, {
     fontFamily: UI_FONT, fontSize: '19px', color: '#b9cddb', resolution: 2, maxLines: 1,
   }).setOrigin(1, 0.5).setName('route-district-ordinal');
 }
@@ -52,11 +52,11 @@ export function renderRouteGuidance(context: {
   cyanColor: number;
 }) {
   const { scene } = context;
-  scene.add.rectangle(382, 150, 650, 56, 0x06111a, 0.94).setName(context.name);
-  scene.add.rectangle(57, 150, 4, 56, context.selected ? context.goldColor : context.cyanColor, 0.6).setOrigin(0, 0.5);
+  scene.add.rectangle(382, 154, 650, 56, 0x06111a, 0.94).setName(context.name);
+  scene.add.rectangle(57, 154, 4, 56, context.selected ? context.goldColor : context.cyanColor, 0.6).setOrigin(0, 0.5);
   const style = { fontFamily: context.fontFamily, fontSize: '19px', color: '#e4eef5', lineSpacing: 2,
     wordWrap: { width: 612, useAdvancedWrap: true } };
-  const copy = scene.add.text(78, 150, context.text, style).setOrigin(0, 0.5).setResolution(2).setName(context.name);
+  const copy = scene.add.text(78, 154, context.text, style).setOrigin(0, 0.5).setResolution(2).setName(context.name);
   // Tint the two lead words in place, so benefit and danger separate at a glance.
   context.text.split('\n').forEach((line, index, lines) => {
     const lead = /^(GAIN|RISK)/.exec(line)?.[0];
@@ -233,12 +233,14 @@ export function renderUnifiedRunHud(
   addUi(addTo, scene.add.rectangle(652, FLOCK_HP_BAR.y + 3, 1, 38, 0x49606d, 0.55));
 
   const chips: Array<{ label: string; value: string | number; width: number; color: number; text?: string; icon?: UiIconId }> = [
-    { label: 'Scrap', value: data.scrap, width: battleHud ? 100 : 108, color: 0x8df4ff, text: '#dffbff', icon: 'scrap-gear' },
-    { label: 'Deck', value: data.deckSize, width: battleHud ? 96 : 104, color: UI_FIELD.gold, text: UI_FIELD.warm, icon: 'deck-stack' },
-    { label: 'Supplies', value: data.supplies, width: battleHud ? 120 : 128, color: 0xffb86b, text: '#ffe1a3', icon: 'supply-pouch' },
-    { label: 'Waymarks', value: data.waymarks, width: battleHud ? 130 : 138, color: UI_FIELD.violet, text: '#e6d8ff', icon: 'waymark-compass' }
+    { label: 'Scrap', value: data.scrap, width: 100, color: 0x8df4ff, text: '#dffbff', icon: 'scrap-gear' },
+    { label: 'Deck', value: data.deckSize, width: 96, color: UI_FIELD.gold, text: UI_FIELD.warm, icon: 'deck-stack' },
+    { label: 'Supplies', value: data.supplies, width: battleHud ? 120 : 126, color: 0xffb86b, text: '#ffe1a3', icon: 'supply-pouch' },
+    { label: 'Waymarks', value: data.waymarks, width: battleHud ? 130 : 136, color: UI_FIELD.violet, text: '#e6d8ff', icon: 'waymark-compass' }
   ];
-  let x = data.context === 'route' ? hpLeft + FLOCK_HP_BAR.w + 18 : 666;
+  // The map's Supply and Waymark icons begin at x 754; the four chips end before them.
+  const chipGap = data.context === 'route' ? 8 : 10;
+  let x = data.context === 'route' ? hpLeft + FLOCK_HP_BAR.w + 14 : 666;
   chips.forEach((chip) => {
     const cx = x + chip.width / 2;
     renderHudMetricChip(scene, addTo, cx, FLOCK_HP_BAR.y + 3, chip.width, chip.label, `${chip.value}`, chip.color, {
@@ -264,7 +266,7 @@ export function renderUnifiedRunHud(
         .setInteractive({ useHandCursor: true }));
       hit.on('pointerdown', data.onSupplies);
     }
-    x += chip.width + 10;
+    x += chip.width + chipGap;
   });
 
   if (data.suitCounts) {
