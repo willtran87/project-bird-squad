@@ -1,6 +1,6 @@
-import { lightAt, ringAt, type Shot } from '../film';
+import { AMBER, GOLD, ICE, LILAC, lightAt, ringAt, type Shot, TEAL } from '../film';
 import { type LightAt, type Plate, type PlateStyle, skyline } from './city';
-import { clamp, type Frame, ink, lumps, PW } from './frame';
+import { blend, clamp, type Frame, ink, lumps, PW } from './frame';
 import { drawCall } from './weather';
 
 /** What every scene of the film shares: its shape, its light, and the city. */
@@ -65,6 +65,14 @@ export function calls(f: Frame, entry: Shot, t: number, live: number, dx = 0, dy
     if (color && since > 0) f.halo(x + dx, y + dy, vivid(color), 420 * Math.exp(-since * 2.2), 84);
   }
 }
+/** Light that fills the picture from one point: 0 none, 1 nearly all of it. */
+export function flood(f: Frame, color: number, k: number, x: number, y: number) {
+  if (k > 0) for (let i = 0; i < f.px.length; i += 1) f.px[i] = blend(f.px[i], color, clamp(k * 1.7 - Math.hypot(i % PW - x, (i / PW | 0) - y) / 640));
+}
+/** What the last blow lights the picture with; softer when flashes are off. */
+export const blaze = (flash: boolean) => ink(flash ? 0xfff2d4 : 0xe8a070);
+/** One strong colour for each district. */
+export const DISTRICTS = [TEAL, GOLD, AMBER, LILAC, ICE].map(vivid);
 export const mistField = (props: Props) => props.get('mist', () => lumps(PW, 60, 8, 3, 23, 2));
 
 export const cityFar = (props: Props) => props.get('far', () => skyline({ w: 780, h: 210, seed: 5, low: 30, high: 125, narrow: 8, wide: 26, wall: 0x3a3a7c, shade: 0x2b2c66, edge: 0x7d6cb4, haze: 0x8a5c9c, fade: 0.7, pane: [1, 1, 2, 2], busy: 0.42, bright: 1.2 }));

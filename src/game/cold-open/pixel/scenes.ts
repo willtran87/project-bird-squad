@@ -1,6 +1,7 @@
 import { AMBER, CYAN, GOLD, ICE, LILAC, levelAt, lightAt, panelAt, SHOTS, TEAL } from '../film';
 import { type Bust, makeBust } from './bust';
 import { district, type LightAt, Plate, Sky, skyline } from './city';
+import { firstLight, hush, leap } from './dawn';
 import { clash, raid } from './fight';
 import { drawFlyer, FLYERS } from './flight';
 import { B4, blend, clamp, type Frame, ink, mix, noise, PH, PW, smooth } from './frame';
@@ -388,65 +389,11 @@ function blocks(props: Props, id: 'silence' | 'five-lights'): Scene {
   };
 }
 
-/** Feathers shaken loose by the leap, still falling when the title arrives. */
-export function looseFeathers(f: Frame, since: number, count = 20) {
-  for (let i = 0; i < count; i += 1) {
-    const t = since - 0.25 - noise(i, 4) * 0.8;
-    if (t < 0 || t > 6) continue;
-    const go = 1 - Math.exp(-t * 2.4), angle = noise(i, 6) * TAU, far = 70 + noise(i, 7) * 270, sway = Math.sin(t * (1.3 + noise(i, 5)) + i);
-    drawFeather(f, 400 + Math.cos(angle) * far * go + sway * 17, 190 + Math.sin(angle) * far * 0.6 * go + t * (15 + noise(i, 9) * 20), 9 + noise(i, 8) * 13, t * 2.2 + i, sway * 0.8 + i, i % 3 ? 0xfff0d4 : 0xe8a468, i % 3 ? 0xb89a86 : 0x8a4a34, clamp((6 - t) / 1.4));
-  }
-}
-
-function leap(): Scene {
-  const entry = at('leap'), art = new Sculpt(400, 330), small = new Sculpt(230, 190), lut = palette({ tint: 0xffe0c8, wash: 0.25, rim: 0xffd27a, iris: 0xa8541c }), distant = palette({ tint: 0xffc8a8, wash: 0.4, rim: 0xffd27a });
-  const rays = new Uint16Array(PW * PH), sunX = 168, sunY = 214;
-  let sky: Sky, far: Plate, mid: Plate, near: Plate, ledge: Plate;
-  return {
-    bare: true,
-    steps: [
-      () => { sky = new Sky({ bands: [[0, 0x40508e], [0.2, 0x7c6aa0], [0.4, 0xd07c92], [0.56, 0xf49a78], [0.7, 0xffc47e], [0.86, 0xffe6a4]], clouds: [0x8a5a90, 0xb86a92, 0xe48484, 0xffa878, 0xffcf8c, 0xfff2c4], cover: 0.54, top: 0, bottom: 0.66, sun: [sunX / PW, sunY / PH], seed: 44, moon: [sunX, sunY, 30, 0xfffbe0, true] }); },
-      () => { for (let y = 0; y < PH; y += 1) for (let x = 0; x < PW; x += 1) { const dx = x - sunX, dy = y - sunY, far2 = Math.hypot(dx, dy); const strength = 0.3 * (1 - far2 / 400) * (0.5 + 0.5 * Math.abs(Math.sin(Math.atan2(dy, dx) * 9))); const level = strength * 14 + B4[(y & 3) << 2 | x & 3] | 0; if (far2 > 34 && level > 0) rays[y * PW + x] = ((Math.atan2(dy, dx) / TAU + 0.5) * 48 | 0) % 48 | level << 8; } },
-      () => { far = skyline({ w: 860, h: 200, seed: 5, low: 30, high: 120, narrow: 8, wide: 26, wall: 0xe39a80, shade: 0xc87e7c, edge: 0xffe0a0, haze: 0xffc890, fade: 0.8, pane: [1, 1, 2, 2], busy: 0.3, bright: 0.3 }); },
-      () => { mid = skyline({ w: 1000, h: 230, seed: 9, low: 50, high: 165, narrow: 20, wide: 50, wall: 0xa8627a, shade: 0x7e4868, edge: 0xffc084, haze: 0xe89a80, fade: 0.7, pane: [2, 3, 2, 3], busy: 0.3, bright: 0.5 }); },
-      () => { near = skyline({ w: 1300, h: 210, seed: 21, low: 60, high: 130, narrow: 50, wide: 120, wall: 0x5c3a5c, shade: 0x3e2848, edge: 0xffa866, haze: 0x7a4862, fade: 0.5, pane: [5, 7, 5, 7], busy: 0.3, bright: 0.5, detail: true }); },
-      () => { ledge = parapet(430, 200, 0x7a4e5e, 0x4a2e48, 0xffcf90); },
-    ],
-    draw(f, { t, live, lean }) {
-      const push = Math.max(0, t - 0.42), go = push * 120 + push * push * 26, light: LightAt = (_x, _y, late) => late > 0.55 ? 1 : 0;
-      sky.draw(f, live, -go * 0.04);
-      if (!lean) for (let i = 0; i < PW * 290; i += 1) {
-        const r = rays[i];
-        if (r) f.px[i] = blend(f.px[i], ink(0xfff0b0), (r >> 8) * (0.065 + 0.03 * Math.sin((r & 255) * 0.785 + live * 0.9)));
-      }
-      const rise = push * 9;
-      far.draw(f, -120 + go * 0.1, 152 + rise * 0.6, { light, glow: 0.3 });
-      mid.draw(f, -230 + go * 0.28, 156 + rise * 1.6, { light, glow: 0.4 });
-      near.draw(f, -420 + go * 0.62, 214 + rise * 4, { light, glow: 0.4 });
-      f.halo(sunX, sunY, ink(0xffb850), 1100, 150);
-      f.bloom(lean ? 0 : 1);
-      // The others were only ever waiting to be asked.
-      const crew = [['heron', 1.15, 172, -58, 62], ['shrike', 0.95, 142, 2, 58], ['roller', 1.25, 216, 40, 56], ['weaver', 1.1, 116, 86, 60]] as const;
-      const bx = 446 - 196 * ease(push / 2.3) - Math.max(0, push - 1.9) * 30, by = 214 - 70 * out(push / 1.5) + Math.sin(live * 2.6) * 3;
-      for (const [name, start, dx, dy, size] of crew) {
-        const p = out((t - start) / 1.5);
-        if (p <= 0) continue;
-        drawFlyer(small.clear(), FLYERS[name], 115, 95, size, { beat: live * 2 + dx * 0.01, yaw: Math.PI + 0.42, climb: 0.12, bank: -0.12, above: 0.05, time: live + dx, effort: 0.9 });
-        small.draw(f, distant, bx + dx + (1 - p) * 330 - 115, by + dy + (1 - p) * 110 - 95, { base: 2.6, outline: ink(0x5a3050), rim: { x: -0.95, y: 0.1, power: 0.8, wrap: 0.05 } });
-      }
-      ledge.draw(f, 372 + go * 1.5, 258 + push * 46, {});
-      const crouch = smooth(0, 0.3, t) * (1 - smooth(0.36, 0.5, t)), first = clamp(push / 0.5);
-      drawFlyer(art.clear(), FLYERS.sparrow, 200, 165, mix(112, 136, ease(push / 2.4)), { beat: t < 0.42 ? 0.94 + t * 0.12 : 0.99 + push * mix(3.1, 2.3, first), yaw: Math.PI + 0.5 - push * 0.06, climb: 0.42 * (1 - crouch * 0.6) - 0.2 * smooth(0.6, 2.2, push), bank: -0.16 * smooth(0.3, 1.6, push), above: 0.12 - push * 0.08, time: live, effort: smooth(0, 0.3, t), reach: 1 - smooth(0.1, 0.7, push), open: 0.5 * smooth(1.1, 1.3, push) });
-      art.draw(f, lut, bx - 200, by - 165 + crouch * 7, { base: 2.7, outline: ink(0x4a2238), rim: { x: -0.95, y: 0.12, power: levelAt(entry.lit, t), wrap: -0.02 } });
-      looseFeathers(f, t - 0.25);
-    },
-  };
-}
-
 /** One maker per shot; the title is drawn by the menu's own picture. */
 export const SCENES: Record<string, (props: Props) => Scene> = {
   'high-roost': highRoost, 'signal-spires': signalSpires, 'canal-markets': canalMarkets, crow, 'four-gates': gates, waiting,
   breath: (props) => closeUp(props, 'breath'), 'first-call': (props) => closeUp(props, 'first-call'),
-  silence: (props) => blocks(props, 'silence'), 'four-answers': answers, 'five-lights': (props) => blocks(props, 'five-lights'), raid, clash, leap,
+  silence: (props) => blocks(props, 'silence'), 'four-answers': answers, 'five-lights': (props) => blocks(props, 'five-lights'), raid, clash,
+  hush, 'first-light': firstLight, leap,
 };
 

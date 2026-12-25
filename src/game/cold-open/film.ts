@@ -49,6 +49,9 @@ export const FINAL_BLOW: Blow = [3.7, 362, 176, AMBER];
 /** A blow holds the picture still for a moment, so it is felt. */
 export const HOLD = 0.08;
 
+/** When each bird settles on the ledge after the fight, in seconds of its shot. */
+export const LANDINGS = { sparrow: 0.3, heron: 1.3, roller: 1.95, weaver: 2.5, shrike: 3 } as const;
+
 export const SHOTS: readonly Shot[] = [
   // The call: beauty first. A ring of light is what a call looks like.
   shot('high-roost', 6, 1.2, 0.15, {
@@ -89,8 +92,11 @@ export const SHOTS: readonly Shot[] = [
     reach: 230, glow: 0.7, still: 1.26,
     rings: [...BLOWS, FINAL_BLOW].map(([at, x, y, color]): Ring => [at, x, y, color, 1]),
   }),
-  // The leap: the only daylight in the film, straight into the title.
-  shot('leap', 3, 0.4, 0, { lit: [[0, 0.4], [1.2, 0.9], [3, 1]], still: 1.5 }),
+  // The quiet after: the light goes home, five birds find a ledge, and the sun comes up.
+  shot('hush', 3.6, 0, 0.12, { glow: 0.75, still: 2.6 }),
+  shot('first-light', 5.6, 0.9, 0, { still: 4.9 }),
+  // The leap: off that same ledge, into the day, and straight into the title.
+  shot('leap', 3, 0.25, 0, { lit: [[0, 0.4], [1.2, 0.9], [3, 1]], still: 1.5 }),
   shot('title', 5, 1.1, 0, { rings: [[1.3, 320, 100, AMBER, 0.6]] }),
 ];
 

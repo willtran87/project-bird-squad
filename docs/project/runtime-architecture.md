@@ -326,7 +326,7 @@ contract are part of the shipped runtime.
 
 ## Cold open
 
-`src/game/cold-open/` is the opening film, "Nobody answers": 15 shots in a lazy
+`src/game/cold-open/` is the opening film, "Nobody answers": 17 shots in a lazy
 chunk that never touches run state.
 
 - `film.ts` holds the shot list, light, and clock as pure data, so the edit can
@@ -338,9 +338,11 @@ chunk that never touches run state.
 - `pixel/` draws every picture from code as 640x360 pixel art; there are no
   image files. `scenes.ts` stages one scene per shot from birds (`cast.ts` for
   close-ups, `flight.ts` for birds on the wing), buildings (`city.ts`,
-  `places.ts`), and `weather.ts`. `fight.ts` stages the two combat shots; when and
-  where each blow lands is in `film.ts`, so picture and sound stay together. `sculpt.ts` lights a bird like a small model,
-  so the same bird works under any light. None of it imports Phaser.
+  `places.ts`), and `weather.ts`. `fight.ts` stages the two combat shots as one
+  continuous take, and `dawn.ts` the landing, the sunrise and the leap, which share
+  one ledge. When and where each blow lands, and when each bird settles, is in
+  `film.ts`, so picture and sound stay together. `sculpt.ts` lights a bird like a
+  small model, so the same bird works under any light. None of it imports Phaser.
 - `painter.ts` runs that code in a worker (`pixel/film-worker.ts`) and asks for
   one picture at a time. A slow device shows fewer pictures a second; sound and
   input never wait. Without workers, it draws beside the game.

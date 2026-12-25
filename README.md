@@ -13,7 +13,7 @@ run. Rotating or returning to a supported display resumes the same game state.
 
 ## Opening Film
 
-Every time the game loads, it plays the 15-shot cold open, animated pixel art
+Every time the game loads, it plays the 17-shot cold open, animated pixel art
 drawn entirely from code, before the title. Skip it with the Skip button,
 Escape, or a controller's B button. Watch it again with **Replay Opening** on
 the title, or **Settings → Opening Film**.

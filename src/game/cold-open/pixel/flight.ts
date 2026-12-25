@@ -99,13 +99,19 @@ export interface Pose {
   open?: number;
   /** Reaching legs, 0 tucked to 1 pushing off. */
   reach?: number;
+  /** Wings folded along the body, 0 to 1. */
+  tuck?: number;
+  /** Head tipped up or down from the line of the body, in radians. */
+  nod?: number;
+  /** Row the feet stand on, however the body moves above it. */
+  ground?: number;
 }
 
 /** Draws a bird into `art`, centred at cx, cy; `s` is its body length in pixels.
  * Tells where its near eye is, for a light to sit on. */
 export function drawFlyer(art: Sculpt, bird: Species, cx: number, cy: number, s: number, pose: Pose): readonly [number, number] | undefined {
   let look: readonly [number, number] | undefined;
-  const { yaw, climb, bank, above, time, effort = 1, open = 0, reach = 0 } = pose;
+  const { yaw, climb, bank, above, time, effort: beat = 1, open = 0, reach = 0, tuck = 0, nod = 0, ground } = pose, effort = beat * (1 - tuck);
   const [cb, sb, cc, sc, cy2, sy, ca, sa] = [bank, climb, yaw, above].flatMap((angle) => [Math.cos(angle), Math.sin(angle)]);
   const turn = (p: V3): V3 => {
     const y1 = p[1] * cb - p[2] * sb, z1 = p[1] * sb + p[2] * cb, x2 = p[0] * cc - y1 * sc, y2 = p[0] * sc + y1 * cc;
@@ -150,8 +156,8 @@ export function drawFlyer(art: Sculpt, bird: Species, cx: number, cy: number, s:
   const drawWing = (side: 1 | -1) => {
     const down = Math.cos(phase) * effort, lag = Math.cos(phase - 0.95) * effort, rising = Math.max(0, -Math.sin(phase)) * effort;
     const a1 = 0.12 + down * 0.85, a2 = 0.02 + lag * 1.02, fold = 0.12 + rising * 0.62;
-    const shoulder: V3 = [0.17, 0.07, side * 0.11], arm = unit([0.12 - wing.sweep * 0.25 + fold * 0.3, Math.sin(a1), side * Math.cos(a1)]), wrist = add(shoulder, arm, wing.inner * (1 - fold * 0.2));
-    const hand = unit([-wing.sweep - fold * 1.1, Math.sin(a2), side * Math.cos(a2)]), tip = add(wrist, hand, wing.hand);
+    const shoulder = lerp3([0.17, 0.07, side * 0.11], [0.25, 0.1, side * 0.15], tuck), arm = unit(lerp3([0.12 - wing.sweep * 0.25 + fold * 0.3, Math.sin(a1), side * Math.cos(a1)], [-0.3, -0.9, side * 0.3], tuck)), wrist = add(shoulder, arm, wing.inner * (1 - fold * 0.2) * (1 - tuck * 0.55));
+    const hand = unit(lerp3([-wing.sweep - fold * 1.1, Math.sin(a2), side * Math.cos(a2)], [-0.95, -0.2, 0], tuck)), tip = add(wrist, hand, wing.hand * (1 - tuck * 0.5));
     // Air holds the trailing edge back: up on the way down, down on the way up.
     const flex = Math.sin(phase) * 0.28 * effort, back = (span: V3): V3 => { const n = unit(cross(span, [-1, 0, 0])); return unit([-1, 0.02 - n[1] * side * flex, -n[2] * side * flex]); };
     const top = (span: V3, trail: V3): V3 => { const n = unit(cross(span, trail)); return [-n[0] * side, -n[1] * side, -n[2] * side]; };
@@ -192,6 +198,12 @@ export function drawFlyer(art: Sculpt, bird: Species, cx: number, cy: number, s:
   const legs = () => {
     if (!bird.legs) return;
     for (const side of [-1, 1]) {
+      if (ground !== undefined) {
+        const [hx, hy] = flat([-0.06, -0.12, side * 0.09]), wide = Math.max(1.6, s * 0.034);
+        art.strip([hx, hy, hx + s * 0.025, (hy + ground) / 2, hx, ground - 1], wide, bird.legs, 0.2);
+        for (const toe of [-0.075, -0.03, 0.05]) art.strip([hx, ground - 1, hx + toe * s, ground], Math.max(1, wide * 0.6), bird.legs, 0.6);
+        continue;
+      }
       const belly = bird.spine[2][2], hip: V3 = [-0.12, mix(-belly * 0.72, -0.17, reach), side * 0.07], knee = add(hip, [mix(-0.1, 0.02, reach) - side * 0.03 * reach, mix(0.015, -0.14, reach), 0]), foot = add(knee, [mix(-0.11, -0.12, reach) * (bird.trail ?? 1), mix(0.03, -0.14, reach), 0]);
       art.strip([...flat(hip).slice(0, 2), ...flat(knee).slice(0, 2), ...flat(foot).slice(0, 2)], Math.max(1.6, s * mix(0.02, 0.035, reach)), bird.legs, mix(-0.9, 0.2, reach));
       for (const toe of [-0.05, 0.02, 0.08]) art.strip([...flat(foot).slice(0, 2), ...flat(add(foot, [toe - 0.05 * (1 - reach), -0.04 * reach - 0.02, toe * 0.3])).slice(0, 2)], Math.max(1, s * 0.018), bird.legs, mix(-0.5, 0.6, reach));
@@ -206,11 +218,11 @@ export function drawFlyer(art: Sculpt, bird: Species, cx: number, cy: number, s:
   };
 
   const spine = () => {
-    const pts = bird.spine, steps = 30, up = turn([0, 1, 0]), front = turn([1, 0, 0]);
+    const pts = bird.spine, steps = 30, tip = (x: number, y: number, z = 0): V3 => [x * Math.cos(nod) - y * Math.sin(nod), x * Math.sin(nod) + y * Math.cos(nod), z], sides = [turn([0, 1, 0]), turn([1, 0, 0]), turn(tip(0, 1)), turn(tip(1, 0))];
     const line = [0, 1, 2].map((axis) => curve(pts.flatMap((p) => [p[axis], 0]), false, 6).filter((_, i) => !(i & 1)));
     const n = line[0].length, depth = art.depth.fill(-1e9);
     for (let i = 0; i <= steps; i += 1) {
-      const t = i / steps, f = t * (n - 1), k = Math.min(n - 2, f | 0), u = f - k, at = (axis: number) => mix(line[axis][k], line[axis][k + 1], u);
+      const t = i / steps, [up, front] = t > 0.8 ? sides.slice(2) : sides, f = t * (n - 1), k = Math.min(n - 2, f | 0), u = f - k, at = (axis: number) => mix(line[axis][k], line[axis][k + 1], u);
       const [x, y, z] = flat([at(0), at(1), 0]), r = at(2) * s;
       for (let py = Math.floor(y - r); py <= y + r; py += 1) for (let px = Math.floor(x - r); px <= x + r; px += 1) {
         const dx = (px + 0.5 - x) / r, dy = (py + 0.5 - y) / r, q = dx * dx + dy * dy;
@@ -223,9 +235,9 @@ export function drawFlyer(art: Sculpt, bird: Species, cx: number, cy: number, s:
         art.put(px, py, matId(bird.skin(t, facingUp, forward)), scale - (q > 0.86 ? 0.6 : 0), dx * 0.95, dy * 0.95);
       }
     }
-    const [hx, hy, hr] = pts[pts.length - 1], head: V3 = [hx, hy, 0], b = bird.beak, base = add(head, [hr * 0.82, -hr * 0.05, 0]);
+    const [hx, hy, hr] = pts[pts.length - 1], head: V3 = [hx, hy, 0], b = bird.beak, base = add(head, tip(hr * 0.82, -hr * 0.05));
     const jaw = (lift: number, long: number, tone: number) => {
-      const mid = add(base, [b.length * 0.55 * long, lift * 0.5, 0]), end = add(base, [b.length * long, lift - b.hook * b.length * 0.5, 0]);
+      const mid = add(base, tip(b.length * 0.55 * long, lift * 0.5)), end = add(base, tip(b.length * long, lift - b.hook * b.length * 0.5));
       art.strip([...flat(base).slice(0, 2), ...flat(mid).slice(0, 2), ...flat(end).slice(0, 2)], Math.max(2, hr * s * 0.62), b.mat, tone, (_, across) => -across * 0.8, 0.12);
     };
     if (bird.crown) for (let i = 0; i < 5; i += 1) {
@@ -235,7 +247,7 @@ export function drawFlyer(art: Sculpt, bird: Species, cx: number, cy: number, s:
     if (open > 0.1) jaw(-b.length * 0.75 * open, 0.86, -0.8);
     jaw(b.length * 0.12 * open, 1, 0.4);
     for (const side of [-1, 1]) {
-      const spot: V3 = [hx + hr * 0.52, hy + hr * 0.24, side * hr * 0.84], dir = turn([0.52, 0.24, side * 0.84]);
+      const eye = tip(0.52, 0.24, side * 0.84), spot = add(head, eye, hr), dir = turn(eye);
       if (dir[2] < 0.12) continue;
       const [ex, ey] = flat(spot), r = Math.max(1.3, hr * s * 0.2);
       if (bird.fierce) { art.ball(ex, ey, r * 1.35, 'iris', 2); art.ball(ex, ey, r * 0.5, 'pupil', 0); look = [ex, ey]; continue; }

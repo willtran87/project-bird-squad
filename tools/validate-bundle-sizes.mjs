@@ -80,11 +80,11 @@ const budgets = [
   // Phone landscape lens, framing and rails; the platform gate requests it only below 1000x560 (8.9 KB).
   { label: 'compact lens lazy module', pattern: /^compact-lens-.*\.js$/, maxKb: 10, hard: true },
   // Opening film, requested on every launch, after the title's own code: scene, shot list and score
-  // (22.7 KB), and the worker that draws every picture from code (89.2 KB; it replaced 1.85 MB of
+  // (23.4 KB), and the worker that draws every picture from code (95.4 KB; it replaced 1.85 MB of
   // WebP). The same drawing code is a second chunk, fetched only where workers cannot run.
   { label: 'cold open lazy module', pattern: /^cold-open-scene-.*\.js$/, maxKb: 24, hard: true },
-  { label: 'cold open drawing worker', pattern: /^film-worker-.*\.js$/, maxKb: 92, hard: true },
-  { label: 'cold open drawing fallback', pattern: /^film-frame-.*\.js$/, maxKb: 85, hard: true },
+  { label: 'cold open drawing worker', pattern: /^film-worker-.*\.js$/, maxKb: 98, hard: true },
+  { label: 'cold open drawing fallback', pattern: /^film-frame-.*\.js$/, maxKb: 91, hard: true },
   // Daily Flight, run recap/photo card and Collection ceremony scenes; the title
   // requests this after its first frame. Narrative copy rides with the arrival card.
   // +0.5 KB: the title's Replay Opening button.

@@ -4,14 +4,15 @@ Original prompt: make it happen, can you wire the found artifacts in an appropri
 - Branch `feat/game-wide-visual-polish`, pull request 39 into `main`.
 - Waymarks can turn gold, form family sets and pay salvage; Supplies can be
   tempered. Rules: `docs/game/run-design-spec.md`.
-- New 15-shot opening film, "Nobody answers". Its pictures were first cut from
+- New 17-shot opening film, "Nobody answers". Its pictures were first cut from
   existing paintings, then replaced by animated pixel art drawn from code in a
   worker (about 100 KB of code instead of 1.85 MB of pictures). It plays on every
   load, without captions or a stop for input; Skip leaves it and Replay Opening
   on the title plays it again. Lamps and calls glow without hard edges, every
   call starts at a beak, and the score builds towards the first call. A two-shot
-  fight leads into the dawn: the Crow's flock strikes the sparrow, each Leader
-  answers with a blow in their colour, and the Crow meets the sparrow.
+  fight comes before the dawn: the Crow's flock strikes the sparrow, each Leader
+  answers with a blow in their colour, and the Crow meets the sparrow. Then the
+  light fades, the five land on one ledge, the sun comes up, and they leave from it.
   Structure: `docs/project/runtime-architecture.md`.
 - Enemy scaling moved to one shared module and retuned by district; measured
   results: `docs/game/balance-scaling-plan.md`. Combat choreography added and

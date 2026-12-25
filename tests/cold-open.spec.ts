@@ -52,7 +52,7 @@ test('plays from one press to a working title, with no words and no stops', asyn
   expect(later.time - before).toBeLessThan(30);
   expect(await words()).toEqual(['Skip']);
   await expect.poll(async () => (await state(page)).picture, { timeout: 20_000 }).toBe(later.shot);
-  await advance(page, Math.max(0, (54.5 - (await state(page)).time) * 1000));
+  await advance(page, Math.max(0, (63.7 - (await state(page)).time) * 1000));
   expect((await state(page)).shot).toBe('title');
   await page.evaluate(() => {
     const game = (window as any).__birdSquadGame, film = game.scene.getScene('ColdOpenScene'), logo = film.logo;

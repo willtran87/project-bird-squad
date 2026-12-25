@@ -1,6 +1,6 @@
 import { leaderCall, type LeaderCallId } from '../audio-events';
 import { birdCall, noise, tone, type SynthContext } from '../audio-voices';
-import { BLOWS, FINAL_BLOW, FIRST_BLOW, SHOTS } from './film';
+import { BLOWS, FINAL_BLOW, FIRST_BLOW, LANDINGS, SHOTS } from './film';
 
 export interface ScoreLevels { muted: boolean; music: number; sfx: number; voice: number; ambience: number }
 type Lane = 'music' | 'sfx' | 'voice' | 'ambience';
@@ -185,6 +185,8 @@ export class FilmScore {
   /** The last lamp falters. */
   wane(volume: number) { tone(this.lane('sfx'), 210, 140, 0.35, 'triangle', volume, -0.5); }
   breath() { noise(this.lane('voice'), 0.7, 1500, 0.05, 0, 1); }
+  /** Wings folding. */
+  flutter(volume: number, pan: number) { [0, 0.09, 0.17].forEach((delay, i) => noise(this.lane('sfx'), 0.08, 900 - i * 160, volume * (1 - i * 0.25), delay, 0.7, 'bandpass', pan)); }
   wingbeat() { noise(this.lane('sfx'), 0.5, 500, 0.5, 0, 0.7); }
 
   private lane(name: Lane, sfxVolume = 1): SynthContext {
@@ -206,6 +208,8 @@ type Cue = readonly [at: number, play: (score: FilmScore) => void];
 
 /** Who lands each blow, how loud they call, and the chord it adds to. */
 const STRIKERS = [['talon', 0.5, 50], ['tidewarden', 0.9, 53], ['spark_caller', 0.6, 57], ['roostkeeper', 0.65, 60]] as const;
+/** Who settles on the ledge when, how loud they say so, their note and their side. */
+const SETTLERS = [[LANDINGS.heron, 'tidewarden', 0.22, 54, 0.4], [LANDINGS.roller, 'spark_caller', 0.14, 59, 0.2], [LANDINGS.weaver, 'roostkeeper', 0.16, 62, 0], [LANDINGS.shrike, 'talon', 0.1, 66, 0.6]] as const;
 const inOrder = (cues: Cue[]) => cues.sort((a, b) => a[0] - b[0]);
 
 /** One list per shot. The leap and title carry the menu theme's ii-V-I in D. */
@@ -231,6 +235,11 @@ export const CUES: readonly (readonly Cue[])[] = [
     ...BLOWS.flatMap(([at, x], i): Cue[] => { const pan = x / 320 - 1, [name, loud, midi] = STRIKERS[i]; return [[at - 0.2, (s) => s.dash(0.13, pan - 0.5)], [at, (s) => { s.blow(0.8, pan); s.call(name, pan, loud); s.horn(midi, 1.5, 0.17, pan); }]]; }),
     [2.45, (s) => { s.horn(34, 1.5, 0.26, 0.5); s.horn(40, 1.4, 0.14, 0.6); }], [3.25, (s) => { s.dash(0.24, 0); s.call('fledgling', -0.3, 1); }],
     [FINAL_BLOW[0], (s) => { s.blow(1.7, 0); s.slam(58, 0); s.chord([45, 52, 57, 61], 1.6, 0.13); }]]),
+  // The quiet after: one held chord, and nobody has to shout to be heard.
+  [[0.35, (s) => s.pad([45, 52, 57, 64], 4.6, 0.02)], [0.9, (s) => s.flutter(0.1, -0.1)], [2, (s) => s.flutter(0.12, -0.2)], [2.3, (s) => s.call('fledgling', -0.2, 0.16)]],
+  // They land one at a time, each with a word and a note, and the sun comes up on the chord.
+  inOrder([[0, (s) => { s.flutter(0.2, -0.3); s.pad([43, 50, 59], 5.4, 0.02); }], ...SETTLERS.map(([at, name, loud, midi, pan]): Cue => [at, (s) => { s.flutter(0.16, pan); s.call(name, pan, loud); s.horn(midi, 3.4, 0.07, pan); }]),
+    [2.9, (s) => { s.horn(47, 3.2, 0.12); s.pad([59, 62, 66, 71], 4, 0.02); }], [3.5, (s) => s.call('fledgling', -0.3, 0.3)]]),
   [[0, (s) => { s.wingbeat(); s.chord([52, 55, 59, 62], 2.2, 0.12); }], [1.6, (s) => s.chord([57, 61, 64, 67], 3, 0.125)]],
   [[1.2, (s) => { s.chord([50, 54, 57, 61], 3.8, 0.13); s.pad([62, 66, 69], 4.6, 0.018); s.horn(38, 3.7, 0.15); }]],
 ];

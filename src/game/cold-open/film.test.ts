@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { barsAt, BLOWS, FILM_SECONDS, FINAL_BLOW, FIRST_BLOW, FilmClock, levelAt, lightAt, panelAt, ringAt, shotAt, SHOTS, shotStart, TITLE_SHOT } from './film';
+import { barsAt, BLOWS, FILM_SECONDS, FINAL_BLOW, FIRST_BLOW, FilmClock, LANDINGS, levelAt, lightAt, panelAt, ringAt, shotAt, SHOTS, shotStart, TITLE_SHOT } from './film';
 import { CUES } from './score';
 
 describe('cold open edit', () => {
-  it('is 15 shots, with the fight before the leap, ending on the title', () => {
-    expect(SHOTS.length).toBe(15);
-    expect(FILM_SECONDS).toBeCloseTo(58.6);
-    expect(SHOTS.slice(-4).map(({ id }) => id)).toEqual(['raid', 'clash', 'leap', 'title']);
+  it('is 17 shots, with a quiet landing between the fight and the leap, ending on the title', () => {
+    expect(SHOTS.length).toBe(17);
+    expect(FILM_SECONDS).toBeCloseTo(67.8);
+    expect(SHOTS.slice(-6).map(({ id }) => id)).toEqual(['raid', 'clash', 'hush', 'first-light', 'leap', 'title']);
     expect(SHOTS[TITLE_SHOT].id).toBe('title');
   });
 
@@ -30,13 +30,15 @@ describe('cold open edit', () => {
     expect(panelAt(gates, 3, 3).light).toBeLessThan(0.5);
   });
 
-  it('lands every blow inside its shot, in order, with a sound on the same moment', () => {
+  it('lands every blow, and every bird, inside its shot, in order, with a sound on the same moment', () => {
     for (const [id, blows] of [['raid', [FIRST_BLOW]], ['clash', [...BLOWS, FINAL_BLOW]]] as const) {
       const shot = SHOTS.findIndex((entry) => entry.id === id), times = blows.map(([at]) => at);
       expect(times).toEqual([...times].sort((a, b) => a - b));
       expect(times[times.length - 1]).toBeLessThan(SHOTS[shot].seconds - 0.5);
       for (const at of times) expect(CUES[shot].some(([cue]) => cue === at), `${id} ${at}s`).toBe(true);
     }
+    const ledge = SHOTS.findIndex(({ id }) => id === 'first-light');
+    for (const [bird, at] of Object.entries(LANDINGS)) if (bird !== 'sparrow') expect(CUES[ledge].some(([cue]) => cue === at), `${bird} lands`).toBe(true);
     expect(CUES.length).toBe(SHOTS.length);
     CUES.forEach((cues, shot) => cues.forEach(([at], i) => {
       expect(at, SHOTS[shot].id).toBeLessThan(SHOTS[shot].seconds);

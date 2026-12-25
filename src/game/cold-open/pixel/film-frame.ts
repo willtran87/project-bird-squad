@@ -1,6 +1,7 @@
 import { LOGO, ringAt, SHOTS, TITLE_SHOT } from '../film';
 import { B8, Frame, ink, PH, PW } from './frame';
-import { looseFeathers, SCENES } from './scenes';
+import { looseFeathers } from './dawn';
+import { SCENES } from './scenes';
 import { CORNERS, type Moment, Props, type Scene } from './stage';
 
 /** Draws any moment of the film. Scenes are built in small steps ahead of
