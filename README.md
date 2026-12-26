@@ -3,6 +3,17 @@
 Bird Squad is a Phaser/Vite foundation build for a rooftop card battler about a
 streetwise bird crew, singleton deckbuilding, and risky Molt turns.
 
+**[Play in the browser](https://willtran87.github.io/project-bird-squad/)**
+
+## Screenshots
+
+![Bird Squad title screen showing the streetwear bird crew perched on rain-slicked neon rooftops](docs/screenshots/title.jpg)
+
+| Rooftop Route Map | Card Combat |
+| :---: | :---: |
+| ![Rooftop Blocks district route graph with Fight, Rival, Signal, Roost, Nest, Cache, Market, and Boss nodes](docs/screenshots/route.jpg) | ![Rooftop card battle against a Roof Rat with five illustrated bird cards in hand and Wingbeats HUD](docs/screenshots/battle.jpg) |
+| *Charting a flight across District 1: Rooftop Blocks* | *Playing a singleton hand on the rooftops against a Roof Rat* |
+
 ## Supported Displays
 
 The playable build supports desktop browsers, landscape tablets and phones held
