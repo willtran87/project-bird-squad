@@ -41,7 +41,7 @@ Use `#ff00ff` only when the subject itself needs green or teal-green edges. Avoi
 Default post-process command:
 
 ```powershell
-python C:\Users\Will\.codex\skills\.system\imagegen\scripts\remove_chroma_key.py `
+python <path-to-imagegen>/scripts/remove_chroma_key.py `
   --input <source.png> `
   --out <runtime-or-artifact.png> `
   --auto-key border `

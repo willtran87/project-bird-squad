@@ -6,8 +6,8 @@ Status: non-canonical implementation pattern intake
 
 Source reviewed:
 
-- `C:\Users\Will\Projects\spire-codex`
-- `C:\Users\Will\Projects\project-bird-squad`
+- Spire Codex reference repository (external read-only reference)
+- `project-bird-squad` (this repository)
 
 ## Purpose
 

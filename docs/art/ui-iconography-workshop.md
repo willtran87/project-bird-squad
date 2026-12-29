@@ -16,7 +16,7 @@ Related sources:
   `npm run build:runtime-item-art` rather than editing them independently.
 - `assets/splash/bird-squad-canal-run-splash-v11-menu-pop.webp` anchors the
   dark canal-rooftop mood.
-- `C:/Users/Will/Desktop/icons-alpha.png` is the processed transparent concept
+- `<local-path>/icons-alpha.png` is the processed transparent concept
   sheet used for this mapping.
 
 ## Global Art Direction

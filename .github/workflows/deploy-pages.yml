@@ -47,9 +47,11 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - name: Setup Node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
           cache: npm
@@ -58,7 +60,7 @@ jobs:
       - name: Build
         run: npm run build
       - name: Share the build with the test jobs
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: app-build-${{ github.run_id }}
           path: .artifacts/build
@@ -79,7 +81,9 @@ jobs:
         shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - name: Prepare
         uses: ./.github/actions/test-setup
         with:
@@ -91,7 +95,7 @@ jobs:
           PLAYWRIGHT_JSON_OUTPUT_NAME: .artifacts/gate-results.json
       - name: Retain evidence
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: gate-${{ matrix.shard }}-${{ github.sha }}
           path: |
@@ -114,7 +118,9 @@ jobs:
         shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - name: Prepare
         uses: ./.github/actions/test-setup
         with:
@@ -126,7 +132,7 @@ jobs:
           PLAYWRIGHT_JSON_OUTPUT_NAME: .artifacts/release-results.json
       - name: Retain evidence
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: release-regression-${{ matrix.shard }}-${{ github.sha }}
           path: |
@@ -149,7 +155,9 @@ jobs:
         shard: [1, 2, 3, 4]
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - name: Prepare
         uses: ./.github/actions/test-setup
         with:
@@ -161,7 +169,7 @@ jobs:
           PLAYWRIGHT_JSON_OUTPUT_NAME: .artifacts/campaign-results.json
       - name: Retain evidence
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: release-campaign-${{ matrix.shard }}-${{ github.sha }}
           path: |
@@ -186,7 +194,9 @@ jobs:
         shard: [1, 2]
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - name: Prepare
         uses: ./.github/actions/test-setup
         with:
@@ -198,7 +208,7 @@ jobs:
           PLAYWRIGHT_JSON_OUTPUT_NAME: .artifacts/reference-results.json
       - name: Retain evidence
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: release-journeys-${{ matrix.shard }}-${{ github.sha }}
           path: |
@@ -226,7 +236,9 @@ jobs:
           - { browser: webkit, shard: 3, shards: 3 }
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - name: Prepare
         uses: ./.github/actions/test-setup
         with:
@@ -238,7 +250,7 @@ jobs:
           PLAYWRIGHT_JSON_OUTPUT_NAME: .artifacts/browser-results.json
       - name: Retain evidence
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: release-browser-${{ matrix.browser }}-${{ matrix.shard }}-${{ github.sha }}
           path: |
@@ -255,10 +267,12 @@ jobs:
     timeout-minutes: 60
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: Setup Node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
           cache: npm
@@ -301,7 +315,7 @@ jobs:
 
       - name: Retain verification evidence
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: release-verification-${{ github.sha }}
           path: |
@@ -312,7 +326,7 @@ jobs:
 
       - name: Upload Pages artifact
         if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-        uses: actions/upload-pages-artifact@v5
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
         with:
           path: .artifacts/build
 
@@ -320,6 +334,7 @@ jobs:
     # Every suite that runs on main must pass first.
     needs: [build, regression, campaigns, browsers]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    timeout-minutes: 10
     permissions:
       pages: write
       id-token: write
@@ -330,4 +345,4 @@ jobs:
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5

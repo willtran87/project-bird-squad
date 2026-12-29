@@ -309,7 +309,7 @@ Additional checks after behavior-changing phases:
 
 ```powershell
 npx playwright test tests/smoke.spec.ts --workers=1 --reporter=line
-node C:\Users\Will\.codex\skills\develop-web-game\scripts\web_game_playwright_client.js --url http://127.0.0.1:<preview-port>/?playwright=1 --actions-file C:\Users\Will\.codex\skills\develop-web-game\references\action_payloads.json --iterations 1 --pause-ms 250
+node <codex-web-game-skill>/scripts/web_game_playwright_client.js --url http://127.0.0.1:<preview-port>/?playwright=1 --actions-file <codex-web-game-skill>/references/action_payloads.json --iterations 1 --pause-ms 250
 ```
 
 Documentation updates:
