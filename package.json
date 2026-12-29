@@ -69,7 +69,7 @@
     "@playwright/test": "^1.60.0",
     "@vitejs/plugin-basic-ssl": "^2.1.0",
     "terser": "^5.51.4",
-    "typescript": "^5.8.3",
+    "typescript": "^7.1.2",
     "vite": "^6.4.6",
     "vitest": "^5.1.2"
   }
