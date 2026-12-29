@@ -1,6 +1,6 @@
 ---
 name: bird-squad-runtime-optimizer
-description: Review, plan, implement, and verify Bird Squad runtime performance optimizations. Use when Codex is asked to improve slow asset loading, bundle size, Vite/Phaser build output, runtime art pipelines, lazy scene data, cache headers, production preview smoke tests, or to check for remaining optimization work in C:\Users\Will\Projects\project-bird-squad.
+description: Review, plan, implement, and verify Bird Squad runtime performance optimizations. Use when Codex is asked to improve slow asset loading, bundle size, Vite/Phaser build output, runtime art pipelines, lazy scene data, cache headers, production preview smoke tests, or to check for remaining optimization work in the project-bird-squad repository.
 ---
 
 # Bird Squad Runtime Optimizer
@@ -9,7 +9,7 @@ Use this skill to keep Bird Squad ahead of runtime regressions: assets should lo
 
 ## Operating Rules
 
-- Work from `C:\Users\Will\Projects\project-bird-squad` unless the user points to another checkout.
+- Work from the repository root unless the user points to another checkout.
 - Respect dirty worktrees. Read `git status --short` early, identify unrelated changes, and do not revert them.
 - Use `rg` first for code search.
 - Use `apply_patch` for manual file edits.
