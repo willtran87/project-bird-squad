@@ -150,7 +150,10 @@ function sanitizeLeaderRecords(value: unknown): Record<string, LeaderPersonalRec
   return Object.fromEntries(Object.entries(value).flatMap(([leaderId, rawRecord]) => {
     if (!LEADER_IDS.has(leaderId) || !isRecord(rawRecord) || !isRecord(rawRecord.clears)) return [];
     const clears = Object.fromEntries(Object.entries(rawRecord.clears).flatMap(([key, rawClear]) => {
-      if (!/^(full|quick):[0-6]$/.test(key) || !isRecord(rawClear)) return [];
+      const match = /^(full|quick):(0|[1-9]\d*)$/.exec(key);
+      if (!match || !isRecord(rawClear)) return [];
+      const tier = Number(match[2]);
+      if (!Number.isInteger(tier) || tier < 0 || tier > MAX_DIFFICULTY) return [];
       const wins = finiteInt(rawClear.wins);
       if (!wins) return [];
       const fastestRunTurns = finiteInt(rawClear.fastestRunTurns, 0, 1) || null;
